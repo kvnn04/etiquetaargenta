@@ -63,7 +63,7 @@ export interface PublicVariantView {
   /** Grados módulo 360 (re-arbitrados). */
   rotationDeg: number;
   mirror: boolean;
-  /** Caja: true ⇒ el asset publicado es SVG y admite el tinte. */
+  /** Caja: true ⇒ el asset publicado admite el tinte (SVG o imagen). */
   tintApplies: boolean;
 }
 

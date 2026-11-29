@@ -5,7 +5,7 @@
  *   · registro/categoría/familia y medidas del prototipo;
  *   · escala 20–100 % (default 85) y rotación 2D;
  *   · 100 % = tapa completa 264 × 164 mm con fit consciente de la rotación;
- *   · paleta + tinte (Auto/Dorado/Blanco/Original), tinte solo SVG;
+ *   · paleta + tinte (Auto/Dorado/Blanco/Original), tinte en SVG e imágenes;
  *   · snapshot de la ficha (familia box) y payload/visor del enlace.
  * ============================================================================ */
 

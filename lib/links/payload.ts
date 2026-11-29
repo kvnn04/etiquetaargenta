@@ -70,7 +70,7 @@ export interface LinkVariantDraft {
   /** Grados canónicos [0°, 360°) — se serializa módulo 360 (R4). */
   rotationDeg: number;
   mirror: boolean;
-  /** Caja: true ⇒ el asset es SVG y el tinte puede teñirlo. */
+  /** Caja: true ⇒ el tinte puede teñir el asset (SVG o imagen). */
   tintApplies?: boolean;
 }
 
@@ -127,7 +127,7 @@ export interface LinkVariantPayload {
   /** Grados módulo 360 (R4). */
   rotation: number;
   mirror: boolean;
-  /** Caja: true ⇒ el asset publicado es SVG y admite tinte. */
+  /** Caja: true ⇒ el asset publicado admite tinte (SVG o imagen). */
   tintApplies?: boolean;
   /** R7 10A: márgenes congelados — solo la vista del editor lo consume. */
   risk: LinkVariantRisk | null;
@@ -239,7 +239,7 @@ export function buildPublishVariant(design: {
   spec?: ThermoSpec | null;
   /** Spec de la caja: default/rango propios (85 %, [20,100]). */
   boxSpec?: BoxSpec | null;
-  /** Caja: true ⇒ el archivo es SVG (admite tinte). */
+  /** Caja: true ⇒ el archivo admite tinte (SVG o imagen). */
   tintApplies?: boolean;
 }): LinkVariantDraft {
   const scalePct =

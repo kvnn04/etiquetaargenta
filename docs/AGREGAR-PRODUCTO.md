@@ -727,7 +727,7 @@ export interface LinkMateConfigBlock {
   box?: LinkBoxConfigBlock | null; // { color, tint }
 }
 
-// Cada variante declara si el asset es SVG y admite tinte (box).
+// Cada variante declara si el tinte puede aplicarse al asset (box).
 // tintApplies?: boolean
 ```
 
@@ -852,10 +852,11 @@ arrastra una escala inválida.
 - [ ] `compose<Familia>PrintCanvas(canvas, asset, options, spec, tint)`.
 - [ ] Canvas con la proporción exacta del área imprimible (ej. 264:164).
 - [ ] Pipeline: recorte → escala → rotación 2D → tinte → dibujo centrado.
-- [ ] Tinte solo para SVG; bitmaps conservan sus colores.
+- [ ] Tinte para SVG e imágenes; “Original” conserva los colores del archivo.
 - [ ] Exportar helpers puros para tests (cálculo de bbox rotado, fit).
 
-**Criterio:** un SVG de prueba se ve centrado, rotado y tintado; un PNG conserva sus colores.
+**Criterio:** un SVG y un PNG de prueba se ven centrados, rotados y tintados; con “Original”
+conservan sus colores.
 
 ### Paso 5 — Geometría y producto 3D
 
@@ -1124,7 +1125,7 @@ Un producto está terminado cuando:
 - [ ] Se puede orbitar, girar y (si aplica) arrastrar el estampado.
 - [ ] Color, HEX, tinte y acabado funcionan y persisten.
 - [ ] Escala y rotación respetan el rango/default/paso de la familia.
-- [ ] SVG y PNG se cargan; el tinte solo afecta SVG si así se decidió.
+- [ ] SVG y PNG se cargan; el tinte afecta a ambos salvo en “Original”.
 - [ ] Sin diseño, el producto sale liso.
 - [ ] Cambiar de producto no arrastra estado inválido.
 - [ ] Recargar conserva el estado.
@@ -1353,7 +1354,7 @@ a la familia `box`.
 | Offset | no |
 | Tinte | Auto / Dorado / Blanco / Original |
 | Auto | usa el color de estampado del preset |
-| Tinte solo SVG | sí; los bitmaps conservan sus colores |
+| Tinte en SVG e imágenes | sí; “Original” conserva los colores del archivo |
 | Asset de ejemplo | **excluir** el SVG “SET MATERO PREMIUM” |
 
 ### C.4 Paleta
@@ -1390,7 +1391,8 @@ no pases la caja por `normalizeDesignState` (clampa al rango del mate 70–110).
 - Etiquetas del canvas: “Estampado”, “Medidas”, “Superficie de Tapa”, “Tapa”,
   “Color del Cartón”, “Tinte del Estampado”. Sin virola.
 - Enlace: familia `box`, bloque `box` con color/tinte; escala y rotación de la variante, más
-  `tintApplies` (true solo si el asset es SVG). El visor no muestra virola ni capacidad.
+  `tintApplies` (true para SVG e imágenes; “Original” no tiñe). El visor no muestra virola ni
+  capacidad.
 - Visor: caja cerrada, estampado sobre la tapa, giro tenue, cámara 3/4 elevada ≈30°.
 - `LINK_SCHEMA_VERSION` queda en `2`: bloque y campo aditivos/opcionales.
 
@@ -1402,7 +1404,7 @@ no pases la caja por `normalizeDesignState` (clampa al rango del mate 70–110).
 - `lib/store/editor.ts`: `box` en snapshot, `setBoxColor`, `setBoxTint`, `snapshotOf`,
   `setMateModel`, ramas de escala y espejo apagado.
 - `lib/projects/persistence.ts`: default `box`, escala cruda normalizada, `box` en `normalizeState`.
-- `lib/compose-box-print.ts`: compositor plano 264:164, rotación 2D, tinte solo SVG.
+- `lib/compose-box-print.ts`: compositor plano 264:164, rotación 2D, tinte para SVG e imágenes.
 - `three/box-builder.ts`: layout cuerpo/tapa/faldón, encuadre, `BOX_CAMERA_OFFSET_MM`, pose cenital.
 - `components/box/box-product.tsx`: producto 3D compartido editor/visor.
 - `components/studio/studio-scene.tsx`: rama box, cámara 3/4 elevada y cenital.
@@ -1433,9 +1435,11 @@ Resultado de la implementación: **653 tests OK**, `tsc --noEmit` OK y `next bui
 
 QA visual (Playwright, `DEV_AUTH_BYPASS=1`): editor con la caja seleccionada, carga de SVG,
 “Ver estampado” cenital, escala 100 % con rotación 45°, cambio a Kraft + tinte Blanco, Ficha
-Técnica actualizada con las tarjetas de caja y Foto HD. El visor público se verificó con un
-arnés temporal sobre `buildPublicView` (caja 3/4, acordeón Modelo/Medidas/Acabado y ausencia
-de “Virola”); publicar un enlace real repite la misma vista sin arnés.
+Técnica actualizada con las tarjetas de caja y Foto HD. También se cargó un PNG negro con
+fondo transparente: con tinte Auto/Dorado se ve dorado sobre cartón negro y con Blanco sobre
+Kraft; “Original” conserva el negro. El visor público se verificó con un arnés temporal sobre
+`buildPublicView` (caja 3/4, acordeón Modelo/Medidas/Acabado y ausencia de “Virola”); publicar
+un enlace real repite la misma vista sin arnés.
 
 ---
 
@@ -1477,6 +1481,7 @@ preguntar lo mismo.
 | 2026-11 | Quencher | Familia `thermo`, geometría `quencher`, escala 10–100/default 45 | Reutiliza el motor lateral |
 | 2026-11 | Caja de Presentación | Familia nueva `box`; estampado plano en tapa; escala 20–100/default 85; tinte Auto/Dorado/Blanco/Original; sin espejo/offset; Ficha cenital; término “Estampado” | La tapa plana no encaja en el compositor cilíndrico |
 | 2026-11-28 | Caja de Presentación | Implementada con cámara 3/4 elevada ≈30° en editor/visor, `tintApplies` en el enlace y Ficha con bloque `box` | La vista frontal dejaba la tapa de canto |
+| 2026-11-29 | Caja de Presentación | El tinte también se aplica a imágenes (PNG/JPG), no solo a SVG; “Original” conserva los colores del archivo | Un logo negro sobre cartón negro era invisible |
 |  |  |  |  |
 
 ---

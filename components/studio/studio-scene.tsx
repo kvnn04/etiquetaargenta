@@ -944,7 +944,7 @@ function BoxStudioProduct({ product }: { product: BoxProduct }) {
       rotationDeg={rotation}
       scalePct={scale}
       asset={asset?.canvas ?? null}
-      tintApplies={asset?.kind === 'svg'}
+      tintApplies={Boolean(asset)}
     />
   );
 }

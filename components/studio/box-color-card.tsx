@@ -82,8 +82,8 @@ export default function BoxColorCard() {
         <h2 className="text-sm font-semibold tracking-wide text-cream">Materiales y Estampado</h2>
       </div>
       <p className="text-[10px] leading-relaxed text-stone-600">
-        Color del cartón rígido y tinte del estampado sobre la tapa. El tinte se aplica a los SVG;
-        las imágenes conservan sus colores.
+        Color del cartón rígido y tinte del estampado sobre la tapa. El tinte se aplica a SVG e
+        imágenes; “Original” conserva los colores del archivo.
       </p>
 
       <section className="space-y-2">

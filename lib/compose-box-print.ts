@@ -6,8 +6,9 @@
  * completa) y la rotación es 2D alrededor del centro.
  *
  *   · El recorte del margen transparente es el mismo del compositor del termo.
- *   · El tinte solo se aplica a SVG: los bitmaps conservan sus colores.
- *   · `tint = original` conserva los colores del SVG.
+ *   · El tinte se aplica a SVG e imágenes: un logo negro sobre cartón negro
+ *     pasa al color de estampado (dorado/blanco/auto) y se vuelve legible.
+ *   · `tint = original` conserva los colores del archivo, sea SVG o bitmap.
  * ============================================================================ */
 
 import type { BoxSpec } from '@/lib/catalog';
@@ -20,7 +21,7 @@ export interface BoxPrintOptions {
   /** Color de cartón (HEX libre o null ⇒ preset). */
   color: string | null;
   tint: BoxTint;
-  /** true ⇒ SVG (el tinte aplica); false ⇒ bitmap (conserva sus colores). */
+  /** true ⇒ el tinte puede teñir el asset (SVG o imagen); false ⇒ conserva colores. */
   applyTint: boolean;
 }
 
@@ -63,7 +64,7 @@ export function composeBoxPrintCanvas(
   const drawH = (size.heightMm / surface.heightMm) * canvas.height;
   if (drawW <= 0 || drawH <= 0) return false;
 
-  // Capa del diseño al tamaño físico: tinte solo para SVG.
+  // Capa del diseño al tamaño físico: tinte para SVG e imágenes.
   const layer = document.createElement('canvas');
   layer.width = Math.max(1, Math.ceil(drawW));
   layer.height = Math.max(1, Math.ceil(drawH));

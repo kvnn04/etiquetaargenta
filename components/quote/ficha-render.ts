@@ -167,7 +167,7 @@ export interface MateViewInput {
   thermo?: { offsetYPct: number; invert: boolean; finish: string } | null;
   /** Caja: color de cartón y tinte del estampado (las otras familias lo ignoran). */
   box?: { color?: unknown; tint?: unknown } | null;
-  /** Caja: true ⇒ el asset es SVG y el tinte aplica. */
+  /** Caja: true ⇒ el tinte puede teñir el asset (SVG o imagen). */
   boxTintApplies?: boolean;
   /** tamaño CSS del encuadre; el framebuffer es CSS × dpr (2× por defecto) */
   widthCss: number;

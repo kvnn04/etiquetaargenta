@@ -473,7 +473,7 @@ export default function EditorShell({
           designAsset: s.designAsset?.canvas ?? null,
           thermo: s.thermo,
           box: s.box,
-          boxTintApplies: s.designAsset?.kind === 'svg',
+          boxTintApplies: Boolean(s.designAsset),
         },
         check,
         snapshotHash: snap.hash,

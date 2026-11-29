@@ -4,8 +4,8 @@
  * PRODUCTO CAJA DE PRESENTACIÓN EN 3D — compartido por editor y visor
  * ----------------------------------------------------------------------------
  * Recibe TODO por props (sin store). La caja es cerrada: cuerpo + tapa con
- * faldón + plano de estampado sobre la cara superior. El tinte solo se aplica
- * a SVG (`tintApplies`); los bitmaps conservan sus colores.
+ * faldón + plano de estampado sobre la cara superior. El tinte se aplica a
+ * SVG e imágenes (`tintApplies`); Original conserva los colores del archivo.
  * ============================================================================ */
 
 import { useEffect, useMemo, useRef } from 'react';
@@ -38,7 +38,7 @@ export interface BoxProductProps {
   rotationDeg: number;
   scalePct: number;
   asset: HTMLCanvasElement | null;
-  /** true ⇒ SVG (el tinte aplica); false ⇒ bitmap (conserva sus colores). */
+  /** true ⇒ el tinte puede teñir el asset (SVG o imagen); false ⇒ conserva colores. */
   tintApplies?: boolean;
   /** Solo visor: capa anterior del swap A/B/C con alpha decreciente. */
   fade?: BoxFade | null;

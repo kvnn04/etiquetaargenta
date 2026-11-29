@@ -156,7 +156,7 @@ export default function LinkModal({
       family: activeProduct.family,
       spec: isThermoProduct(activeProduct) ? activeProduct.thermo : null,
       boxSpec: isBoxProduct(activeProduct) ? activeProduct.box : null,
-      tintApplies: designAsset.kind === 'svg',
+      tintApplies: isBoxProduct(activeProduct),
     });
 
     setBusy(true);
