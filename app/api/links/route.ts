@@ -4,7 +4,12 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { planOf, type ExportsPlan } from '@/lib/exports/ticket-server';
 import { normalizeScale } from '@/lib/overflow';
 import { normalizeThermoConfig, normalizeThermoScale, normalizeThermoScaleFor } from '@/lib/thermo';
-import { isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import {
+  normalizeBoxConfig,
+  normalizeBoxScale,
+  normalizeBoxScaleFor,
+} from '@/lib/box';
 import {
   PUBLISH_VARIANTS_MAX,
   isLinkVariantId,
@@ -113,6 +118,7 @@ interface ProjectStateRow {
   bodyPreset?: unknown;
   bodyColor?: unknown;
   thermo?: unknown;
+  box?: unknown;
 }
 
 function buildMateConfigFromState(state: unknown): LinkMateConfigBlock {
@@ -125,15 +131,21 @@ function buildMateConfigFromState(state: unknown): LinkMateConfigBlock {
     typeof v === 'string' && v.length > 0 ? v : fallback;
   const product = resolveProduct(preset(s.mateModel, 'camionero'));
   const thermo = isThermoProduct(product);
+  const box = isBoxProduct(product);
   const thermoConfig = normalizeThermoConfig(s.thermo);
+  const boxConfig = normalizeBoxConfig(s.box);
   return {
     model: product.id, // R4/R8: desconocido ⇒ camionero en el visor
     extDiameter: thermo
       ? Number((product.thermo.radiusMm * 2).toFixed(2))
-      : num(s.extDiameter, 123),
+      : box
+        ? product.box.widthMm
+        : num(s.extDiameter, 123),
     intDiameter: thermo
       ? Number((product.thermo.radiusMm * 2).toFixed(2))
-      : num(s.intDiameter, 95),
+      : box
+        ? product.box.depthMm
+        : num(s.intDiameter, 95),
     metal: preset(s.metalPreset, 'alpaca'),
     virolaColor: hex(s.virolaColor), // null ⇒ el visor cae al preset (compat R6 pos 5)
     topFaceColor: null, // campo de compat con payload legacy: los nuevos SIEMPRE lo traen null
@@ -141,6 +153,7 @@ function buildMateConfigFromState(state: unknown): LinkMateConfigBlock {
     cupColor: hex(s.bodyColor),
     family: product.family,
     thermo: thermo ? { ...thermoConfig } : null,
+    box: box ? { ...boxConfig } : null,
   };
 }
 
@@ -193,6 +206,7 @@ export async function POST(request: NextRequest) {
           : Number.NaN,
       rotationDeg: rotationDegPayload(candidate.rotationDeg),
       mirror: Boolean(candidate.mirror),
+      tintApplies: candidate.tintApplies === true,
     },
   ];
   if (!isPublishableDraft(drafts, PUBLISH_VARIANTS_MAX)) {
@@ -331,13 +345,18 @@ export async function POST(request: NextRequest) {
   const product = resolveProduct(mateConfig.model);
   const family = product.family;
   const thermoSpec = isThermoProduct(product) ? product.thermo : null;
+  const boxSpec = isBoxProduct(product) ? product.box : null;
   const normalizedDrafts = drafts.map((draft) => ({
     ...draft,
-    scalePct: thermoSpec
-      ? normalizeThermoScaleFor(thermoSpec, draft.scalePct)
-      : family === 'thermo'
-        ? normalizeThermoScale(draft.scalePct)
-        : normalizeScale(draft.scalePct),
+    scalePct: boxSpec
+      ? normalizeBoxScaleFor(boxSpec, draft.scalePct)
+      : thermoSpec
+        ? normalizeThermoScaleFor(thermoSpec, draft.scalePct)
+        : family === 'thermo'
+          ? normalizeThermoScale(draft.scalePct)
+          : family === 'box'
+            ? normalizeBoxScale(draft.scalePct)
+            : normalizeScale(draft.scalePct),
   }));
   const payload = buildLinkPayload({
     linkId,

@@ -17,9 +17,9 @@
  * alto total, como su prototipo `mate_acero_inoxidable_3d.html`).
  * ============================================================================ */
 
-export const CATALOG_VERSION = 7;
+export const CATALOG_VERSION = 8;
 
-export type ProductFamily = 'mate' | 'thermo';
+export type ProductFamily = 'mate' | 'thermo' | 'box';
 
 export type ProductCategoryId =
   | 'mates'
@@ -42,7 +42,7 @@ export const PRODUCT_CATEGORIES: readonly ProductCategory[] = [
   { id: 'vasos', label: 'Vasos térmicos', description: 'Quencher 40 oz y vasos con manija' },
   { id: 'botellas', label: 'Botellas', description: 'Bowling y Deportiva 500 ml' },
   { id: 'tablas', label: 'Tablas de asado', description: 'Próximamente' },
-  { id: 'cajas', label: 'Cajas de presentación', description: 'Próximamente' },
+  { id: 'cajas', label: 'Cajas de presentación', description: 'Caja matera con tapa estampada' },
 ];
 
 /** Ids del catálogo (cualquier string nuevo que se agregue al registro). */
@@ -154,6 +154,35 @@ export interface ThermoSpec {
   visualTopMm?: number;
 }
 
+/**
+ * Contrato geométrico de la caja de presentación, en mm desde la base apoyada
+ * en Y=0. La tapa es fija y cerrada; el estampado vive en su cara superior.
+ */
+export interface BoxSpec {
+  /** Cuerpo de la caja (sin tapa). */
+  widthMm: number;
+  depthMm: number;
+  heightMm: number;
+  /** Espesor de pared del cuerpo. */
+  wallMm: number;
+  /** Tapa: vuela 2 mm por lado sobre el cuerpo. */
+  lidWidthMm: number;
+  lidDepthMm: number;
+  lidHeightMm: number;
+  /** Espesor de la cara superior de la tapa (faldón = lidHeight - lidWall). */
+  lidWallMm: number;
+  /** Altura de la cara superior de la tapa (base Y=0). */
+  lidTopYMm: number;
+  /** Área imprimible: cara superior completa de la tapa. */
+  printWidthMm: number;
+  printHeightMm: number;
+  defaultScalePct: number;
+  minScalePct: number;
+  maxScalePct: number;
+  /** Medidas comerciales impresas en ficha y visor. */
+  dimensionsLabel: string;
+}
+
 export interface CatalogProductBase {
   id: MateModelId;
   label: string;
@@ -176,7 +205,13 @@ export interface ThermoProduct extends CatalogProductBase {
   thermo: ThermoSpec;
 }
 
-export type CatalogProduct = MateProduct | ThermoProduct;
+export interface BoxProduct extends CatalogProductBase {
+  family: 'box';
+  category: 'cajas';
+  box: BoxSpec;
+}
+
+export type CatalogProduct = MateProduct | ThermoProduct | BoxProduct;
 
 export interface MateCatalog {
   catalogVersion: number;
@@ -714,6 +749,46 @@ const QUENCHER_SPEC: ThermoSpec = {
   visualTopMm: (QUENCHER_STRAW_TOP_U - QUENCHER_BOTTOM_U) * QUENCHER_MM_PER_UNIT,
 };
 
+/* -------------------------------------------------------------------------- */
+/* Caja de Presentación Matera                                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Medidas del prototipo `simulador_3d_caja_de_presentacion.html` (1 unidad =
+ * 1 cm): caja 260 × 160 × 118 mm, tapa 264 × 164 × 36 mm y tapa superior a
+ * 121.2 mm. El área imprimible es la cara superior completa (264 × 164 mm).
+ */
+export const BOX_MM_PER_UNIT = 10;
+
+const BOX_UNIT = {
+  width: 26.0,
+  depth: 16.0,
+  height: 11.8,
+  wall: 0.35,
+  lidWidth: 26.4,
+  lidDepth: 16.4,
+  lidHeight: 3.6,
+  lidWall: 0.32,
+} as const;
+
+export const BOX_SPEC: BoxSpec = {
+  widthMm: BOX_UNIT.width * BOX_MM_PER_UNIT,
+  depthMm: BOX_UNIT.depth * BOX_MM_PER_UNIT,
+  heightMm: BOX_UNIT.height * BOX_MM_PER_UNIT,
+  wallMm: BOX_UNIT.wall * BOX_MM_PER_UNIT,
+  lidWidthMm: BOX_UNIT.lidWidth * BOX_MM_PER_UNIT,
+  lidDepthMm: BOX_UNIT.lidDepth * BOX_MM_PER_UNIT,
+  lidHeightMm: BOX_UNIT.lidHeight * BOX_MM_PER_UNIT,
+  lidWallMm: BOX_UNIT.lidWall * BOX_MM_PER_UNIT,
+  lidTopYMm: (BOX_UNIT.height + BOX_UNIT.lidWall) * BOX_MM_PER_UNIT,
+  printWidthMm: BOX_UNIT.lidWidth * BOX_MM_PER_UNIT,
+  printHeightMm: BOX_UNIT.lidDepth * BOX_MM_PER_UNIT,
+  defaultScalePct: 85,
+  minScalePct: 20,
+  maxScalePct: 100,
+  dimensionsLabel: '260 × 160 × 118 mm',
+};
+
 const RAW_CATALOG: MateCatalog = {
   catalogVersion: CATALOG_VERSION,
   products: [
@@ -798,6 +873,15 @@ const RAW_CATALOG: MateCatalog = {
       category: 'botellas',
       thermo: SPORT_SPEC,
     },
+    {
+      id: 'caja-presentacion-matera',
+      label: 'Caja de Presentación Matera',
+      description: 'Cartón rígido, tapa cerrada y estampado en la cara superior',
+      pro: false,
+      family: 'box',
+      category: 'cajas',
+      box: BOX_SPEC,
+    },
   ],
 };
 
@@ -848,6 +932,39 @@ function isValidThermoProduct(p: ThermoProduct): boolean {
   );
 }
 
+function isValidBoxProduct(p: BoxProduct): boolean {
+  const b = p.box;
+  if (!b || typeof b !== 'object') return false;
+  return (
+    isPositiveNumber(b.widthMm) &&
+    isPositiveNumber(b.depthMm) &&
+    isPositiveNumber(b.heightMm) &&
+    isPositiveNumber(b.wallMm) &&
+    b.wallMm < b.widthMm / 2 &&
+    b.wallMm < b.depthMm / 2 &&
+    isPositiveNumber(b.lidWidthMm) &&
+    isPositiveNumber(b.lidDepthMm) &&
+    isPositiveNumber(b.lidHeightMm) &&
+    isPositiveNumber(b.lidWallMm) &&
+    b.lidWidthMm > b.widthMm &&
+    b.lidDepthMm > b.depthMm &&
+    b.lidWallMm < b.lidHeightMm &&
+    isPositiveNumber(b.lidTopYMm) &&
+    isPositiveNumber(b.printWidthMm) &&
+    isPositiveNumber(b.printHeightMm) &&
+    b.printWidthMm <= b.lidWidthMm &&
+    b.printHeightMm <= b.lidDepthMm &&
+    isPositiveNumber(b.minScalePct) &&
+    isPositiveNumber(b.maxScalePct) &&
+    b.maxScalePct > b.minScalePct &&
+    isPositiveNumber(b.defaultScalePct) &&
+    b.defaultScalePct >= b.minScalePct &&
+    b.defaultScalePct <= b.maxScalePct &&
+    typeof b.dimensionsLabel === 'string' &&
+    b.dimensionsLabel.trim().length > 0
+  );
+}
+
 function isValidProduct(p: unknown): p is CatalogProduct {
   if (typeof p !== 'object' || p === null) return false;
   const prod = p as Partial<CatalogProduct>;
@@ -855,6 +972,7 @@ function isValidProduct(p: unknown): p is CatalogProduct {
   if (typeof prod.label !== 'string' || prod.label.trim() === '') return false;
   if (prod.family === 'mate') return isValidMateProduct(prod as MateProduct);
   if (prod.family === 'thermo') return isValidThermoProduct(prod as ThermoProduct);
+  if (prod.family === 'box') return isValidBoxProduct(prod as BoxProduct);
   return false;
 }
 
@@ -897,6 +1015,10 @@ export function isThermoProduct(p: CatalogProduct): p is ThermoProduct {
   return p.family === 'thermo';
 }
 
+export function isBoxProduct(p: CatalogProduct): p is BoxProduct {
+  return p.family === 'box';
+}
+
 /** Producto de cualquier familia. Fallback del catálogo: camionero. */
 export function getCatalogProduct(id: MateModelId): CatalogProduct | null {
   return CATALOG.find((p) => p.id === id) ?? null;
@@ -919,6 +1041,7 @@ export const SPORT_BOTTLE_MODEL_ID = 'botella-deportiva-500ml';
 export const RECTO_MATE_MODEL_ID = 'mate-recto-termico';
 export const ACERO_MATE_MODEL_ID = 'mate-acero-inoxidable';
 export const QUENCHER_MODEL_ID = 'vaso-quencher-40oz';
+export const BOX_MODEL_ID = 'caja-presentacion-matera';
 
 /**
  * Resuelve cualquier producto del catálogo. Un id de termo devuelve el termo;
@@ -942,6 +1065,12 @@ export function resolveThermoProduct(id: string | null | undefined): ThermoProdu
   const p = getCatalogProduct(id ?? '');
   if (p && isThermoProduct(p)) return p;
   return getCatalogProduct(THERMO_MODEL_ID) as ThermoProduct;
+}
+
+export function resolveBoxProduct(id: string | null | undefined): BoxProduct {
+  const p = getCatalogProduct(id ?? '');
+  if (p && isBoxProduct(p)) return p;
+  return getCatalogProduct(BOX_MODEL_ID) as BoxProduct;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1232,11 +1361,36 @@ function thermoSilhouette(product: ThermoProduct, width: number, height: number,
   return { path, viewBox: `0 0 ${width} ${height}`, usedWidthPx: usableW };
 }
 
+function boxSilhouette(product: BoxProduct, width: number, height: number, pad: number): Silhouette {
+  const b = product.box;
+  const usableW = width - pad * 2;
+  const usableH = height - pad * 2;
+  const scale = Math.min(usableW / b.lidWidthMm, usableH / b.lidTopYMm);
+  const xPx = (x: number) => width / 2 + x * scale;
+  const yPx = (y: number) => height - pad - y * scale;
+  const bodyHalf = b.widthMm / 2;
+  const lidHalf = b.lidWidthMm / 2;
+  const lidBottom = b.lidTopYMm - b.lidHeightMm;
+  const pts: Array<[number, number]> = [
+    [-bodyHalf, 0],
+    [bodyHalf, 0],
+    [bodyHalf, Math.min(b.heightMm, lidBottom)],
+    [lidHalf, lidBottom],
+    [lidHalf, b.lidTopYMm],
+    [-lidHalf, b.lidTopYMm],
+    [-lidHalf, lidBottom],
+    [-bodyHalf, Math.min(b.heightMm, lidBottom)],
+  ];
+  const path = `M ${pts.map(([x, y]) => `${xPx(x).toFixed(2)},${yPx(y).toFixed(2)}`).join(' L ')} Z`;
+  return { path, viewBox: `0 0 ${width} ${height}`, usedWidthPx: usableW };
+}
+
 export function silhouetteOf(
   product: CatalogProduct,
   { width = 64, height = 80, pad = 6 }: { width?: number; height?: number; pad?: number } = {},
 ): Silhouette {
   if (isThermoProduct(product)) return thermoSilhouette(product, width, height, pad);
+  if (isBoxProduct(product)) return boxSilhouette(product, width, height, pad);
 
   const shape = product.shape;
   const usableW = width - pad * 2;

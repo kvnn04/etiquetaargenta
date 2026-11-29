@@ -14,6 +14,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { EditorStateSnapshot } from '@/lib/store/editor';
 import {
   DEFAULT_MATE_MODEL,
+  isBoxProduct,
   isThermoProduct,
   resolveProduct,
   type MateModelId,
@@ -33,6 +34,11 @@ import {
   normalizeThermoConfig,
   normalizeThermoScaleFor,
 } from '@/lib/thermo';
+import {
+  DEFAULT_BOX_CONFIG,
+  normalizeBoxConfig,
+  normalizeBoxScaleFor,
+} from '@/lib/box';
 import { normalizeVariantRows } from '@/lib/links/payload';
 
 const DRAFT_KEY = 'mocap:project-draft';
@@ -100,6 +106,7 @@ export function defaultSnapshot(): EditorStateSnapshot {
     // pos 6 (R8) + pos 7 (R8): sin design en el jsonb ⇒ 0° / 100% / espejo OFF
     design: { rotation: 0, scale: 100, mirror: false },
     thermo: { ...DEFAULT_THERMO_CONFIG },
+    box: { ...DEFAULT_BOX_CONFIG },
     // pos 10A: sin linkDraft en el jsonb ⇒ sin filas de variantes (borrador vacío)
     linkDraft: [],
   };
@@ -165,26 +172,33 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
   const product = resolveProduct(model);
   const rawDesign = (raw as Record<string, unknown>).design;
   const design = normalizeDesignState(rawDesign);
-  if (isThermoProduct(product)) {
+  if (isThermoProduct(product) || isBoxProduct(product)) {
     /* OJO: `normalizeDesignState` clampa al rango del MATE [70,110]; leer la
-     * escala CRUDA para no convertir el 45 % del termo (o el 72 % de la
-     * botella) al 70 % al recargar. Ausente/basura ⇒ default del producto. */
+     * escala CRUDA para no convertir el 45 % del termo, el 72 % de la botella
+     * o el 85 % de la caja al 70 % al recargar. Ausente/basura ⇒ default. */
     const rawScale =
       rawDesign !== null && typeof rawDesign === 'object' && !Array.isArray(rawDesign)
         ? (rawDesign as { scale?: unknown }).scale
         : undefined;
-    design.scale = normalizeThermoScaleFor(product.thermo, rawScale);
+    if (isThermoProduct(product)) {
+      design.scale = normalizeThermoScaleFor(product.thermo, rawScale);
+    } else if (isBoxProduct(product)) {
+      design.scale = normalizeBoxScaleFor(product.box, rawScale);
+    }
   }
 
   // Termo: posición vertical, invertido y acabado (los mates lo ignoran).
   const thermo = normalizeThermoConfig((raw as Record<string, unknown>).thermo);
+  // Caja: color de cartón y tinte del estampado (las otras familias lo ignoran).
+  const box = normalizeBoxConfig((raw as Record<string, unknown>).box);
 
   // Pos 10A: linkDraft (variantes del Enlace) — tolerante: ≤3 filas A–C,
   // ids únicos, labels ≤40 con truncado, escala/rotación canónicas.
   const linkDraft = normalizeVariantRows(
     (raw as Record<string, unknown>).linkDraft,
-    isThermoProduct(product) ? 'thermo' : 'mate',
+    isBoxProduct(product) ? 'box' : isThermoProduct(product) ? 'thermo' : 'mate',
     isThermoProduct(product) ? product.thermo : null,
+    isBoxProduct(product) ? product.box : null,
   );
 
   return {
@@ -199,6 +213,7 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
     recentColors,
     design, // pos 6
     thermo,
+    box,
     linkDraft, // pos 10A
   };
 }

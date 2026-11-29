@@ -20,8 +20,9 @@ import {
   type Plan,
 } from '@/lib/permissions';
 import { resolveBranding } from '@/lib/branding';
-import { isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
+import { boxAssetAspect } from '@/lib/compose-box-print';
 import { overflowBannerText, type OverflowCheck } from '@/lib/overflow';
 import { captureFichaSnapshot, currentOverflowCheck } from '@/lib/quote/snapshot';
 import TopBar from '@/components/editor/top-bar';
@@ -33,6 +34,7 @@ import ProductSelector from '@/components/studio/product-selector';
 import DimensionsCard from '@/components/studio/dimensions-card';
 import ColorPickerCard from '@/components/studio/color-picker-card';
 import ThermoColorCard from '@/components/studio/thermo-color-card';
+import BoxColorCard from '@/components/studio/box-color-card';
 import DesignCard from '@/components/studio/design-card';
 import VariantsCard from '@/components/links/variants-card';
 import LinkModal from '@/components/links/link-modal';
@@ -215,6 +217,7 @@ export default function EditorShell({
   const setMateModel = useEditorStore((s) => s.setMateModel);
   const product = useMemo(() => resolveProduct(mateModel), [mateModel]);
   const thermo = isThermoProduct(product);
+  const box = isBoxProduct(product);
   const dirty = useEditorStore((s) => s.dirty);
   const lastSavedAt = useEditorStore((s) => s.lastSavedAt);
   const offlineDraft = useEditorStore((s) => s.offlineDraft);
@@ -394,6 +397,7 @@ export default function EditorShell({
     const s = useEditorStore.getState();
     const activeProduct = resolveProduct(s.mateModel);
     const activeThermo = isThermoProduct(activeProduct) ? activeProduct : null;
+    const activeBox = isBoxProduct(activeProduct) ? activeProduct : null;
     const brand = resolveBranding(
       {
         brandName: profile.brandName,
@@ -418,6 +422,13 @@ export default function EditorShell({
             aspect: thermoAssetAspect(s.designAsset?.canvas ?? null),
           }
         : null,
+      box: activeBox
+        ? {
+            spec: activeBox.box,
+            rotationDeg: s.design.rotation,
+            aspect: boxAssetAspect(s.designAsset?.canvas ?? null),
+          }
+        : null,
     });
     /* Hash ligado al contenido VIGENTE (R7): el mismo contrato de captura de
      * la ficha, sin observaciones (la foto no imprime texto). */
@@ -432,9 +443,12 @@ export default function EditorShell({
         virolaColor: s.virolaColor,
         design: s.design,
         thermo: s.thermo,
+        box: s.box,
       },
       designAssetPresent: s.designAsset != null,
-      designAspect: thermoAssetAspect(s.designAsset?.canvas ?? null),
+      designAspect: activeBox
+        ? boxAssetAspect(s.designAsset?.canvas ?? null)
+        : thermoAssetAspect(s.designAsset?.canvas ?? null),
       hasProject: s.projectId != null,
       overflow: check,
       inkDegraded: s.inkScanDegraded,
@@ -458,6 +472,8 @@ export default function EditorShell({
           scalePct: s.design.scale,
           designAsset: s.designAsset?.canvas ?? null,
           thermo: s.thermo,
+          box: s.box,
+          boxTintApplies: s.designAsset?.kind === 'svg',
         },
         check,
         snapshotHash: snap.hash,
@@ -549,6 +565,7 @@ export default function EditorShell({
               setSpinning((v) => !v);
             }}
             engravingView={engravingView}
+            engravingLabel={box ? 'Ver estampado' : 'Ver grabado'}
             onToggleEngravingView={() => {
               /* Termo: congelar el giro al entrar al encuadre del grabado
                * (la cámara no puede seguir el giro sin anularlo). */
@@ -575,11 +592,13 @@ export default function EditorShell({
                   Configuración del Producto
                 </h3>
                 <p className="mt-1 text-[10px] leading-relaxed text-stone-600">
-                  {thermo
-                    ? 'El termo, la botella o el mate conservan color, acabado, grabado y posición al cambiar de producto.'
-                    : 'La virola conserva diámetros, guías y grabado al cambiar (R3 de '}
-                  {!thermo && <span className="font-mono">spec_tipo_de_mate</span>}
-                  {!thermo && ').'}
+                  {box
+                    ? 'La caja conserva color de cartón, tinte y estampado al cambiar de producto.'
+                    : thermo
+                      ? 'El termo, la botella o el mate conservan color, acabado, grabado y posición al cambiar de producto.'
+                      : 'La virola conserva diámetros, guías y grabado al cambiar (R3 de '}
+                  {!thermo && !box && <span className="font-mono">spec_tipo_de_mate</span>}
+                  {!thermo && !box && ').'}
                 </p>
               </div>
               <SaveChip dirty={dirty} lastSavedAt={lastSavedAt} />
@@ -602,11 +621,11 @@ export default function EditorShell({
 
           {/* SEGUNDA tarjeta (§4 spec_tecnica_geometrica): Medidas y Geometría.
               El termo es 1 L con medidas fijas: no muestra la virola. */}
-          {!thermo && <DimensionsCard />}
+          {!thermo && !box && <DimensionsCard />}
 
           {/* TERCERA tarjeta (§5 spec_seleccion_de_color): Materiales y Acabados.
-              El termo tiene paleta y acabados propios (cuerpo pintado/acero). */}
-          {thermo ? <ThermoColorCard /> : <ColorPickerCard />}
+              El termo y la caja tienen paleta propia; la caja suma el tinte. */}
+          {box ? <BoxColorCard /> : thermo ? <ThermoColorCard /> : <ColorPickerCard />}
 
           {/* CUARTA tarjeta (§4 spec_rotacion + spec_escala): Cargar Archivo / Edición del Vector */}
           <DesignCard />

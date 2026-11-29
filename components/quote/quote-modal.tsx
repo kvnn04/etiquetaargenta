@@ -33,8 +33,9 @@ import { canonicalSiteOrigin } from '@/lib/http/origin';
 import { gate, type Plan } from '@/lib/permissions';
 import { resolveBranding } from '@/lib/branding';
 import { useEditorStore } from '@/lib/store/editor';
-import { isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
+import { boxAssetAspect } from '@/lib/compose-box-print';
 import {
   captureFichaSnapshot,
   currentOverflowCheck,
@@ -193,9 +194,12 @@ export default function QuoteModal({
         virolaColor: s.virolaColor,
         design: s.design,
         thermo: s.thermo,
+        box: s.box,
       },
       designAssetPresent: s.designAsset != null,
-      designAspect: thermoAssetAspect(s.designAsset?.canvas ?? null),
+      designAspect: isBoxProduct(product)
+        ? boxAssetAspect(s.designAsset?.canvas ?? null)
+        : thermoAssetAspect(s.designAsset?.canvas ?? null),
       hasProject: s.projectId != null,
       overflow: currentOverflowCheck({
         hasDesignAsset: s.designAsset != null,
@@ -210,6 +214,13 @@ export default function QuoteModal({
               spec: product.thermo,
               offsetYPct: s.thermo.offsetYPct,
               aspect: thermoAssetAspect(s.designAsset?.canvas ?? null),
+            }
+          : null,
+        box: isBoxProduct(product)
+          ? {
+              spec: product.box,
+              rotationDeg: s.design.rotation,
+              aspect: boxAssetAspect(s.designAsset?.canvas ?? null),
             }
           : null,
       }),
@@ -252,6 +263,8 @@ export default function QuoteModal({
         scalePct: s.design.scale,
         designAsset: s.designAsset?.canvas ?? null,
         thermo: s.thermo,
+        box: s.box,
+        boxTintApplies: s.designAsset?.kind === 'svg',
         widthCss: 430,
         heightCss: 470,
       });
@@ -543,7 +556,16 @@ export default function QuoteModal({
               <SectionLabel>Producto</SectionLabel>
               <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
                 <FichaCard title="Modelo" value={snapshot.modeloEtiqueta} />
-                {snapshot.family === 'thermo' && snapshot.thermo ? (
+                {snapshot.family === 'box' && snapshot.box ? (
+                  <>
+                    <FichaCard title="Medidas" value={snapshot.box.medidasEtiqueta} />
+                    <FichaCard
+                      title="Superficie de Tapa"
+                      value={snapshot.box.superficieEtiqueta}
+                    />
+                    <FichaCard title="Tapa" value={snapshot.box.tapaEtiqueta} />
+                  </>
+                ) : snapshot.family === 'thermo' && snapshot.thermo ? (
                   <>
                     <FichaCard
                       title={snapshot.thermo.capacidadTitulo}
@@ -567,7 +589,7 @@ export default function QuoteModal({
                 )}
               </div>
 
-              <SectionLabel>Grabado</SectionLabel>
+              <SectionLabel>{snapshot.family === 'box' ? 'Estampado' : 'Grabado'}</SectionLabel>
               <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
                 {snapshot.grabadoSinDiseno ? (
                   <FichaCard title="Escala" value="Sin diseño cargado" />
@@ -603,15 +625,24 @@ export default function QuoteModal({
 
               <SectionLabel>Acabados</SectionLabel>
               <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                <FichaCard
-                  title={snapshot.family === 'thermo' ? 'Acabado' : 'Virola'}
-                  value={
-                    snapshot.family === 'thermo'
-                      ? (snapshot.thermo?.acabadoEtiqueta ?? '—')
-                      : snapshot.virolaEtiqueta
-                  }
-                />
-                <FichaCard title="Color / Cuerpo" value={snapshot.cuerpoEtiqueta} />
+                {snapshot.family === 'box' && snapshot.box ? (
+                  <>
+                    <FichaCard title="Color del Cartón" value={snapshot.box.colorEtiqueta} />
+                    <FichaCard title="Tinte del Estampado" value={snapshot.box.tinteEtiqueta} />
+                  </>
+                ) : (
+                  <>
+                    <FichaCard
+                      title={snapshot.family === 'thermo' ? 'Acabado' : 'Virola'}
+                      value={
+                        snapshot.family === 'thermo'
+                          ? (snapshot.thermo?.acabadoEtiqueta ?? '—')
+                          : snapshot.virolaEtiqueta
+                      }
+                    />
+                    <FichaCard title="Color / Cuerpo" value={snapshot.cuerpoEtiqueta} />
+                  </>
+                )}
               </div>
             </div>
           )}

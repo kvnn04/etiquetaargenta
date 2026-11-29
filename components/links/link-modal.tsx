@@ -33,8 +33,9 @@ import {
   type LinkDecision,
 } from '@/lib/links/responses';
 import { useEditorStore } from '@/lib/store/editor';
-import { isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
+import { boxAssetAspect } from '@/lib/compose-box-print';
 import { currentOverflowCheck } from '@/lib/quote/snapshot';
 import type { OverflowCheck } from '@/lib/overflow';
 import type { DesignAsset } from '@/lib/design';
@@ -154,6 +155,8 @@ export default function LinkModal({
       mirror: s.design.mirror,
       family: activeProduct.family,
       spec: isThermoProduct(activeProduct) ? activeProduct.thermo : null,
+      boxSpec: isBoxProduct(activeProduct) ? activeProduct.box : null,
+      tintApplies: designAsset.kind === 'svg',
     });
 
     setBusy(true);
@@ -176,6 +179,16 @@ export default function LinkModal({
                 // Aspecto REAL del trazado (sin márgenes transparentes), el
                 // mismo que usa el editor para clamar el arco libre.
                 aspect: thermoAssetAspect(designAsset.canvas),
+              }
+            : null;
+        })(),
+        box: (() => {
+          const p = resolveProduct(s.mateModel);
+          return p.family === 'box'
+            ? {
+                spec: p.box,
+                rotationDeg: s.design.rotation,
+                aspect: boxAssetAspect(designAsset.canvas),
               }
             : null;
         })(),

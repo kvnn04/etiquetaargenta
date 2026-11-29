@@ -24,13 +24,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { resolveMateModel, resolveProduct, isThermoProduct } from '@/lib/catalog';
+import { resolveMateModel, resolveProduct, isBoxProduct, isThermoProduct } from '@/lib/catalog';
 import { adaptiveLaserBurn, resolveBodyPbr, resolveVirolaPbr } from '@/lib/color';
 import { composeEngravingCanvas, composeEngravingHeightCanvas } from '@/lib/compose-engraving';
 import { normalizeThermoConfig, clampThermoRotation } from '@/lib/thermo';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { rpmToRadPerSec } from '@/lib/virola';
 import ThermoProductView from '@/components/thermo/thermo-product';
+import BoxProductView from '@/components/box/box-product';
+import { BOX_CAMERA_OFFSET_MM, boxFramingMm } from '@/three/box-builder';
 import {
   buildBodyGeometry,
   buildVirolaTopGeometry,
@@ -305,9 +307,11 @@ function ViewerSpin({ enabled, groupRef }: { enabled: boolean; groupRef: React.R
 function ViewerCameraFit({
   sphereRadiusMm,
   targetY,
+  cameraOffset,
 }: {
   sphereRadiusMm: number;
   targetY: number;
+  cameraOffset: readonly [number, number, number];
 }) {
   const { camera, size } = useThree();
   const fitted = useRef(false);
@@ -315,12 +319,12 @@ function ViewerCameraFit({
   useEffect(() => {
     if (fitted.current || size.width < 2 || size.height < 2) return;
     const target = new THREE.Vector3(0, targetY, 0);
-    const dir = new THREE.Vector3(...CAMERA_OFFSET_MM).normalize();
+    const dir = new THREE.Vector3(...cameraOffset).normalize();
     camera.position
       .copy(target)
       .addScaledVector(dir, fitCameraDistanceMm(sphereRadiusMm, size.width / size.height));
     fitted.current = true;
-  }, [camera, size.width, size.height, sphereRadiusMm, targetY]);
+  }, [camera, size.width, size.height, sphereRadiusMm, targetY, cameraOffset]);
 
   return null;
 }
@@ -348,9 +352,10 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
    * propio encuadre vertical; el mate conserva el pipeline de siempre. */
   const catalogProduct = useMemo(() => resolveProduct(view.mate.modelId), [view.mate.modelId]);
   const thermo = isThermoProduct(catalogProduct) ? catalogProduct : null;
+  const box = isBoxProduct(catalogProduct) ? catalogProduct : null;
   const mateProduct = useMemo(
-    () => (thermo ? null : resolveMateModel(view.mate.modelId)),
-    [thermo, view.mate.modelId],
+    () => (thermo || box ? null : resolveMateModel(view.mate.modelId)),
+    [thermo, box, view.mate.modelId],
   );
   const thermoConfig = useMemo(() => normalizeThermoConfig(view.mate.thermo), [view.mate.thermo]);
   /* El payload pudo congelarse con un ángulo viejo fuera del arco libre: el
@@ -380,6 +385,10 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
   );
 
   const framing = useMemo(() => {
+    if (box) {
+      const f = boxFramingMm(box.box);
+      return { sphereRadiusMm: f.sphereRadiusMm, targetY: f.centerYMm };
+    }
     if (thermo) {
       const f = thermoFramingMm(thermo.thermo);
       return { sphereRadiusMm: f.sphereRadiusMm, targetY: f.centerYMm };
@@ -390,23 +399,27 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
       view.mate.extDiameter,
     );
     return { sphereRadiusMm: f.sphereRadiusMm, targetY: CAMERA_TARGET_Y_MM };
-  }, [thermo, mateProduct, view.mate.intDiameter, view.mate.extDiameter]);
+  }, [box, thermo, mateProduct, view.mate.intDiameter, view.mate.extDiameter]);
 
   const orbitTarget = useMemo(
     () => [0, framing.targetY, 0] as [number, number, number],
     [framing.targetY],
   );
 
+  /* La caja usa la 3/4 elevada del prototipo; mates/termos conservan su
+   * dirección casi frontal. */
+  const cameraOffset = box ? BOX_CAMERA_OFFSET_MM : CAMERA_OFFSET_MM;
+
   /* Posición inicial estimada (aspecto 1); ViewerCameraFit la corrige con el
    * aspecto real del contenedor antes del primer frame visible. */
   const camPos = useMemo(() => {
     const target = new THREE.Vector3(0, framing.targetY, 0);
-    const dir = new THREE.Vector3(...CAMERA_OFFSET_MM).normalize();
+    const dir = new THREE.Vector3(...cameraOffset).normalize();
     return target
       .clone()
       .addScaledVector(dir, fitCameraDistanceMm(framing.sphereRadiusMm, 1))
       .toArray() as [number, number, number];
-  }, [framing]);
+  }, [framing, cameraOffset]);
 
   return (
     <Canvas
@@ -423,7 +436,28 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
       <pointLight position={[0, 40, 170]} intensity={250} distance={600} color="#ffd9a0" />
 
       <group ref={groupRef} rotation={groupRotation}>
-        {thermo ? (
+        {box ? (
+          <BoxProductView
+            product={box}
+            color={view.mate.box?.color ?? null}
+            tint={view.mate.box?.tint ?? 'auto'}
+            rotationDeg={layer.variant?.rotationDeg ?? 0}
+            scalePct={layer.variant?.scalePct ?? box.box.defaultScalePct}
+            asset={layer.asset}
+            tintApplies={layer.variant?.tintApplies ?? false}
+            fade={
+              fadeLayer?.asset && fadeLayer.variant
+                ? {
+                    asset: fadeLayer.asset,
+                    rotationDeg: fadeLayer.variant.rotationDeg,
+                    scalePct: fadeLayer.variant.scalePct,
+                    tintApplies: fadeLayer.variant.tintApplies,
+                    alpha: fadeLayer.alpha,
+                  }
+                : null
+            }
+          />
+        ) : thermo ? (
           <ThermoProductView
             product={thermo}
             bodyColor={view.mate.cupColor}
@@ -477,7 +511,11 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
       </mesh>
 
       <ViewerSpin enabled={spinning} groupRef={groupRef} />
-      <ViewerCameraFit sphereRadiusMm={framing.sphereRadiusMm} targetY={framing.targetY} />
+      <ViewerCameraFit
+        sphereRadiusMm={framing.sphereRadiusMm}
+        targetY={framing.targetY}
+        cameraOffset={cameraOffset}
+      />
       <OrbitControls
         makeDefault
         enablePan

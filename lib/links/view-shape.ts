@@ -26,8 +26,22 @@ import {
 } from '@/lib/links/payload';
 import { normalizeScale } from '@/lib/overflow';
 import { normalizeRotation } from '@/lib/design';
-import { isThermoProduct, resolveProduct, resolveMateModel, type ThermoSpec } from '@/lib/catalog';
+import {
+  isBoxProduct,
+  isThermoProduct,
+  resolveProduct,
+  resolveMateModel,
+  type BoxSpec,
+  type ThermoSpec,
+} from '@/lib/catalog';
 import { normalizeThermoConfig, normalizeThermoScale, normalizeThermoScaleFor } from '@/lib/thermo';
+import {
+  BOX_DEFAULT_SCALE_PCT,
+  normalizeBoxConfig,
+  normalizeBoxScale,
+  normalizeBoxScaleFor,
+  type BoxTint,
+} from '@/lib/box';
 import type { BodyPresetId, MetalPresetId } from '@/lib/color';
 
 /* Diámetros de la spec geométrica (defaults si el jsonb trae basura). */
@@ -49,6 +63,8 @@ export interface PublicVariantView {
   /** Grados módulo 360 (re-arbitrados). */
   rotationDeg: number;
   mirror: boolean;
+  /** Caja: true ⇒ el asset publicado es SVG y admite el tinte. */
+  tintApplies: boolean;
 }
 
 export interface PublicLinkView {
@@ -71,8 +87,10 @@ export interface PublicLinkView {
     virolaColor: string | null;
     cupMaterial: BodyPresetId;
     cupColor: string | null;
-    /** Estado propio del termo (null en mates). */
+    /** Estado propio del termo (null en mates y cajas). */
     thermo: { offsetYPct: number; invert: boolean; finish: 'matte' | 'satin' | 'brushed' } | null;
+    /** Estado propio de la caja (null en mates y termos). */
+    box: { color: string | null; tint: BoxTint } | null;
   };
   variants: PublicVariantView[];
 }
@@ -105,8 +123,14 @@ function scalePctFromFraction(
   v: unknown,
   family: LinkProductFamily = 'mate',
   spec?: ThermoSpec | null,
+  boxSpec?: BoxSpec | null,
 ): number {
   const valid = typeof v === 'number' && Number.isFinite(v);
+  if (family === 'box') {
+    return boxSpec
+      ? normalizeBoxScaleFor(boxSpec, valid ? (v as number) * 100 : undefined)
+      : normalizeBoxScale(valid ? (v as number) * 100 : BOX_DEFAULT_SCALE_PCT);
+  }
   if (family === 'thermo') {
     // Sin escala en el payload ⇒ default del producto (termo 45 % · botella 72 %).
     return spec
@@ -133,9 +157,10 @@ function normalizeWorkshop(raw: unknown): PublicLinkView['workshop'] {
 
 function buildVariant(
   id: LinkVariantId,
-  candidate: { label?: unknown; assetUrl?: unknown; scale?: unknown; rotation?: unknown; mirror?: unknown },
+  candidate: { label?: unknown; assetUrl?: unknown; scale?: unknown; rotation?: unknown; mirror?: unknown; tintApplies?: unknown },
   family: LinkProductFamily = 'mate',
   spec?: ThermoSpec | null,
+  boxSpec?: BoxSpec | null,
 ): PublicVariantView {
   const assetUrl = typeof candidate.assetUrl === 'string' && /^https?:\/\//.test(candidate.assetUrl)
     ? candidate.assetUrl
@@ -145,9 +170,10 @@ function buildVariant(
     label: normalizeVariantLabel(candidate.label) || `Opción ${id}`,
     assetUrl,
     healthy: assetUrl.length > 0,
-    scalePct: scalePctFromFraction(candidate.scale, family, spec),
+    scalePct: scalePctFromFraction(candidate.scale, family, spec, boxSpec),
     rotationDeg: normalizeRotation(candidate.rotation),
-    mirror: Boolean(candidate.mirror),
+    mirror: family === 'box' ? false : Boolean(candidate.mirror),
+    tintApplies: family === 'box' ? candidate.tintApplies === true : false,
   };
 }
 
@@ -159,14 +185,19 @@ function fromModernPayload(payload: LinkPayload): PublicLinkView {
    * puede declarar familia thermo con un modelo mate (ni al revés). */
   const family: LinkProductFamily = product.family;
   const thermo = isThermoProduct(product);
+  const box = isBoxProduct(product);
 
   const extDiameter = thermo
     ? Number((product.thermo.radiusMm * 2).toFixed(2))
-    : positiveMm(mc.extDiameter, DEFAULT_EXT_MM);
+    : box
+      ? product.box.widthMm
+      : positiveMm(mc.extDiameter, DEFAULT_EXT_MM);
   let intDiameter = thermo
     ? extDiameter
-    : positiveMm(mc.intDiameter, DEFAULT_INT_MM);
-  if (!thermo && intDiameter >= extDiameter) intDiameter = DEFAULT_INT_MM; // 1:1 geométrica R1
+    : box
+      ? product.box.depthMm
+      : positiveMm(mc.intDiameter, DEFAULT_INT_MM);
+  if (!thermo && !box && intDiameter >= extDiameter) intDiameter = DEFAULT_INT_MM; // 1:1 geométrica R1
 
   const rawVariants = Array.isArray(payload.variants) ? payload.variants : [];
   const variants: PublicVariantView[] = [];
@@ -182,10 +213,19 @@ function fromModernPayload(payload: LinkPayload): PublicLinkView {
     };
     if (!isLinkVariantId(candidate.id) || seen.has(candidate.id)) continue;
     seen.add(candidate.id);
-    variants.push(buildVariant(candidate.id, candidate, family, thermo ? product.thermo : null));
+    variants.push(
+      buildVariant(
+        candidate.id,
+        candidate,
+        family,
+        thermo ? product.thermo : null,
+        box ? product.box : null,
+      ),
+    );
   }
 
   const thermoConfig = normalizeThermoConfig(mc.thermo);
+  const boxConfig = normalizeBoxConfig(mc.box);
 
   return {
     linkId: typeof payload.linkId === 'string' ? payload.linkId : '',
@@ -201,6 +241,7 @@ function fromModernPayload(payload: LinkPayload): PublicLinkView {
       cupMaterial: bodyPresetOf(mc.cupMaterial),
       cupColor: hexOrNull(mc.cupColor),
       thermo: thermo ? { ...thermoConfig } : null,
+      box: box ? { ...boxConfig } : null,
     },
     variants,
   };
@@ -250,6 +291,7 @@ function fromLegacyPayload(raw: unknown): PublicLinkView {
       cupMaterial: bodyPresetOf(legacy.bodyPreset),
       cupColor: hexOrNull(legacy.bodyColor),
       thermo: null,
+      box: null,
     },
     variants: [
       {
@@ -261,6 +303,7 @@ function fromLegacyPayload(raw: unknown): PublicLinkView {
         scalePct: 100,
         rotationDeg: 0,
         mirror: false,
+        tintApplies: false,
       },
     ],
   };

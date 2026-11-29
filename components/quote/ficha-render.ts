@@ -33,11 +33,13 @@
 
 import * as THREE from 'three';
 import {
+  isBoxProduct,
   isMateThermoGeometry,
   isQuencherGeometry,
   isThermoProduct,
   resolveMateModel,
   resolveProduct,
+  type BoxProduct,
   type ThermoProduct,
 } from '@/lib/catalog';
 import {
@@ -53,6 +55,9 @@ import {
   thermoAssetAspect,
   thermoCanvasHeight,
 } from '@/lib/compose-thermo-engraving';
+import { boxCanvasHeight, composeBoxPrintCanvas } from '@/lib/compose-box-print';
+import { boxBodyColor, normalizeBoxConfig } from '@/lib/box';
+import { boxLayout, boxTopViewPoseMm } from '@/three/box-builder';
 import {
   clampThermoRotation,
   normalizeThermoConfig,
@@ -160,6 +165,10 @@ export interface MateViewInput {
   designAsset: HTMLCanvasElement | null;
   /** Termo: estado propio del producto (los mates lo ignoran). */
   thermo?: { offsetYPct: number; invert: boolean; finish: string } | null;
+  /** Caja: color de cartón y tinte del estampado (las otras familias lo ignoran). */
+  box?: { color?: unknown; tint?: unknown } | null;
+  /** Caja: true ⇒ el asset es SVG y el tinte aplica. */
+  boxTintApplies?: boolean;
   /** tamaño CSS del encuadre; el framebuffer es CSS × dpr (2× por defecto) */
   widthCss: number;
   heightCss: number;
@@ -180,6 +189,9 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
 
   const catalogProduct = resolveProduct(input.mateModel);
+  if (isBoxProduct(catalogProduct)) {
+    return renderBoxView(input, catalogProduct);
+  }
   if (isThermoProduct(catalogProduct)) {
     return renderThermoView(input, catalogProduct);
   }
@@ -347,6 +359,178 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     return out;
   } catch (err) {
     console.error('[ficha] render HD:', err instanceof Error ? err.message : err);
+    return null;
+  } finally {
+    for (const d of disposables) d.dispose();
+    envTarget.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Render offscreen de la CAJA (Ficha / Foto HD)                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Vista cenital de la tapa con el estampado plano re-proyectado a 2048 px de
+ * ancho. Misma caja cerrada del editor/visor, mismas luces y sin guías.
+ */
+function renderBoxView(input: MateViewInput, product: BoxProduct): HTMLCanvasElement | null {
+  const spec = product.box;
+  const config = normalizeBoxConfig(input.box);
+  const layout = boxLayout(spec);
+  const dpr = input.dpr ?? 2;
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: false,
+    preserveDrawingBuffer: true,
+  });
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(input.widthCss, input.heightCss, true);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#0b0b0d');
+
+  const camera = new THREE.PerspectiveCamera(
+    FIELD_OF_VIEW_DEG,
+    input.widthCss / input.heightCss,
+    1,
+    4000,
+  );
+  const pose = boxTopViewPoseMm(spec, input.widthCss / input.heightCss);
+  camera.position.set(...pose.position);
+  camera.lookAt(new THREE.Vector3(...pose.target));
+
+  scene.add(new THREE.HemisphereLight('#fff4e0', '#14100c', 0.55));
+  const key = new THREE.DirectionalLight('#ffe9c4', 1.15);
+  key.position.set(200, 260, 220);
+  scene.add(key);
+  const fill = new THREE.DirectionalLight('#9fb4d8', 0.5);
+  fill.position.set(-220, 90, -160);
+  scene.add(fill);
+  const warm = new THREE.PointLight('#ffd9a0', 250, 600);
+  warm.position.set(0, 40, 170);
+  scene.add(warm);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const envTarget = pmrem.fromScene(room, 0.04);
+  scene.environment = envTarget.texture;
+  scene.environmentIntensity = 0.85;
+  room.dispose();
+  pmrem.dispose();
+
+  const disposables: Array<{ dispose(): void }> = [];
+  const group = new THREE.Group();
+  scene.add(group);
+
+  const carton = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(boxBodyColor(config)),
+    roughness: 0.78,
+    metalness: 0.04,
+  });
+  disposables.push(carton);
+
+  const addEdges = (geometry: THREE.BufferGeometry, color: string): void => {
+    const edges = new THREE.EdgesGeometry(geometry, 20);
+    const material = new THREE.LineBasicMaterial({ color });
+    group.add(new THREE.LineSegments(edges, material));
+    disposables.push(edges, material);
+  };
+
+  const bodyGeo = new THREE.BoxGeometry(spec.widthMm, spec.heightMm, spec.depthMm);
+  const body = new THREE.Mesh(bodyGeo, carton);
+  body.position.set(0, layout.bodyCenterYMm, 0);
+  group.add(body);
+  addEdges(bodyGeo, '#2D2D30');
+  disposables.push(bodyGeo);
+
+  const lidGeo = new THREE.BoxGeometry(spec.lidWidthMm, spec.lidWallMm, spec.lidDepthMm);
+  const lid = new THREE.Mesh(lidGeo, carton);
+  lid.position.set(0, layout.lidPlateCenterYMm, 0);
+  group.add(lid);
+  addEdges(lidGeo, '#3F3F46');
+  disposables.push(lidGeo);
+
+  const skirtH = layout.skirtHeightMm;
+  if (skirtH > 0) {
+    const wall = spec.lidWallMm;
+    const halfW = spec.lidWidthMm / 2;
+    const halfD = spec.lidDepthMm / 2;
+    const parts: Array<[number, number, number, number, number, number]> = [
+      [-halfW + wall / 2, layout.skirtCenterYMm, 0, wall, skirtH, spec.lidDepthMm],
+      [halfW - wall / 2, layout.skirtCenterYMm, 0, wall, skirtH, spec.lidDepthMm],
+      [0, layout.skirtCenterYMm, -halfD + wall / 2, Math.max(0, spec.lidWidthMm - wall * 2), skirtH, wall],
+      [0, layout.skirtCenterYMm, halfD - wall / 2, Math.max(0, spec.lidWidthMm - wall * 2), skirtH, wall],
+    ];
+    for (const [x, y, z, w, h, d] of parts) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mesh = new THREE.Mesh(geo, carton);
+      mesh.position.set(x, y, z);
+      group.add(mesh);
+      addEdges(geo, '#3F3F46');
+      disposables.push(geo);
+    }
+  }
+
+  if (input.designAsset) {
+    const printCanvas = document.createElement('canvas');
+    printCanvas.width = ENGRAVING_HD_PX;
+    printCanvas.height = boxCanvasHeight(spec, ENGRAVING_HD_PX);
+    composeBoxPrintCanvas(
+      printCanvas,
+      input.designAsset,
+      {
+        rotationDeg: input.rotationDeg,
+        scalePct: input.scalePct,
+        color: config.color,
+        tint: config.tint,
+        applyTint: Boolean(input.boxTintApplies),
+      },
+      spec,
+    );
+    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    const tex = new THREE.CanvasTexture(printCanvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAnisotropy;
+    tex.needsUpdate = true;
+    const printMat = new THREE.MeshStandardMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      roughness: 0.55,
+      metalness: 0.15,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const printGeo = new THREE.PlaneGeometry(spec.printWidthMm - 0.5, spec.printHeightMm - 0.5);
+    const printMesh = new THREE.Mesh(printGeo, printMat);
+    printMesh.position.set(0, layout.printYMm, 0);
+    printMesh.rotation.x = -Math.PI / 2;
+    printMesh.renderOrder = 1;
+    group.add(printMesh);
+    disposables.push(printGeo, printMat, tex);
+  }
+
+  const floorGeo = new THREE.CircleGeometry(1200, 64);
+  const floorMat = new THREE.MeshBasicMaterial({ color: '#0b0b0d', toneMapped: false });
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+  disposables.push(floorGeo, floorMat);
+
+  try {
+    renderer.render(scene, camera);
+    const out = document.createElement('canvas');
+    out.width = Math.round(input.widthCss * dpr);
+    out.height = Math.round(input.heightCss * dpr);
+    const octx = out.getContext('2d');
+    if (!octx) return null;
+    octx.drawImage(renderer.domElement, 0, 0, out.width, out.height);
+    return out;
+  } catch (err) {
+    console.error('[ficha] render caja:', err instanceof Error ? err.message : err);
     return null;
   } finally {
     for (const d of disposables) d.dispose();
@@ -833,9 +1017,12 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
     Math.max(...vs.map((v) => valueLines(v, cw, maxLines)));
 
   const isThermo = s.family === 'thermo' && s.thermo !== null;
-  const prodValues: Array<string | null> = isThermo
-    ? [s.thermo!.capacidadEtiqueta, s.thermo!.altoEtiqueta, s.thermo!.diametroEtiqueta]
-    : [fmtMm(s.extDiameterMm), fmtMm(s.intDiameterMm), fmtMm(s.bandaMm)];
+  const isBox = s.family === 'box' && s.box !== null;
+  const prodValues: Array<string | null> = isBox
+    ? [s.box!.medidasEtiqueta, s.box!.superficieEtiqueta, s.box!.tapaEtiqueta]
+    : isThermo
+      ? [s.thermo!.capacidadEtiqueta, s.thermo!.altoEtiqueta, s.thermo!.diametroEtiqueta]
+      : [fmtMm(s.extDiameterMm), fmtMm(s.intDiameterMm), fmtMm(s.bandaMm)];
   const prodCH =
     CARD_PAD * 2 + CARD_TITLE + TITLE_GAP + CARD_LINE * rowValueLines(prodValues, prodCardW, 2);
 
@@ -852,7 +1039,9 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   const grabCH =
     CARD_PAD * 2 + CARD_TITLE + TITLE_GAP + CARD_LINE * rowValueLines(grabValues, grabCardW, 3);
 
-  const acaValues: Array<string | null> = [s.virolaEtiqueta, s.cuerpoEtiqueta];
+  const acaValues: Array<string | null> = isBox
+    ? [s.box!.colorEtiqueta, s.box!.tinteEtiqueta]
+    : [s.virolaEtiqueta, s.cuerpoEtiqueta];
   const acaCH =
     CARD_PAD * 2 + CARD_TITLE + TITLE_GAP + CARD_LINE * rowValueLines(acaValues, acaCardW, 2);
 
@@ -1083,27 +1272,34 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   const py = cursor + 14;
   cursor = py + prodCH;
   let cx = PAD;
-  const prodCards: Array<[string, string | null]> = isThermo
+  const prodCards: Array<[string, string | null]> = isBox
     ? [
         ['Modelo', s.modeloEtiqueta],
-        [s.thermo!.capacidadTitulo, prodValues[0] ?? null],
-        ['Altura Total', prodValues[1] ?? null],
-        ['Diámetro del Cuerpo', prodValues[2] ?? null],
+        ['Medidas', prodValues[0] ?? null],
+        ['Superficie de Tapa', prodValues[1] ?? null],
+        ['Tapa', prodValues[2] ?? null],
       ]
-    : [
-        ['Modelo', s.modeloEtiqueta],
-        ['Diámetro Exterior', prodValues[0] ?? null],
-        ['Diámetro Interior', prodValues[1] ?? null],
-        ['Ancho de Banda', prodValues[2] ?? null],
-      ];
+    : isThermo
+      ? [
+          ['Modelo', s.modeloEtiqueta],
+          [s.thermo!.capacidadTitulo, prodValues[0] ?? null],
+          ['Altura Total', prodValues[1] ?? null],
+          ['Diámetro del Cuerpo', prodValues[2] ?? null],
+        ]
+      : [
+          ['Modelo', s.modeloEtiqueta],
+          ['Diámetro Exterior', prodValues[0] ?? null],
+          ['Diámetro Interior', prodValues[1] ?? null],
+          ['Ancho de Banda', prodValues[2] ?? null],
+        ];
   for (const [t, v] of prodCards) {
     sectionCard(cx, py, prodCardW, prodCH, t, v, 'plain');
     cx += prodCardW + gap;
   }
 
-  // 2) GRABADO (3 tarjetas; "Sin diseño cargado" cuando no hay archivo)
+  // 2) GRABADO / ESTAMPADO (3 tarjetas; "Sin diseño cargado" cuando no hay archivo)
   cursor += SECT;
-  sectionTitle('Grabado', cursor + 12);
+  sectionTitle(isBox ? 'Estampado' : 'Grabado', cursor + 12);
   const gy = cursor + 26;
   cursor = gy + grabCH;
   cx = PAD;
@@ -1143,15 +1339,20 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   const ay = cursor + 26;
   cursor = ay + acaCH;
   cx = PAD;
-  const acaCards: Array<[string, string | null]> = isThermo
+  const acaCards: Array<[string, string | null]> = isBox
     ? [
-        ['Acabado', s.thermo?.acabadoEtiqueta ?? null],
-        ['Color / Cuerpo', s.cuerpoEtiqueta],
+        ['Color del Cartón', s.box!.colorEtiqueta],
+        ['Tinte del Estampado', s.box!.tinteEtiqueta],
       ]
-    : [
-        ['Virola', s.virolaEtiqueta],
-        ['Color / Cuerpo', s.cuerpoEtiqueta],
-      ];
+    : isThermo
+      ? [
+          ['Acabado', s.thermo?.acabadoEtiqueta ?? null],
+          ['Color / Cuerpo', s.cuerpoEtiqueta],
+        ]
+      : [
+          ['Virola', s.virolaEtiqueta],
+          ['Color / Cuerpo', s.cuerpoEtiqueta],
+        ];
   for (const [t, v] of acaCards) {
     sectionCard(cx, ay, acaCardW, acaCH, t, v, 'plain');
     cx += acaCardW + gap;

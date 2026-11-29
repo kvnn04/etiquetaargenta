@@ -24,7 +24,14 @@
  *      projects.state; todo su contenido es derivable del estado vivo.
  * ============================================================================ */
 
-import { isMateThermoGeometry, isThermoProduct, resolveProduct, type ThermoSpec } from '@/lib/catalog';
+import {
+  isBoxProduct,
+  isMateThermoGeometry,
+  isThermoProduct,
+  resolveProduct,
+  type BoxSpec,
+  type ThermoSpec,
+} from '@/lib/catalog';
 import { formatColorDescriptor } from '@/lib/color';
 import { formatRotationLabel, normalizeRotation } from '@/lib/design';
 import {
@@ -34,6 +41,17 @@ import {
   marginSheetLine,
   type OverflowCheck,
 } from '@/lib/overflow';
+import {
+  boxBodyColor,
+  boxColorName,
+  boxPrintColor,
+  boxSurface,
+  boxTintLabel,
+  evaluateBoxOverflow,
+  formatBoxScaleLabel,
+  normalizeBoxConfig,
+  normalizeBoxScaleFor,
+} from '@/lib/box';
 import {
   clampThermoRotation,
   evaluateThermoOverflow,
@@ -107,7 +125,7 @@ export function formatModeloCard(
 ): { etiqueta: string; modelId: string } {
   const product = resolveProduct(mateModel ?? null);
   return {
-    etiqueta: isThermoProduct(product) ? product.label : `Mate ${product.label}`,
+    etiqueta: isThermoProduct(product) || isBoxProduct(product) ? product.label : `Mate ${product.label}`,
     modelId: product.id,
   };
 }
@@ -150,7 +168,7 @@ export interface FichaSnapshot {
   /** Id canónico del modelo (seguro para el nombre de archivo §5). */
   productId: string;
   /** Familia del producto: adapta las tarjetas de la ficha. */
-  family: 'mate' | 'thermo';
+  family: 'mate' | 'thermo' | 'box';
   /** Tarjetas propias del termo (null en mates). */
   thermo: {
     acabadoEtiqueta: string;
@@ -160,6 +178,14 @@ export interface FichaSnapshot {
     capacidadEtiqueta: string;
     altoEtiqueta: string;
     diametroEtiqueta: string;
+  } | null;
+  /** Tarjetas propias de la caja (null en mates y termos). */
+  box: {
+    medidasEtiqueta: string;
+    superficieEtiqueta: string;
+    tapaEtiqueta: string;
+    colorEtiqueta: string;
+    tinteEtiqueta: string;
   } | null;
   /** Tarjetas de Producto: D_ext / D_int / banda auto W=(Dext−Dint)/2. */
   extDiameterMm: number | null;
@@ -202,6 +228,8 @@ export interface CaptureFichaInput {
     design: { rotation?: unknown; scale?: unknown; mirror?: unknown } | null;
     /** Termo: posición vertical, invertido y acabado (los mates lo ignoran). */
     thermo?: { offsetYPct?: unknown; invert?: unknown; finish?: unknown } | null;
+    /** Caja: color de cartón y tinte del estampado (las otras familias lo ignoran). */
+    box?: { color?: unknown; tint?: unknown } | null;
   };
   /** ¿archivo SVG/PNG en el slot de sesión? (Grabado sin placeholder). */
   designAssetPresent: boolean;
@@ -246,14 +274,19 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
   const { state, overflow, brand } = input;
   const product = resolveProduct(state.mateModel);
   const isThermo = isThermoProduct(product);
+  const isBox = isBoxProduct(product);
   const thermoConfig = normalizeThermoConfig(state.thermo);
+  const boxConfig = normalizeBoxConfig(state.box);
 
   // --- Producto: diámetros (R8) y banda auto (R2: W = (Dext − Dint)/2).
   // El termo no tiene virola: sus tarjetas son capacidad / alto / diámetro.
+  // La caja tampoco: sus tarjetas son medidas exteriores y superficie de tapa.
   const extMm = isThermo
     ? Number((product.thermo.radiusMm * 2).toFixed(2))
-    : vigente(state.extDiameter, 'D_ext');
-  const intMm = isThermo ? null : vigente(state.intDiameter, 'D_int');
+    : isBox
+      ? null
+      : vigente(state.extDiameter, 'D_ext');
+  const intMm = isThermo || isBox ? null : vigente(state.intDiameter, 'D_int');
   const bandaMm =
     extMm !== null && intMm !== null && intMm < extMm
       ? Number(((extMm - intMm) / 2).toFixed(2))
@@ -272,7 +305,9 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
    * cambiar escala/posición. */
   const scalePct = isThermo
     ? normalizeThermoScaleFor(product.thermo, rawScale)
-    : (rawScale ?? normalizeScale(undefined as unknown as number));
+    : isBox
+      ? normalizeBoxScaleFor(product.box, rawScale)
+      : (rawScale ?? normalizeScale(undefined as unknown as number));
   const rotationDeg = isThermo
     ? clampThermoRotation(product.thermo, rawRotation ?? 0, scalePct, input.designAspect ?? 1)
     : (rawRotation ?? normalizeRotation(undefined as unknown as number));
@@ -280,7 +315,9 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
     ? '—'
     : isThermo
       ? formatThermoScaleLabel(scalePct)
-      : formatPctCard(scalePct);
+      : isBox
+        ? formatBoxScaleLabel(scalePct)
+        : formatPctCard(scalePct);
   const rotacionEtiqueta = grabadoSinDiseno ? '—' : formatDegCard(rotationDeg);
   const offset = thermoConfig.offsetYPct;
   const posicionEtiqueta = grabadoSinDiseno
@@ -304,6 +341,27 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
 
   const capturedAt = input.nowMs ?? Date.now();
 
+  const boxColorHex = boxBodyColor(boxConfig);
+  const boxColorNameValue = boxColorName(boxColorHex);
+  const boxColorEtiqueta =
+    boxColorNameValue === 'Color Libre'
+      ? `${boxColorHex} · Color Libre`
+      : boxColorNameValue;
+  const boxPrintHex = boxPrintColor(boxConfig.color, boxConfig.tint);
+  const boxTinteEtiqueta = boxPrintHex
+    ? `${boxTintLabel(boxConfig.tint)} · ${boxPrintHex}`
+    : boxTintLabel(boxConfig.tint);
+  const boxSpec = isBox ? product.box : null;
+  const boxBlock = boxSpec
+    ? {
+        medidasEtiqueta: `${boxSpec.widthMm.toFixed(1)} × ${boxSpec.depthMm.toFixed(1)} × ${boxSpec.heightMm.toFixed(1)} mm`,
+        superficieEtiqueta: `${boxSurface(boxSpec).widthMm.toFixed(1)} × ${boxSurface(boxSpec).heightMm.toFixed(1)} mm`,
+        tapaEtiqueta: `${boxSpec.lidWidthMm.toFixed(1)} × ${boxSpec.lidDepthMm.toFixed(1)} × ${boxSpec.lidHeightMm.toFixed(1)} mm`,
+        colorEtiqueta: boxColorEtiqueta,
+        tinteEtiqueta: boxTinteEtiqueta,
+      }
+    : null;
+
   const snapshot: FichaSnapshot = {
     capturedAt,
     hash: '', // se completa a continuación
@@ -311,7 +369,7 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
     hasDesign: input.designAssetPresent,
     modeloEtiqueta: modelo.etiqueta,
     productId: modelo.modelId,
-    family: isThermo ? 'thermo' : 'mate',
+    family: isBox ? 'box' : isThermo ? 'thermo' : 'mate',
     thermo: isThermo
       ? {
           acabadoEtiqueta: thermoFinishLabel(thermoConfig.finish),
@@ -326,6 +384,7 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
           diametroEtiqueta: formatMmCard(product.thermo.radiusMm * 2) ?? '—',
         }
       : null,
+    box: boxBlock,
     extDiameterMm: extMm,
     intDiameterMm: intMm,
     bandaMm,
@@ -334,13 +393,17 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
     rotacionEtiqueta,
     margenEtiqueta,
     margenEstado,
-    margenAproximado: !isThermo && Boolean(input.inkDegraded) && !grabadoSinDiseno,
-    virolaEtiqueta: isThermo
-      ? thermoFinishLabel(thermoConfig.finish)
-      : formatVirolaCard(state.metalPreset ?? 'alpaca', state.virolaColor),
-    cuerpoEtiqueta: isThermo
-      ? thermoColorName(state.bodyColor, product.thermo)
-      : formatCuerpoCard(state.bodyPreset ?? 'algarrobo', state.bodyColor),
+    margenAproximado: !isThermo && !isBox && Boolean(input.inkDegraded) && !grabadoSinDiseno,
+    virolaEtiqueta: isBox
+      ? boxTinteEtiqueta
+      : isThermo
+        ? thermoFinishLabel(thermoConfig.finish)
+        : formatVirolaCard(state.metalPreset ?? 'alpaca', state.virolaColor),
+    cuerpoEtiqueta: isBox
+      ? boxColorEtiqueta
+      : isThermo
+        ? thermoColorName(state.bodyColor, product.thermo)
+        : formatCuerpoCard(state.bodyPreset ?? 'algarrobo', state.bodyColor),
     observaciones: cleanObservaciones(input.observaciones),
     linkId: input.linkId ?? null,
     brand: {
@@ -381,7 +444,9 @@ export function hashFichaSnapshot(s: FichaSnapshot): string {
     s.family,
     s.thermo
       ? `${s.thermo.acabadoEtiqueta}|${s.thermo.posicionEtiqueta}|${s.thermo.capacidadTitulo}|${s.thermo.capacidadEtiqueta}|${s.thermo.altoEtiqueta}|${s.thermo.diametroEtiqueta}`
-      : 'mate',
+      : s.box
+        ? `${s.box.medidasEtiqueta}|${s.box.superficieEtiqueta}|${s.box.tapaEtiqueta}|${s.box.colorEtiqueta}|${s.box.tinteEtiqueta}`
+        : 'mate',
     s.extDiameterMm === null ? '—' : s.extDiameterMm.toFixed(2),
     s.intDiameterMm === null ? '—' : s.intDiameterMm.toFixed(2),
     s.bandaMm === null ? '—' : s.bandaMm.toFixed(2),
@@ -426,6 +491,11 @@ export interface OverflowCheckInput {
    * no el anillo de la virola. `aspect` = aspecto real del asset.
    */
   thermo?: { spec: ThermoSpec; offsetYPct: number; aspect: number } | null;
+  /**
+   * Caja: si viene, el chequeo es la superficie plana de la tapa
+   * (264 × 164 mm) con la rotación 2D del estampado.
+   */
+  box?: { spec: BoxSpec; rotationDeg: number; aspect: number } | null;
 }
 
 /**
@@ -437,6 +507,13 @@ export interface OverflowCheckInput {
  */
 export function currentOverflowCheck(input: OverflowCheckInput): OverflowCheck | null {
   if (!input.hasDesignAsset) return null;
+  if (input.box) {
+    return evaluateBoxOverflow(input.box.spec, {
+      scalePct: input.scalePct,
+      rotationDeg: input.box.rotationDeg,
+      aspect: input.box.aspect,
+    });
+  }
   if (input.thermo) {
     return evaluateThermoOverflow(input.thermo.spec, {
       scalePct: input.scalePct,

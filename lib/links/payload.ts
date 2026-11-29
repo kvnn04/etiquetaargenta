@@ -23,15 +23,34 @@ export const LINK_VARIANTS_MAX = 3;
 import { normalizeRotation } from '@/lib/design';
 import { normalizeScale } from '@/lib/overflow';
 import { normalizeThermoScale, normalizeThermoScaleFor, type ThermoFinish } from '@/lib/thermo';
-import { isThermoProduct, resolveProduct, type ThermoSpec } from '@/lib/catalog';
+import {
+  isBoxProduct,
+  isThermoProduct,
+  resolveProduct,
+  type BoxSpec,
+  type ThermoSpec,
+} from '@/lib/catalog';
+import {
+  BOX_DEFAULT_SCALE_PCT,
+  normalizeBoxScale,
+  normalizeBoxScaleFor,
+  type BoxTint,
+} from '@/lib/box';
 
-export type LinkProductFamily = 'mate' | 'thermo';
+export type LinkProductFamily = 'mate' | 'thermo' | 'box';
 
 /** Bloque de configuración propia del termo congelada en el link. */
 export interface LinkThermoConfigBlock {
   offsetYPct: number;
   invert: boolean;
   finish: ThermoFinish;
+}
+
+/** Bloque de configuración propia de la caja congelada en el link. */
+export interface LinkBoxConfigBlock {
+  /** Color de cartón en HEX; null ⇒ preset/default de la paleta. */
+  color: string | null;
+  tint: BoxTint;
 }
 
 /** Id canónico de variante (R4: 'A' | 'B' | 'C'). */
@@ -51,6 +70,8 @@ export interface LinkVariantDraft {
   /** Grados canónicos [0°, 360°) — se serializa módulo 360 (R4). */
   rotationDeg: number;
   mirror: boolean;
+  /** Caja: true ⇒ el asset es SVG y el tinte puede teñirlo. */
+  tintApplies?: boolean;
 }
 
 /**
@@ -92,6 +113,8 @@ export interface LinkMateConfigBlock {
   family?: LinkProductFamily;
   /** Estado propio del termo congelado (null/ausente en mates). */
   thermo?: LinkThermoConfigBlock | null;
+  /** Estado propio de la caja congelado (null/ausente en mates y termos). */
+  box?: LinkBoxConfigBlock | null;
 }
 
 /** Variante SERIALIZADA (R4): fracción y módulo 360. */
@@ -104,6 +127,8 @@ export interface LinkVariantPayload {
   /** Grados módulo 360 (R4). */
   rotation: number;
   mirror: boolean;
+  /** Caja: true ⇒ el asset publicado es SVG y admite tinte. */
+  tintApplies?: boolean;
   /** R7 10A: márgenes congelados — solo la vista del editor lo consume. */
   risk: LinkVariantRisk | null;
 }
@@ -139,26 +164,37 @@ export function normalizeVariantLabel(raw: unknown): string {
 
 /**
  * % del editor ⇒ FRACCIÓN 0–1.10 (R4) con 3 decimales (0.925 exacto).
- * `spec` (opcional) manda el default/rango del producto thermo vigente; sin
- * spec se conserva el contrato legacy del termo (45 %, [10,100]).
+ * `spec`/`boxSpec` (opcionales) mandan el default/rango del producto vigente;
+ * sin spec se conserva el contrato legacy del mate (100 %, [70,100]).
  */
 export function scaleFractionFromPct(
   pct: unknown,
   family: LinkProductFamily = 'mate',
   spec?: ThermoSpec | null,
+  boxSpec?: BoxSpec | null,
 ): number {
-  const v =
-    typeof pct === 'number' && Number.isFinite(pct)
-      ? family === 'thermo'
+  let v: number;
+  if (family === 'box') {
+    v =
+      typeof pct === 'number' && Number.isFinite(pct)
+        ? boxSpec
+          ? normalizeBoxScaleFor(boxSpec, pct)
+          : normalizeBoxScale(pct)
+        : boxSpec
+          ? boxSpec.defaultScalePct
+          : BOX_DEFAULT_SCALE_PCT;
+  } else if (family === 'thermo') {
+    v =
+      typeof pct === 'number' && Number.isFinite(pct)
         ? spec
           ? normalizeThermoScaleFor(spec, pct)
           : normalizeThermoScale(pct)
-        : normalizeScale(pct)
-      : family === 'thermo'
-        ? spec
+        : spec
           ? spec.defaultScalePct
-          : 45
-        : 100;
+          : 45;
+  } else {
+    v = typeof pct === 'number' && Number.isFinite(pct) ? normalizeScale(pct) : 100;
+  }
   return Math.round((v / 100) * 1000) / 1000;
 }
 
@@ -201,18 +237,28 @@ export function buildPublishVariant(design: {
   family?: LinkProductFamily;
   /** Spec del producto thermo: default/rango propios (botella 72 %, [15,100]). */
   spec?: ThermoSpec | null;
+  /** Spec de la caja: default/rango propios (85 %, [20,100]). */
+  boxSpec?: BoxSpec | null;
+  /** Caja: true ⇒ el archivo es SVG (admite tinte). */
+  tintApplies?: boolean;
 }): LinkVariantDraft {
-  return {
-    id: 'A',
-    label: SINGLE_PUBLISH_VARIANT_LABEL,
-    scalePct:
-      design.family === 'thermo'
+  const scalePct =
+    design.family === 'box'
+      ? design.boxSpec
+        ? normalizeBoxScaleFor(design.boxSpec, design.scale)
+        : normalizeBoxScale(design.scale)
+      : design.family === 'thermo'
         ? design.spec
           ? normalizeThermoScaleFor(design.spec, design.scale)
           : normalizeThermoScale(design.scale)
-        : normalizeScale(design.scale),
+        : normalizeScale(design.scale);
+  return {
+    id: 'A',
+    label: SINGLE_PUBLISH_VARIANT_LABEL,
+    scalePct,
     rotationDeg: rotationDegPayload(design.rotation),
-    mirror: Boolean(design.mirror),
+    mirror: design.family === 'box' ? false : Boolean(design.mirror),
+    tintApplies: design.family === 'box' ? Boolean(design.tintApplies) : undefined,
   };
 }
 
@@ -229,8 +275,9 @@ export function buildLinkPayload(input: {
   riskByVariant?: Partial<Record<LinkVariantId, LinkVariantRisk>>;
 }): LinkPayload {
   const family = input.mateConfig.family ?? 'mate';
-  const product = family === 'thermo' ? resolveProduct(input.mateConfig.model) : null;
+  const product = family === 'mate' ? null : resolveProduct(input.mateConfig.model);
   const spec = product && isThermoProduct(product) ? product.thermo : null;
+  const boxSpec = product && isBoxProduct(product) ? product.box : null;
   return {
     schemaVersion: LINK_SCHEMA_VERSION,
     linkId: input.linkId,
@@ -242,9 +289,10 @@ export function buildLinkPayload(input: {
       id: v.id,
       label: normalizeVariantLabel(v.label),
       assetUrl: input.assetUrl,
-      scale: scaleFractionFromPct(v.scalePct, family, spec),
+      scale: scaleFractionFromPct(v.scalePct, family, spec, boxSpec),
       rotation: rotationDegPayload(v.rotationDeg),
-      mirror: v.mirror,
+      mirror: family === 'box' ? false : v.mirror,
+      tintApplies: family === 'box' ? Boolean(v.tintApplies) : undefined,
       risk: input.riskByVariant?.[v.id] ?? null,
     })),
   };
@@ -274,6 +322,7 @@ export function normalizeVariantRows(
   raw: unknown,
   family: LinkProductFamily = 'mate',
   spec?: ThermoSpec | null,
+  boxSpec?: BoxSpec | null,
 ): StoredVariantRow[] {
   if (!Array.isArray(raw)) return [];
   const rows: StoredVariantRow[] = [];
@@ -282,17 +331,23 @@ export function normalizeVariantRows(
     const candidate = (item ?? {}) as Record<string, unknown>;
     if (!isLinkVariantId(candidate.id) || seen.has(candidate.id)) continue;
     seen.add(candidate.id);
-    rows.push({
-      id: candidate.id as LinkVariantId,
-      label: normalizeVariantLabel(candidate.label),
-      scalePct:
-        family === 'thermo'
+    const scalePct =
+      family === 'box'
+        ? boxSpec
+          ? normalizeBoxScaleFor(boxSpec, candidate.scalePct)
+          : normalizeBoxScale(candidate.scalePct)
+        : family === 'thermo'
           ? spec
             ? normalizeThermoScaleFor(spec, candidate.scalePct)
             : normalizeThermoScale(candidate.scalePct)
-          : normalizeScale(candidate.scalePct),
+          : normalizeScale(candidate.scalePct);
+    rows.push({
+      id: candidate.id as LinkVariantId,
+      label: normalizeVariantLabel(candidate.label),
+      scalePct,
       rotationDeg: rotationDegPayload(candidate.rotationDeg),
-      mirror: Boolean(candidate.mirror),
+      mirror: family === 'box' ? false : Boolean(candidate.mirror),
+      tintApplies: family === 'box' ? candidate.tintApplies === true : undefined,
       included: Boolean(candidate.included),
     });
   }

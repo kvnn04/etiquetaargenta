@@ -24,11 +24,14 @@ export default function AutoGiroBar({
   onToggle,
   engravingView = false,
   onToggleEngravingView,
+  engravingLabel = 'Ver grabado',
 }: {
   spinning: boolean;
   onToggle: () => void;
   engravingView?: boolean;
   onToggleEngravingView?: () => void;
+  /** Texto del atajo de cámara ("Ver grabado" / "Ver estampado"). */
+  engravingLabel?: string;
 }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-2">
@@ -57,7 +60,7 @@ export default function AutoGiroBar({
           ) : (
             <ScanEye className="h-3.5 w-3.5" />
           )}
-          {engravingView ? 'Vista general' : 'Ver grabado'}
+          {engravingView ? 'Vista general' : engravingLabel}
         </Button>
       )}
     </div>

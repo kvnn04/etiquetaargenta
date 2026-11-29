@@ -31,6 +31,7 @@ describe('catálogo R1 (registro central)', () => {
       'vaso-quencher-40oz',
       'botella-bowling-500ml',
       'botella-deportiva-500ml',
+      'caja-presentacion-matera',
     ]);
     expect(CATALOG.every((p) => !p.pro)).toBe(true); // ambos demos FREE
   });
@@ -106,6 +107,7 @@ describe('R8 — fallback a camionero', () => {
       metalPreset: 'alpaca',
       bodyColor: null,
       virolaColor: null,
+      box: { color: null, tint: 'auto' },
       recentColors: { body: [], virola: [] },
       design: { rotation: 0, scale: 100, mirror: false }, // pos 6+7 (R8: sin design ⇒ defaults)
       linkDraft: [], // pos 10A (R8: sin borrador ⇒ sin variantes)

@@ -34,7 +34,14 @@ import type { ComponentRef, RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Line, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { resolveMateModel, resolveProduct, isThermoProduct, type ThermoProduct } from '@/lib/catalog';
+import {
+  resolveMateModel,
+  resolveProduct,
+  isBoxProduct,
+  isThermoProduct,
+  type BoxProduct,
+  type ThermoProduct,
+} from '@/lib/catalog';
 import { useEditorStore } from '@/lib/store/editor';
 import { adaptiveLaserBurn, resolveBodyPbr, resolveVirolaPbr } from '@/lib/color';
 import {
@@ -45,6 +52,12 @@ import {
 } from '@/lib/thermo';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import ThermoProductView from '@/components/thermo/thermo-product';
+import BoxProductView from '@/components/box/box-product';
+import {
+  BOX_CAMERA_OFFSET_MM,
+  boxFramingMm,
+  boxTopViewPoseMm,
+} from '@/three/box-builder';
 import { EDITOR_AUTO_SPIN_RPM, rpmToRadPerSec } from '@/lib/virola';
 import { evaluateOverflow } from '@/lib/overflow';
 import { composeEngravingCanvas, composeEngravingHeightCanvas } from '@/lib/compose-engraving';
@@ -593,23 +606,34 @@ function CameraDirector({
 
   const catalogProduct = useMemo(() => resolveProduct(mateModel), [mateModel]);
   const thermo = isThermoProduct(catalogProduct) ? catalogProduct : null;
+  const box = isBoxProduct(catalogProduct) ? catalogProduct : null;
   const product = useMemo(() => resolveMateModel(mateModel), [mateModel]);
   const aspect = size.height > 0 ? size.width / size.height : 1;
-  const productTargetY = thermo ? thermoFramingMm(thermo.thermo).centerYMm : CAMERA_TARGET_Y_MM;
+  const productTargetY = box
+    ? boxFramingMm(box.box).centerYMm
+    : thermo
+      ? thermoFramingMm(thermo.thermo).centerYMm
+      : CAMERA_TARGET_Y_MM;
 
-  /* Distancia de producto: centro visual de la FAMILIA (mate o termo). */
+  /* Distancia de producto: centro visual de la FAMILIA (mate, termo o caja). */
   const productDistance = useMemo(() => {
-    const sphereRadiusMm = thermo
-      ? thermoFramingMm(thermo.thermo).sphereRadiusMm
-      : productFramingMm(product, intDiameter, extDiameter).sphereRadiusMm;
+    const sphereRadiusMm = box
+      ? boxFramingMm(box.box).sphereRadiusMm
+      : thermo
+        ? thermoFramingMm(thermo.thermo).sphereRadiusMm
+        : productFramingMm(product, intDiameter, extDiameter).sphereRadiusMm;
     return fitCameraDistanceMm(sphereRadiusMm, aspect);
-  }, [thermo, product, intDiameter, extDiameter, aspect]);
+  }, [box, thermo, product, intDiameter, extDiameter, aspect]);
 
   /* Pose de grabado: en el mate es la corona; en el termo, la pared lateral.
    * El termo ENFRENTA el diseño (su ángulo puede ser cualquiera del arco libre)
    * y centra la mirada en la posición vertical elegida, no siempre en el frente
    * +Z ni en el centro de la zona. */
   const crownPose = useMemo<EngravingPose>(() => {
+    if (box) {
+      // La caja muestra el estampado desde arriba: vista cenital de la tapa.
+      return { ...boxTopViewPoseMm(box.box, aspect), followGroupSpin: false };
+    }
     if (thermo) {
       const spec = thermo.thermo;
       const surface = thermoSurface(spec);
@@ -638,7 +662,7 @@ function CameraDirector({
       };
     }
     return { ...engravingViewPoseMm(product, extDiameter, aspect), followGroupSpin: false };
-  }, [thermo, product, extDiameter, aspect, rotation, scale, designAsset, offsetYPct]);
+  }, [box, thermo, product, extDiameter, aspect, rotation, scale, designAsset, offsetYPct]);
 
   /* Los efectos de transición leen la pose vigente sin re-dispararse por
    * cambios de tamaño/producto (esos los cubre el segundo efecto). */
@@ -654,7 +678,7 @@ function CameraDirector({
       : new THREE.Vector3(0, productTargetY, 0);
     const dir = engravingView
       ? engravingDirection(crown, groupRef.current?.rotation.y ?? 0)
-      : new THREE.Vector3(...CAMERA_OFFSET_MM).normalize();
+      : new THREE.Vector3(...(box ? BOX_CAMERA_OFFSET_MM : CAMERA_OFFSET_MM)).normalize();
     const distance = engravingView ? crown.distance : fitDist;
     animRef.current = {
       fromPos: camera.position.clone(),
@@ -664,7 +688,7 @@ function CameraDirector({
       start: performance.now(),
       durationMs: 520,
     };
-  }, [engravingView, controls, camera, productTargetY, groupRef]);
+  }, [engravingView, controls, camera, productTargetY, groupRef, box]);
 
   // Cambio de producto / diámetros / tamaño del panel: en la vista de grabado
   // re-encuadra la corona; en la de producto conserva la órbita del usuario y
@@ -902,6 +926,30 @@ function ThermoStudioProduct({
 }
 
 /* -------------------------------------------------------------------------- */
+/* Producto CAJA en el estudio: mismo modelo que el visor, sin arrastre       */
+/* -------------------------------------------------------------------------- */
+
+function BoxStudioProduct({ product }: { product: BoxProduct }) {
+  const color = useEditorStore((s) => s.box.color);
+  const tint = useEditorStore((s) => s.box.tint);
+  const rotation = useEditorStore((s) => s.design.rotation);
+  const scale = useEditorStore((s) => s.design.scale);
+  const asset = useEditorStore((s) => s.designAsset);
+
+  return (
+    <BoxProductView
+      product={product}
+      color={color}
+      tint={tint}
+      rotationDeg={rotation}
+      scalePct={scale}
+      asset={asset?.canvas ?? null}
+      tintApplies={asset?.kind === 'svg'}
+    />
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /* Escena completa                                                            */
 /* -------------------------------------------------------------------------- */
 
@@ -926,6 +974,7 @@ export default function StudioScene({
   const mateModel = useEditorStore((s) => s.mateModel);
   const catalogProduct = useMemo(() => resolveProduct(mateModel), [mateModel]);
   const thermo = isThermoProduct(catalogProduct) ? catalogProduct : null;
+  const box = isBoxProduct(catalogProduct) ? catalogProduct : null;
   /* Mientras se mueve el grabado con el dedo, la cámara no orbita: el diseño
    * sigue al puntero y no al revés. */
   const [thermoDragging, setThermoDragging] = useState(false);
@@ -934,11 +983,15 @@ export default function StudioScene({
    * saltaría. CameraDirector anima el target cuando el producto cambia. */
   const initialTargetYRef = useRef<number | null>(null);
   if (initialTargetYRef.current === null) {
-    initialTargetYRef.current = thermo
-      ? thermoFramingMm(thermo.thermo).centerYMm
-      : CAMERA_TARGET_Y_MM;
+    initialTargetYRef.current = box
+      ? boxFramingMm(box.box).centerYMm
+      : thermo
+        ? thermoFramingMm(thermo.thermo).centerYMm
+        : CAMERA_TARGET_Y_MM;
   }
   const initialTargetY = initialTargetYRef.current;
+  /* La caja arranca con su 3/4 elevada (la tapa estampada se lee de frente). */
+  const initialCameraOffset = box ? BOX_CAMERA_OFFSET_MM : CAMERA_OFFSET_MM;
   /* Identidad ESTABLE: el OrbitControls no debe re-aplicar el target en cada
    * render (pisaría el punto de mira animado por CameraDirector). */
   const defaultOrbitTarget = useMemo(
@@ -951,9 +1004,9 @@ export default function StudioScene({
       camera={{
         fov: CAMERA_FOV_DEG,
         position: [
-          CAMERA_OFFSET_MM[0],
-          initialTargetY + CAMERA_OFFSET_MM[1],
-          CAMERA_OFFSET_MM[2],
+          initialCameraOffset[0],
+          initialTargetY + initialCameraOffset[1],
+          initialCameraOffset[2],
         ],
         near: 1,
         far: 4000,
@@ -972,7 +1025,9 @@ export default function StudioScene({
       {/* El producto (cuerpo + 3 mallas de virola + guías) es UN grupo: el auto-giro (R7) y
           el re-anclaje R3 comparten él — las guías giran con la virola (R4). */}
       <group ref={groupRef}>
-        {thermo ? (
+        {box ? (
+          <BoxStudioProduct product={box} />
+        ) : thermo ? (
           <ThermoStudioProduct
             product={thermo}
             onInteract={onUserInteracted}

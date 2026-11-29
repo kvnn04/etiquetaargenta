@@ -36,12 +36,14 @@ import {
 import { Button } from '@/components/ui/button';
 import { canonicalSiteOrigin } from '@/lib/http/origin';
 import {
+  isBoxProduct,
   isMateThermoGeometry,
   isQuencherGeometry,
   isThermoProduct,
   resolveProduct,
 } from '@/lib/catalog';
 import { normalizeThermoConfig, thermoColorName, thermoFinishLabel } from '@/lib/thermo';
+import { boxBodyColor, boxColorName, boxTintLabel } from '@/lib/box';
 import type { PublicLinkView, PublicVariantView } from '@/lib/links/view-shape';
 import { isLinkVariantId, type LinkVariantId } from '@/lib/links/payload';
 import { approvalCode, canonicalLinkUrl, whatsappApprovalHref } from '@/lib/links/states';
@@ -696,12 +698,20 @@ export default function ClientViewer({
 
   const product = resolveProduct(view.mate.modelId);
   const isThermo = isThermoProduct(product);
+  const isBox = isBoxProduct(product);
   const isMateThermo = isThermo && isMateThermoGeometry(product.thermo.geometry);
   const isQuencher = isThermo && isQuencherGeometry(product.thermo.geometry);
   const thermoConfig = normalizeThermoConfig(view.mate.thermo);
+  const boxConfig = view.mate.box;
   const modelo = formatModeloCard(view.mate.modelId);
   const virola = formatVirolaCard(view.mate.metal, view.mate.virolaColor);
   const cuerpo = formatCuerpoCard(view.mate.cupMaterial, view.mate.cupColor);
+  const boxMedidas = isBox
+    ? `${product.box.widthMm} × ${product.box.depthMm} × ${product.box.heightMm} mm`
+    : '';
+  const boxAcabado = isBox
+    ? `${boxColorName(boxBodyColor(boxConfig))} · Tinte ${boxTintLabel(boxConfig?.tint ?? 'auto')}`
+    : '';
   /* R7: el acordeón NO expone escala/rotación/margen; el termo cambia virola
    * por sus medidas fijas y su acabado propio. Los mates térmicos no declaran
    * capacidad: imprimen alto y diámetro, y suman su material. */
@@ -710,8 +720,14 @@ export default function ClientViewer({
         formatMmCard(product.thermo.totalHeightMm) ?? '—'
       } de alto · Ø ${formatMmCard(product.thermo.radiusMm * 2) ?? '—'} de cuerpo`
     : '';
-  const summaryRows = isThermo
+  const summaryRows = isBox
     ? [
+        { title: 'Modelo', body: modelo.etiqueta },
+        { title: 'Medidas', body: boxMedidas },
+        { title: 'Acabado', body: boxAcabado },
+      ]
+    : isThermo
+      ? [
         { title: 'Modelo', body: modelo.etiqueta },
         { title: 'Medidas', body: thermoMedidas },
         ...(isMateThermo

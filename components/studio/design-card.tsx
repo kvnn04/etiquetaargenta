@@ -64,11 +64,20 @@ import EngravingPreview from '@/components/studio/engraving-preview';
 import { useEditorStore } from '@/lib/store/editor';
 import {
   isBottleGeometry,
+  isBoxProduct,
   isMateThermoGeometry,
   isQuencherGeometry,
   isThermoProduct,
   resolveProduct,
 } from '@/lib/catalog';
+import {
+  BOX_ROTATION_PRESETS,
+  BOX_SCALE_STEP_PCT,
+  boxOverflowText,
+  evaluateBoxOverflow,
+  formatBoxScaleLabel,
+  normalizeBoxScaleFor,
+} from '@/lib/box';
 import {
   clampThermoRotation,
   evaluateThermoOverflow,
@@ -144,6 +153,8 @@ export default function DesignCard() {
   const product = useMemo(() => resolveProduct(mateModel), [mateModel]);
   const thermoProduct = isThermoProduct(product) ? product : null;
   const thermoSpec = thermoProduct?.thermo ?? null;
+  const boxProduct = isBoxProduct(product) ? product : null;
+  const boxSpec = boxProduct?.box ?? null;
   const isBottle = thermoSpec ? isBottleGeometry(thermoSpec.geometry) : false;
   const isMateThermo = thermoSpec ? isMateThermoGeometry(thermoSpec.geometry) : false;
   const isQuencher = thermoSpec ? isQuencherGeometry(thermoSpec.geometry) : false;
@@ -169,10 +180,18 @@ export default function DesignCard() {
   const angleLabel = thermoSpec
     ? String(Math.round(continuousRotation * 2) / 2)
     : fmtAngle(rotation);
-  const scaleMin = thermoSpec?.minScalePct ?? SCALE_RANGE.min;
-  const scaleMax = thermoSpec?.maxScalePct ?? SCALE_RANGE.max;
-  const scaleStep = thermoSpec ? THERMO_SCALE_STEP_PCT : SCALE_STEP_PCT;
-  const scaleLabel = thermoSpec ? formatThermoScaleLabel(scale) : formatScaleLabel(normalizeScale(scale));
+  const scaleMin = boxSpec?.minScalePct ?? thermoSpec?.minScalePct ?? SCALE_RANGE.min;
+  const scaleMax = boxSpec?.maxScalePct ?? thermoSpec?.maxScalePct ?? SCALE_RANGE.max;
+  const scaleStep = boxSpec
+    ? BOX_SCALE_STEP_PCT
+    : thermoSpec
+      ? THERMO_SCALE_STEP_PCT
+      : SCALE_STEP_PCT;
+  const scaleLabel = boxSpec
+    ? formatBoxScaleLabel(scale)
+    : thermoSpec
+      ? formatThermoScaleLabel(scale)
+      : formatScaleLabel(normalizeScale(scale));
 
   /* R4/§5: imán SOLO de dispositivo — se lee tras hidratar (el SSR no tiene
    * localStorage; default ON evita mismatch de hidratación). */
@@ -210,7 +229,7 @@ export default function DesignCard() {
    * (el termo no la usa). Al volver a un mate se mide una vez: sin esto el
    * chequeo de margen quedaría en "midiendo" y el export no confirmaría. */
   useEffect(() => {
-    if (thermoSpec || !designAsset || inkEnvelope || inkScanDegraded) return;
+    if (thermoSpec || boxSpec || !designAsset || inkEnvelope || inkScanDegraded) return;
     try {
       setInkEnvelope(measureInkEnvelopeMm(designAsset.canvas, designAsset.baseSideMm));
       setInkScanDegraded(false);
@@ -220,6 +239,7 @@ export default function DesignCard() {
     }
   }, [
     thermoSpec,
+    boxSpec,
     designAsset,
     inkEnvelope,
     inkScanDegraded,
@@ -262,9 +282,11 @@ export default function DesignCard() {
 
   /* R8 escala: mismo patrón WYSIWYG del ángulo — clamp por FAMILIA paso 0.5%. */
   function applyScale(value: number): void {
-    const normalized = thermoSpec
-      ? normalizeThermoScaleFor(thermoSpec, value)
-      : normalizeScale(value);
+    const normalized = boxSpec
+      ? normalizeBoxScaleFor(boxSpec, value)
+      : thermoSpec
+        ? normalizeThermoScaleFor(thermoSpec, value)
+        : normalizeScale(value);
     setDesignScale(normalized);
     if (thermoSpec) {
       // El ancho del diseño cambia con la escala: re-clamp del arco libre.
@@ -307,12 +329,13 @@ export default function DesignCard() {
         canvas,
         name: file.name,
         kind: designKindOf(file),
-        baseSideMm: extDiameter,
+        // La caja congela su base al ancho imprimible de la tapa (264 mm).
+        baseSideMm: boxSpec ? boxSpec.printWidthMm : extDiameter,
       };
       loadDesignAsset(asset);
-      if (thermoSpec) {
-        /* El termo no usa la envolvente polar del anillo: su margen sale del
-         * recorte real del trazado + la zona lateral (lib/thermo). */
+      if (thermoSpec || boxSpec) {
+        /* Ni el termo ni la caja usan la envolvente polar del anillo: el termo
+         * mide su zona lateral y la caja el área plana de la tapa. */
         setInkEnvelope(null);
         setInkScanDegraded(false);
       } else {
@@ -344,9 +367,11 @@ export default function DesignCard() {
   /* Feedback de imán (§4): el preset "enganchado" se marca; con imán OFF los
    * marcadores quedan neutros. En el termo los presets son los bordes y el
    * centro del arco libre (la manija no se puede tapar). */
-  const snapped = thermoSpec ? null : magnetSnappedPreset(rotation, snapMagnet);
-  const rotationPresets = thermoSpec && angleBounds
-    ? [
+  const snapped = thermoSpec || boxSpec ? null : magnetSnappedPreset(rotation, snapMagnet);
+  const rotationPresets = boxSpec
+    ? BOX_ROTATION_PRESETS
+    : thermoSpec && angleBounds
+      ? [
         {
           angle: angleBounds.minDeg,
           label: isMateThermo
@@ -373,13 +398,15 @@ export default function DesignCard() {
   /* La botella no tiene manija: sus presets acompañan el frente fijo (el
    * default del prototipo es 72 %). Los mates térmicos usan 50/65/100; los
    * termos conservan 25/45/70/100. */
-  const scalePresets = thermoSpec
-    ? isMateThermo
-      ? [50, 65, 100]
-      : isBottle
-        ? [50, 72, 100]
-        : [25, 45, 70, 100]
-    : SCALE_PRESETS.map((p) => p.pct);
+  const scalePresets = boxSpec
+    ? [50, 85, 100]
+    : thermoSpec
+      ? isMateThermo
+        ? [50, 65, 100]
+        : isBottle
+          ? [50, 72, 100]
+          : [25, 45, 70, 100]
+      : SCALE_PRESETS.map((p) => p.pct);
 
   /* ─────── R4/R5/R7 — chequeo, banner y Auto del margen ─────── */
   const rExtMm = extDiameter / 2;
@@ -387,6 +414,13 @@ export default function DesignCard() {
 
   const check = useMemo(() => {
     if (!designAsset) return null;
+    if (boxSpec) {
+      return evaluateBoxOverflow(boxSpec, {
+        scalePct: scale,
+        rotationDeg: rotation,
+        aspect,
+      });
+    }
     if (thermoSpec) {
       return evaluateThermoOverflow(thermoSpec, {
         scalePct: scale,
@@ -399,7 +433,19 @@ export default function DesignCard() {
       return evaluateOverflowBBox(designAsset.baseSideMm, scale, rExtMm, rIntMm);
     }
     return null; // medición en curso / asset sin trazado
-  }, [designAsset, inkEnvelope, inkScanDegraded, rExtMm, rIntMm, scale, thermoSpec, thermoOffset, aspect]);
+  }, [
+    designAsset,
+    inkEnvelope,
+    inkScanDegraded,
+    rExtMm,
+    rIntMm,
+    scale,
+    rotation,
+    boxSpec,
+    thermoSpec,
+    thermoOffset,
+    aspect,
+  ]);
 
   const overflowing = check?.status === 'overflow';
   const severe =
@@ -417,9 +463,19 @@ export default function DesignCard() {
         </h2>
       </div>
       <p className="text-[10px] leading-relaxed text-stone-600">
-        Rotación, espejo y escala del grabado — FREE, sin candado (§6 de{' '}
-        <span className="font-mono">spec_rotacion</span> y <span className="font-mono">spec_escala</span>).
-        El archivo se usa en sesión; rotación, escala y espejo son lo que guarda el proyecto.
+        {boxSpec ? (
+          <>
+            Rotación y escala del estampado — FREE, sin candado. El archivo se usa en sesión;
+            rotación y escala son lo que guarda el proyecto. La caja no tiene espejo.
+          </>
+        ) : (
+          <>
+            Rotación, espejo y escala del grabado — FREE, sin candado (§6 de{' '}
+            <span className="font-mono">spec_rotacion</span> y{' '}
+            <span className="font-mono">spec_escala</span>). El archivo se usa en sesión;
+            rotación, escala y espejo son lo que guarda el proyecto.
+          </>
+        )}
       </p>
 
       {/* ─────────────── SECCIÓN A — ARCHIVO ─────────────── */}
@@ -465,19 +521,21 @@ export default function DesignCard() {
 
         {fileError && (
           <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[10px] leading-relaxed text-amber-200">
-            {fileError} El último diseño válido sigue grabado (§6).
+            {fileError} El último diseño válido sigue {boxSpec ? 'estampado' : 'grabado'} (§6).
           </p>
         )}
 
         {/* Vista cenital del anillo (solo mates): en el termo el grabado es
             lateral y se lee en la escena 3D. */}
-        {!thermoSpec && <EngravingPreview />}
+        {!thermoSpec && !boxSpec && <EngravingPreview />}
 
         {!designAsset && !fileError && (
           <p className="text-[10px] leading-relaxed text-stone-600">
-            {thermoSpec
-              ? `Sin diseño: el cuerpo sale liso. SVG o PNG con trazado; al cargar se ajusta a la zona lateral y se puede mover con el dedo sobre ${thermoNoun}.`
-              : 'Sin diseño: la corona sale lisa. SVG o PNG con trazado tocando el anillo; al cargar se congela el 100 % (R1) y la vista previa es en vivo en el 3D y en el anillo de arriba.'}
+            {boxSpec
+              ? 'Sin diseño: la tapa sale lisa. SVG o PNG con trazado; al cargar se ajusta al área imprimible de 264 × 164 mm y la vista previa es en vivo en el 3D.'
+              : thermoSpec
+                ? `Sin diseño: el cuerpo sale liso. SVG o PNG con trazado; al cargar se ajusta a la zona lateral y se puede mover con el dedo sobre ${thermoNoun}.`
+                : 'Sin diseño: la corona sale lisa. SVG o PNG con trazado tocando el anillo; al cargar se congela el 100 % (R1) y la vista previa es en vivo en el 3D y en el anillo de arriba.'}
           </p>
         )}
       </section>
@@ -488,20 +546,24 @@ export default function DesignCard() {
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">
           <p className="text-xs font-bold uppercase tracking-wider text-stone-400">
-            {thermoSpec
-              ? isMateThermo
-                ? 'Posición Horizontal del Grabado'
-                : 'Posición Angular del Grabado'
-              : 'Rotación del Grabado (360°)'}
+            {boxSpec
+              ? 'Rotación del Estampado (360°)'
+              : thermoSpec
+                ? isMateThermo
+                  ? 'Posición Horizontal del Grabado'
+                  : 'Posición Angular del Grabado'
+                : 'Rotación del Grabado (360°)'}
           </p>
           <span className="text-[9px] text-stone-600">
-            {isMateThermo
-              ? 'frente fijo de 90° (±45°)'
-              : isBottle
-                ? 'frente fijo de 114°'
-                : thermoSpec
-                  ? 'arco libre (sin manija)'
-                  : 'paso 0.5° (R3)'}
+            {boxSpec
+              ? 'plano de la tapa · paso 0.5°'
+              : isMateThermo
+                ? 'frente fijo de 90° (±45°)'
+                : isBottle
+                  ? 'frente fijo de 114°'
+                  : thermoSpec
+                    ? 'arco libre (sin manija)'
+                    : 'paso 0.5° (R3)'}
           </span>
         </div>
 
@@ -514,11 +576,13 @@ export default function DesignCard() {
             step={0.5}
             value={thermoSpec ? continuousRotation : rotation}
             aria-label={
-              isMateThermo
-                ? 'Posición horizontal del grabado'
-                : thermoSpec
-                  ? 'Posición angular del grabado'
-                  : 'Alineación y rotación del grabado'
+              boxSpec
+                ? 'Rotación del estampado'
+                : isMateThermo
+                  ? 'Posición horizontal del grabado'
+                  : thermoSpec
+                    ? 'Posición angular del grabado'
+                    : 'Alineación y rotación del grabado'
             }
             onChange={(e) => handleSlider(Number(e.target.value))}
             className="w-full accent-gold"
@@ -580,9 +644,14 @@ export default function DesignCard() {
           })}
         </div>
 
-        {/* Imán configurable R4 (±4°) — solo mates (el termo tiene arco propio) + reset */}
+        {/* Imán configurable R4 (±4°) — solo mates (el termo tiene arco propio;
+            la caja rota en 2D y no usa imán). */}
         <div className="flex items-center justify-between gap-2">
-          {thermoSpec ? (
+          {boxSpec ? (
+            <span className="text-[10px] text-stone-600">
+              Rotación 2D sobre la tapa; la caja no tiene imán ni espejo.
+            </span>
+          ) : thermoSpec ? (
             <span className="text-[10px] text-stone-600">
               {isMateThermo
                 ? 'El frente fijo de 90° (±45°) limita el grabado; el dorso queda libre.'
@@ -609,7 +678,11 @@ export default function DesignCard() {
           <button
             type="button"
             onClick={() => setRotationClamped(thermoSpec && angleBounds ? angleBounds.centerDeg : 0)}
-            title="Vuelve al centro conservando escala y espejo"
+            title={
+              boxSpec
+                ? 'Vuelve a 0° conservando la escala'
+                : 'Vuelve al centro conservando escala y espejo'
+            }
             className="flex items-center gap-1 text-[10px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
           >
             <RotateCcw className="h-3 w-3" />
@@ -617,20 +690,23 @@ export default function DesignCard() {
           </button>
         </div>
 
-        {/* Espejo horizontal R2 (spec_rotacion): pipeline Escala→Espejo→Rotación */}
-        <label className="flex cursor-pointer select-none items-center gap-2 text-[11px] text-stone-300">
-          <input
-            type="checkbox"
-            checked={mirror}
-            onChange={() => setDesignMirror(!mirror)}
-            className="accent-gold"
-          />
-          <FlipHorizontal2 className={`h-3.5 w-3.5 ${mirror ? 'text-gold-soft' : 'text-stone-600'}`} />
-          Espejo del grabado
-          <span className="ml-auto text-[9px] text-stone-600">
-            {mirror ? 'invertido sobre eje vertical' : 'normal (R2)'}
-          </span>
-        </label>
+        {/* Espejo horizontal R2 (spec_rotacion): pipeline Escala→Espejo→Rotación.
+            La caja no tiene espejo: su estampado se orienta solo con rotación 2D. */}
+        {!boxSpec && (
+          <label className="flex cursor-pointer select-none items-center gap-2 text-[11px] text-stone-300">
+            <input
+              type="checkbox"
+              checked={mirror}
+              onChange={() => setDesignMirror(!mirror)}
+              className="accent-gold"
+            />
+            <FlipHorizontal2 className={`h-3.5 w-3.5 ${mirror ? 'text-gold-soft' : 'text-stone-600'}`} />
+            Espejo del grabado
+            <span className="ml-auto text-[9px] text-stone-600">
+              {mirror ? 'invertido sobre eje vertical' : 'normal (R2)'}
+            </span>
+          </label>
+        )}
 
         {/* Termo: la zona de grabado es lateral, no la corona ⇒ posición
             vertical libre dentro del cuerpo y negativo (invertido). */}
@@ -680,7 +756,7 @@ export default function DesignCard() {
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">
           <p className="text-xs font-bold uppercase tracking-wider text-stone-400">
-            Tamaño / Escala del Grabado
+            {boxSpec ? 'Tamaño / Escala del Estampado' : 'Tamaño / Escala del Grabado'}
           </p>
           <span className="text-[9px] text-stone-600">paso 0.5% (R8)</span>
         </div>
@@ -693,11 +769,11 @@ export default function DesignCard() {
             </span>
           ) : overflowing ? (
             <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-300">
-              ⚠ Con riesgo de chorreo
+              {boxSpec ? '⚠ Fuera del área de la tapa' : '⚠ Con riesgo de chorreo'}
             </span>
           ) : (
             <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-400">
-              Dentro de zona segura
+              {boxSpec ? 'Dentro del área de la tapa' : 'Dentro de zona segura'}
             </span>
           )}
           {!thermoSpec && inkScanDegraded && designAsset && (
@@ -717,13 +793,23 @@ export default function DesignCard() {
           >
             <span>⚠️</span>
             <span aria-live="polite">
-              {thermoSpec ? thermoOverflowText(check, thermoSpec) : overflowBannerText(check)}
+              {boxSpec
+                ? boxOverflowText(check)
+                : thermoSpec
+                  ? thermoOverflowText(check, thermoSpec)
+                  : overflowBannerText(check)}
             </span>
           </p>
         )}
 
         <p className="text-[10px] leading-relaxed text-stone-600">
-          {thermoSpec ? (
+          {boxSpec ? (
+            <>
+              El <span className="text-stone-400">100%</span> es la tapa completa (264 × 164 mm).
+              La rotación se compensa para que el estampado siempre entre en el área imprimible.
+              La escala va de {boxSpec.minScalePct}% a {boxSpec.maxScalePct}%.
+            </>
+          ) : thermoSpec ? (
             <>
               El diseño se ajusta a la zona lateral del cuerpo y se mueve con el dedo sobre{' '}
               {thermoNoun}. La escala va de {thermoSpec.minScalePct}% a{' '}
@@ -746,7 +832,7 @@ export default function DesignCard() {
             max={scaleMax}
             step={scaleStep}
             value={scale}
-            aria-label="Escala del grabado"
+            aria-label={boxSpec ? 'Escala del estampado' : 'Escala del grabado'}
             onChange={(e) => applyScale(Number(e.target.value))}
             className="w-full accent-gold"
           />
@@ -764,7 +850,9 @@ export default function DesignCard() {
             onKeyDown={(e) => {
               if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
             }}
-            placeholder={thermoSpec ? String(thermoSpec.defaultScalePct) : '100'}
+            placeholder={
+              boxSpec ? String(boxSpec.defaultScalePct) : thermoSpec ? String(thermoSpec.defaultScalePct) : '100'
+            }
             maxLength={7}
             spellCheck={false}
             className={[

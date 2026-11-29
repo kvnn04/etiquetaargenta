@@ -51,6 +51,7 @@
 import { create } from 'zustand';
 import {
   DEFAULT_MATE_MODEL,
+  isBoxProduct,
   isThermoProduct,
   resolveProduct,
   type MateModelId,
@@ -61,9 +62,18 @@ import { DEFAULT_EXT_DIAMETER_MM, DEFAULT_INT_DIAMETER_MM } from '@/three/visual
 import {
   DEFAULT_METAL_PRESET,
   DEFAULT_BODY_PRESET,
+  normalizeHex,
   type MetalPresetId,
   type BodyPresetId,
 } from '@/lib/color';
+import {
+  DEFAULT_BOX_CONFIG,
+  normalizeBoxConfig,
+  normalizeBoxScaleFor,
+  normalizeBoxTint,
+  type BoxConfig,
+  type BoxTint,
+} from '@/lib/box';
 import { normalizeRotation, DEFAULT_DESIGN_STATE, type DesignState, type DesignAsset } from '@/lib/design';
 import { normalizeScale } from '@/lib/overflow';
 import type { InkEnvelope } from '@/lib/overflow';
@@ -98,6 +108,11 @@ export interface EditorStateSnapshot {
    * estas claves; rotación/escala/espejo siguen viviendo en `design`.
    */
   thermo: ThermoConfig;
+  /**
+   * Caja de presentación (familia box): color de cartón y tinte del estampado.
+   * Los mates/termos ignoran estas claves; escala/rotación siguen en `design`.
+   */
+  box: BoxConfig;
   /**
    * pos 10A: borrador de Variantes del Enlace (A–C con included) — persiste
    * en projects.state (spec shareable-link §5: la configuración del link es
@@ -165,6 +180,10 @@ export interface EditorStore extends EditorStateSnapshot {
   setThermoInvert: (on: boolean) => void;
   /** Termo: acabado del cuerpo pintado. */
   setThermoFinish: (finish: ThermoFinish) => void;
+  /** Caja: color libre del cartón (null ⇒ preset/default). */
+  setBoxColor: (hex: string | null) => void;
+  /** Caja: tinte del estampado (Auto / Dorado / Blanco / Original). */
+  setBoxTint: (tint: BoxTint) => void;
   /**
    * pos 6: carga/limpia (null) el archivo de diseño en SESIÓN — el asset NO
    * se persiste ni marca dirty: no cambia nada del estado contractual.
@@ -199,6 +218,7 @@ export const useEditorStore = create<EditorStore>((set) => ({
   recentColors: { body: [], virola: [] },
   design: { ...DEFAULT_DESIGN_STATE },
   thermo: { ...DEFAULT_THERMO_CONFIG },
+  box: { ...DEFAULT_BOX_CONFIG },
   linkDraft: [],
   projectId: null,
   dirty: false,
@@ -220,6 +240,7 @@ export const useEditorStore = create<EditorStore>((set) => ({
       recentColors: s.recentColors ?? { body: [], virola: [] },
       design: s.design ?? { ...DEFAULT_DESIGN_STATE },
       thermo: normalizeThermoConfig((s as { thermo?: unknown }).thermo),
+      box: normalizeBoxConfig((s as { box?: unknown }).box),
       // pos 10A: el draft de variantes llegó normalizado desde el jsonb.
       linkDraft: s.linkDraft ?? [],
       projectId,
@@ -239,26 +260,36 @@ export const useEditorStore = create<EditorStore>((set) => ({
       const previous = resolveProduct(prev.mateModel);
       const wasThermo = isThermoProduct(previous);
       const isThermo = isThermoProduct(next);
+      const wasBox = isBoxProduct(previous);
+      const isBox = isBoxProduct(next);
       // Escala por producto: los rangos NO son compatibles (mate 70–110,
-      // termo 10–100, botella 15–100). Al cruzar de familia —o de geometría
-      // dentro de thermo— se parte del default del producto nuevo.
+      // termo 10–100, botella 15–100, caja 20–100). Al cruzar de familia —o
+      // de geometría dentro de thermo— se parte del default del producto nuevo.
       const thermoGeometryChanged =
         wasThermo && isThermo && previous.thermo.geometry !== next.thermo.geometry;
       const scale = isThermo
         ? !wasThermo || thermoGeometryChanged
           ? next.thermo.defaultScalePct
           : prev.design.scale
-        : wasThermo
-          ? DEFAULT_DESIGN_STATE.scale
-          : prev.design.scale;
+        : isBox
+          ? !wasBox
+            ? next.box.defaultScalePct
+            : prev.design.scale
+          : wasThermo || wasBox
+            ? DEFAULT_DESIGN_STATE.scale
+            : prev.design.scale;
       return {
         ...prev,
         mateModel: next.id,
         design: {
           ...prev.design,
+          // La caja no tiene espejo: al entrar a la familia se apaga.
+          mirror: isBox ? false : prev.design.mirror,
           scale: isThermo
             ? normalizeThermoScaleFor(next.thermo, scale)
-            : normalizeScale(scale),
+            : isBox
+              ? normalizeBoxScaleFor(next.box, scale)
+              : normalizeScale(scale),
         },
         dirty: true,
       };
@@ -310,7 +341,9 @@ export const useEditorStore = create<EditorStore>((set) => ({
       const product = resolveProduct(prev.mateModel);
       const scale = isThermoProduct(product)
         ? normalizeThermoScaleFor(product.thermo, scalePct)
-        : normalizeScale(scalePct);
+        : isBoxProduct(product)
+          ? normalizeBoxScaleFor(product.box, scalePct)
+          : normalizeScale(scalePct);
       return {
         ...prev,
         design: { ...prev.design, scale },
@@ -337,6 +370,21 @@ export const useEditorStore = create<EditorStore>((set) => ({
     set((prev) => ({
       ...prev,
       thermo: { ...prev.thermo, finish: normalizeThermoFinish(finish) },
+      dirty: true,
+    })),
+
+  // Caja: color de cartón y tinte del estampado (persisten en projects.state.box).
+  setBoxColor: (hex) =>
+    set((prev) => ({
+      ...prev,
+      box: { ...prev.box, color: normalizeHex(hex) },
+      dirty: true,
+    })),
+
+  setBoxTint: (tint) =>
+    set((prev) => ({
+      ...prev,
+      box: { ...prev.box, tint: normalizeBoxTint(tint) },
       dirty: true,
     })),
 
@@ -374,6 +422,7 @@ export function snapshotOf(store: EditorStore): EditorStateSnapshot {
     },
     design: { ...store.design },
     thermo: { ...store.thermo },
+    box: { ...store.box },
     linkDraft: store.linkDraft.map((r) => ({ ...r })),
   };
 }
