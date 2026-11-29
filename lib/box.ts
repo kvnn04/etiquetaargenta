@@ -50,6 +50,9 @@ export const BOX_ROTATION_PRESETS = [
 /** Color de estampado por defecto cuando el cartón es un HEX libre. */
 export const BOX_DEFAULT_PRINT_COLOR = '#E5C158';
 
+/** Blanco tiza del grabado láser sobre cartón negro (mate, sin brillo). */
+export const BOX_CHALK_WHITE = '#EDE8DE';
+
 export interface BoxPaletteColor {
   name: string;
   /** Color del cartón. */
@@ -60,8 +63,8 @@ export interface BoxPaletteColor {
 
 /** Paleta comercial del prototipo (mismos HEX, normalizados en mayúsculas). */
 export const BOX_PALETTE: readonly BoxPaletteColor[] = [
-  { name: 'Negro', hex: '#171717', printHex: '#E5C158' },
-  { name: 'Carbón', hex: '#09090B', printHex: '#FFFFFF' },
+  { name: 'Negro', hex: '#171717', printHex: BOX_CHALK_WHITE },
+  { name: 'Carbón', hex: '#09090B', printHex: BOX_CHALK_WHITE },
   { name: 'Kraft', hex: '#B5895A', printHex: '#1C140D' },
   { name: 'Grafito', hex: '#27272A', printHex: '#F4F4F5' },
   { name: 'Blanco', hex: '#E5E5E5', printHex: '#171717' },

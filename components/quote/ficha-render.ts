@@ -499,8 +499,8 @@ function renderBoxView(input: MateViewInput, product: BoxProduct): HTMLCanvasEle
       map: tex,
       transparent: true,
       depthWrite: false,
-      roughness: 0.55,
-      metalness: 0.15,
+      roughness: 1,
+      metalness: 0,
       polygonOffset: true,
       polygonOffsetFactor: -1,
     });

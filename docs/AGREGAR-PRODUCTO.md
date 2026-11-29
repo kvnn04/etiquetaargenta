@@ -1361,8 +1361,8 @@ a la familia `box`.
 
 | Nombre | Cuerpo | Estampado |
 |---|---|---|
-| Negro | `#171717` | `#e5c158` |
-| Carbón | `#09090b` | `#ffffff` |
+| Negro | `#171717` | `#ede8de` |
+| Carbón | `#09090b` | `#ede8de` |
 | Kraft | `#b5895a` | `#1c140d` |
 | Grafito | `#27272a` | `#f4f4f5` |
 | Blanco | `#e5e5e5` | `#171717` |

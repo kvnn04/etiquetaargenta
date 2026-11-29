@@ -142,7 +142,8 @@ describe('paleta y tinte del estampado', () => {
   });
 
   it('Auto usa el color del cartón; Dorado/Blanco/Original son canónicos', () => {
-    expect(boxPrintColor('#171717', 'auto')).toBe('#E5C158');
+    expect(boxPrintColor('#171717', 'auto')).toBe('#EDE8DE');
+    expect(boxPrintColor('#09090B', 'auto')).toBe('#EDE8DE');
     expect(boxPrintColor('#B5895A', 'auto')).toBe('#1C140D');
     expect(boxPrintColor('#171717', 'gold')).toBe('#E5C158');
     expect(boxPrintColor('#B5895A', 'white')).toBe('#FFFFFF');
