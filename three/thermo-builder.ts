@@ -298,6 +298,96 @@ function clasicoInnerProfile(spec: ThermoSpec): Array<[number, number]> {
   ].map(([r, y]) => [r * S, y0 + (y + 1.35) * S] as [number, number]);
 }
 
+/* -------------------------------------------------------------------------- */
+/* Vaso Térmico Quencher — base cónica, cilindro, tapa acrílica y manija       */
+/* -------------------------------------------------------------------------- */
+
+/** mm por unidad del prototipo Quencher (radio del cuerpo 1.06 u). */
+function quencherUnitMm(spec: ThermoSpec): number {
+  return spec.radiusMm / 1.06;
+}
+
+/**
+ * Perfil del cuerpo pintado: base cónica de 1.72 u, escalón de 0.14 u y
+ * cilindro superior de 2.65 u (única zona grabable). Sale del prototipo
+ * `3d_vaso_termico_quencher_.html` con la base apoyada en Y=0.
+ */
+function quencherBodyProfile(spec: ThermoSpec): Array<[number, number]> {
+  const S = quencherUnitMm(spec);
+  const y0 = spec.baseBottomMm;
+  return [
+    // Fondo abierto: el disco de acero cierra la base por debajo.
+    [0.7 * S, y0],
+    [0.725 * S, y0 + 0.008 * S],
+    [0.74 * S, y0 + 0.03 * S],
+    [0.74 * S, y0 + 0.12 * S],
+    // Base cónica para portavasos.
+    [0.84 * S, y0 + 1.72 * S],
+    // Escalón que empalma con el cilindro superior.
+    [1.06 * S, y0 + 1.86 * S],
+    [1.06 * S, spec.bodyTopMm],
+    // Labio interior mínimo bajo el aro de acero.
+    [1.035 * S, spec.bodyTopMm + 0.01 * S],
+  ];
+}
+
+/** Aro de acero pulido que corona el cilindro (0.16 u). */
+function quencherRimProfile(spec: ThermoSpec): Array<[number, number]> {
+  const S = quencherUnitMm(spec);
+  return [
+    [1.058 * S, spec.bodyTopMm - 0.02 * S],
+    [1.064 * S, spec.bodyTopMm],
+    [1.064 * S, spec.collarTopMm - 0.01 * S],
+    [1.06 * S, spec.collarTopMm],
+    [1.02 * S, spec.collarTopMm],
+    [1.0 * S, spec.collarTopMm - 0.02 * S],
+  ];
+}
+
+/**
+ * Manija ergonómica de tubo (powder-coat del color del cuerpo) con dos
+ * anclajes. Se construye sobre +Z y el grupo la gira a `handleAngleRad` (+X).
+ * La curva y los anclajes salen del prototipo (tubo 0.135 u, 0.72 u de salida).
+ */
+function quencherHandleGeometry(spec: ThermoSpec): THREE.BufferGeometry {
+  const S = quencherUnitMm(spec);
+  const r = spec.radiusMm;
+  const upperTopY = spec.bodyTopMm;
+  const upperBottomY = upperTopY - 2.65 * S;
+  const handleTopY = upperTopY - 0.3 * S;
+  const handleBotY = upperBottomY + 0.34 * S;
+  const outer = r + 0.72 * S;
+  const tubeRadius = 0.135 * S;
+
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(r - 0.04 * S, handleTopY, 0),
+    new THREE.Vector3(r + 0.42 * S, handleTopY, 0),
+    new THREE.Vector3(outer - 0.04 * S, handleTopY - 0.06 * S, 0),
+    new THREE.Vector3(outer, handleTopY - 0.32 * S, 0),
+    new THREE.Vector3(outer + 0.04 * S, (handleTopY + handleBotY) / 2, 0),
+    new THREE.Vector3(outer + 0.06 * S, handleBotY + 0.3 * S, 0),
+    new THREE.Vector3(outer - 0.03 * S, handleBotY + 0.05 * S, 0),
+    new THREE.Vector3(r + 0.4 * S, handleBotY, 0),
+    new THREE.Vector3(r - 0.04 * S, handleBotY, 0),
+  ]);
+  const tube = new THREE.TubeGeometry(curve, 64, tubeRadius, 24, false);
+  // El prototipo engorda la manija en Z (1.38×); acá Z es el grosor porque la
+  // curva vive en XY. Después se gira el conjunto para apoyarlo sobre +Z.
+  tube.scale(1, 1, 1.38);
+
+  const mountParts: THREE.BufferGeometry[] = [];
+  for (const y of [handleTopY, handleBotY]) {
+    const mount = new THREE.CylinderGeometry(0.19 * S, 0.21 * S, 0.22 * S, 24);
+    mount.rotateZ(Math.PI / 2); // eje radial X
+    mount.scale(1, 1, 1.25);
+    mount.translate(r + 0.02 * S, y, 0);
+    mountParts.push(mount);
+  }
+  const merged = mergeOrEmpty([tube, ...mountParts]);
+  merged.rotateY(-Math.PI / 2); // radio +X → +Z (el grupo lo lleva a +X)
+  return merged;
+}
+
 /** Cuerpo pintado: cilindro recto + hombro biselado (prototipo 5.1). */
 export function buildThermoBodyGeometry(spec: ThermoSpec): THREE.BufferGeometry {
   const r = spec.radiusMm;
@@ -317,6 +407,12 @@ export function buildThermoBodyGeometry(spec: ThermoSpec): THREE.BufferGeometry 
     return cached(
       `thermo-body:clasico:${spec.radiusMm}:${spec.bodyTopMm}`,
       () => lathe(clasicoBodyProfile(spec), 128),
+    );
+  }
+  if (spec.geometry === 'quencher') {
+    return cached(
+      `thermo-body:quencher:${spec.radiusMm}:${spec.bodyTopMm}`,
+      () => lathe(quencherBodyProfile(spec), 128),
     );
   }
   if (spec.geometry === 'bowling') {
@@ -359,7 +455,8 @@ export function buildThermoBaseGeometry(spec: ThermoSpec): THREE.BufferGeometry 
     spec.geometry === 'bowling' ||
     spec.geometry === 'sport' ||
     spec.geometry === 'recto' ||
-    spec.geometry === 'clasico'
+    spec.geometry === 'clasico' ||
+    spec.geometry === 'quencher'
   ) {
     return cached(`thermo-base:${spec.geometry}`, () => new THREE.BufferGeometry());
   }
@@ -432,6 +529,12 @@ export function buildThermoCollarGeometry(spec: ThermoSpec): THREE.BufferGeometr
         ], 64),
     );
   }
+  if (spec.geometry === 'quencher') {
+    return cached(
+      `thermo-collar:quencher:${spec.radiusMm}:${spec.bodyTopMm}:${spec.collarTopMm}`,
+      () => lathe(quencherRimProfile(spec), 128),
+    );
+  }
   const r = spec.radiusMm;
   const rCollar = r - 0.035 * U;
   return cached(`thermo-collar:${spec.geometry}:${spec.radiusMm}:${spec.collarTopMm}`, () =>
@@ -474,6 +577,15 @@ export function buildThermoInnerGeometry(spec: ThermoSpec): THREE.BufferGeometry
       lathe(clasicoInnerProfile(spec), 96),
     );
   }
+  if (spec.geometry === 'quencher') {
+    return cached(`thermo-inner:quencher:${spec.radiusMm}:${spec.bodyTopMm}`, () => {
+      const S = quencherUnitMm(spec);
+      const geo = new THREE.CircleGeometry(0.985 * 1.06 * S, 64);
+      geo.rotateX(-Math.PI / 2); // normal hacia arriba
+      geo.translate(0, spec.bodyTopMm + 0.16 * 0.85 * S, 0);
+      return geo;
+    });
+  }
   return cached(`thermo-inner:${spec.geometry}`, () => new THREE.BufferGeometry());
 }
 
@@ -497,6 +609,15 @@ export function buildThermoBaseDiscGeometry(spec: ThermoSpec): THREE.BufferGeome
       return geo;
     });
   }
+  if (spec.geometry === 'quencher') {
+    return cached(`thermo-base-disc:quencher:${spec.radiusMm}`, () => {
+      const S = quencherUnitMm(spec);
+      const geo = new THREE.CircleGeometry(0.71 * S, 64);
+      geo.rotateX(Math.PI / 2); // normal hacia abajo
+      geo.translate(0, spec.baseBottomMm, 0);
+      return geo;
+    });
+  }
   return cached(`thermo-base-disc:${spec.geometry}`, () => new THREE.BufferGeometry());
 }
 
@@ -505,6 +626,19 @@ export function buildThermoLidGeometry(spec: ThermoSpec): THREE.BufferGeometry {
   const r = spec.radiusMm;
   if (spec.geometry === 'recto' || spec.geometry === 'clasico') {
     return cached(`thermo-lid:${spec.geometry}`, () => new THREE.BufferGeometry());
+  }
+  if (spec.geometry === 'quencher') {
+    return cached(
+      `thermo-lid:quencher:${spec.radiusMm}:${spec.lidBottomMm}:${spec.lidTopMm}`,
+      () => {
+        const S = quencherUnitMm(spec);
+        const rLid = 0.99 * 1.06 * S;
+        const height = spec.lidTopMm - spec.lidBottomMm;
+        const geo = new THREE.CylinderGeometry(rLid, rLid, height, 96, 1, false);
+        geo.translate(0, (spec.lidBottomMm + spec.lidTopMm) / 2, 0);
+        return geo;
+      },
+    );
   }
   if (spec.geometry === 'sport') {
     return cached(
@@ -612,6 +746,12 @@ export function buildThermoHandleGeometry(spec: ThermoSpec): THREE.BufferGeometr
     spec.geometry === 'clasico'
   ) {
     return cached(`thermo-handle:${spec.geometry}`, () => new THREE.BufferGeometry());
+  }
+  if (spec.geometry === 'quencher') {
+    return cached(
+      `thermo-handle:quencher:${spec.radiusMm}:${spec.bodyTopMm}:${spec.handleAngleRad}`,
+      () => quencherHandleGeometry(spec),
+    );
   }
   return cached(
     `thermo-handle:${spec.geometry}:${spec.radiusMm}:${spec.handleAngleRad}`,
@@ -944,6 +1084,70 @@ export function buildThermoGrooveGeometry(spec: ThermoSpec): THREE.BufferGeometr
   return cached(`thermo-groove:${spec.geometry}:${rCollar}`, () =>
     new THREE.TorusGeometry(rCollar + 0.001 * U, 0.006 * U, 8, 96, Math.PI * 0.45),
   );
+}
+
+/** Aro superior biselado de la tapa acrílica (solo Quencher). */
+export function buildThermoLidRingGeometry(spec: ThermoSpec): THREE.BufferGeometry {
+  if (spec.geometry !== 'quencher') {
+    return cached('thermo-lid-ring:none', () => new THREE.BufferGeometry());
+  }
+  const S = quencherUnitMm(spec);
+  return cached(`thermo-lid-ring:quencher:${spec.radiusMm}:${spec.lidTopMm}`, () => {
+    const geo = new THREE.TorusGeometry(0.97 * 1.06 * S, 0.025 * S, 16, 72);
+    geo.rotateX(Math.PI / 2);
+    geo.translate(0, spec.lidTopMm, 0);
+    return geo;
+  });
+}
+
+/** Mecanismo giratorio oscuro del centro de la tapa (solo Quencher). */
+export function buildThermoSpinnerGeometry(spec: ThermoSpec): THREE.BufferGeometry {
+  if (spec.geometry !== 'quencher') {
+    return cached('thermo-spinner:none', () => new THREE.BufferGeometry());
+  }
+  const S = quencherUnitMm(spec);
+  return cached(`thermo-spinner:quencher:${spec.radiusMm}:${spec.lidTopMm}`, () => {
+    const parts: THREE.BufferGeometry[] = [];
+    const base = new THREE.BoxGeometry(0.56 * S, 0.14 * S, 0.62 * S);
+    base.translate(0, spec.lidTopMm + 0.02 * S, 0);
+    parts.push(base);
+    for (const dx of [-0.18, 0.18]) {
+      const tab = new THREE.BoxGeometry(0.22 * S, 0.26 * S, 0.44 * S);
+      tab.translate(dx * S, spec.lidTopMm + 0.09 * S, 0);
+      parts.push(tab);
+    }
+    return mergeOrEmpty(parts);
+  });
+}
+
+/** Sorbete translúcido ligeramente inclinado (solo Quencher). */
+export function buildThermoStrawGeometry(spec: ThermoSpec): THREE.BufferGeometry {
+  if (spec.geometry !== 'quencher') {
+    return cached('thermo-straw:none', () => new THREE.BufferGeometry());
+  }
+  const S = quencherUnitMm(spec);
+  return cached(`thermo-straw:quencher:${spec.radiusMm}:${spec.lidTopMm}`, () => {
+    const geo = new THREE.CylinderGeometry(0.068 * S, 0.068 * S, 1.55 * S, 28);
+    geo.rotateZ(0.075);
+    geo.translate(-0.04 * S, spec.lidTopMm + 0.55 * S, 0.02 * S);
+    return geo;
+  });
+}
+
+/** Aro pintado que redondea la base cónica (solo Quencher). */
+export function buildThermoBottomRimGeometry(spec: ThermoSpec): THREE.BufferGeometry {
+  if (spec.geometry !== 'quencher') {
+    return cached('thermo-bottom-rim:none', () => new THREE.BufferGeometry());
+  }
+  const S = quencherUnitMm(spec);
+  return cached(`thermo-bottom-rim:quencher:${spec.radiusMm}:${spec.baseBottomMm}`, () => {
+    const geo = new THREE.TorusGeometry(0.71 * S, 0.035 * S, 16, 64);
+    geo.rotateX(Math.PI / 2);
+    // Centro a la altura del tubo: el aro apoya exactamente en Y=0 (sin hundirse
+    // bajo el piso de la escena como el +0.02 del prototipo).
+    geo.translate(0, spec.baseBottomMm + 0.035 * S, 0);
+    return geo;
+  });
 }
 
 /** Aro de junta entre tapa-vaso y cuerpo (solo System). */

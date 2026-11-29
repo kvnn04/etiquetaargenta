@@ -12,7 +12,7 @@
  * ============================================================================ */
 
 import type { ThermoProduct, ThermoSpec } from '@/lib/catalog';
-import { isBottleGeometry, isMateThermoGeometry } from '@/lib/catalog';
+import { isBottleGeometry, isMateThermoGeometry, isQuencherGeometry } from '@/lib/catalog';
 import { normalizeRotation } from '@/lib/design';
 import { normalizeHex } from '@/lib/color';
 import type { OverflowCheck } from '@/lib/overflow';
@@ -76,13 +76,30 @@ export const RECTO_PALETTE: readonly ThermoPaletteColor[] = [
   { name: 'Bordó / Vino', hex: '#631926' },
 ];
 
+/** Color por defecto del Vaso Quencher (Negro Mate del prototipo). */
+export const QUENCHER_DEFAULT_BODY_COLOR = '#18191C';
+
+/** Paleta comercial del Vaso Térmico Quencher (8 colores del prototipo). */
+export const QUENCHER_PALETTE: readonly ThermoPaletteColor[] = [
+  { name: 'Negro Mate', hex: '#18191C' },
+  { name: 'Blanco Crema', hex: '#F3EFE6' },
+  { name: 'Rosa Cuarzo', hex: '#E7B8BE' },
+  { name: 'Verde Salvia', hex: '#8FA395' },
+  { name: 'Azul Navy', hex: '#22354D' },
+  { name: 'Lila Lavanda', hex: '#B9A7CC' },
+  { name: 'Terracota', hex: '#B85D43' },
+  { name: 'Rojo Carmesí', hex: '#8F1D2C' },
+];
+
 /** Paleta vigente según la geometría del producto (termo/botella vs mate). */
 export function thermoPaletteFor(spec?: ThermoSpec | null): readonly ThermoPaletteColor[] {
+  if (spec && isQuencherGeometry(spec.geometry)) return QUENCHER_PALETTE;
   return spec && isMateThermoGeometry(spec.geometry) ? RECTO_PALETTE : THERMO_PALETTE;
 }
 
 /** Color de cuerpo por defecto del producto. */
 export function thermoDefaultBodyColor(spec?: ThermoSpec | null): string {
+  if (spec && isQuencherGeometry(spec.geometry)) return QUENCHER_DEFAULT_BODY_COLOR;
   return spec && isMateThermoGeometry(spec.geometry)
     ? RECTO_DEFAULT_BODY_COLOR
     : THERMO_DEFAULT_BODY_COLOR;
@@ -90,7 +107,7 @@ export function thermoDefaultBodyColor(spec?: ThermoSpec | null): string {
 
 /** HEX de acero de TODAS las paletas: el PBR metálico no depende del producto. */
 const THERMO_STEEL_HEXES = new Set(
-  [...THERMO_PALETTE, ...RECTO_PALETTE]
+  [...THERMO_PALETTE, ...RECTO_PALETTE, ...QUENCHER_PALETTE]
     .filter((color) => color.steel)
     .map((color) => color.hex.toUpperCase()),
 );
@@ -135,6 +152,12 @@ export function thermoLaserBurn(
   color: string | null,
   spec?: ThermoSpec | null,
 ): { color: string; opacity: number } {
+  /* El Quencher no quema la pintura: el láser la retira y deja el acero
+   * descubierto. El tinte claro y el PBR metálico (thermoEngravingPbr) son los
+   * que producen ese acabado en la escena y en la ficha. */
+  if (spec && isQuencherGeometry(spec.geometry)) {
+    return { color: '#D8DDE4', opacity: 1 };
+  }
   const norm = normalizeHex(color ?? '') ?? thermoDefaultBodyColor(spec);
   const steel = THERMO_STEEL_HEXES.has(norm);
   if (steel) return { color: '#23272E', opacity: 0.9 };
@@ -146,6 +169,17 @@ export function thermoLaserBurn(
   return lum >= 0.55
     ? { color: '#2B2118', opacity: 0.88 }
     : { color: '#C9CCCF', opacity: 0.92 };
+}
+
+/** PBR de la capa de grabado: acero descubierto en el Quencher, quemado fino en el resto. */
+export function thermoEngravingPbr(spec: ThermoSpec): {
+  metalness: number;
+  roughness: number;
+  bumpScale: number;
+} {
+  return isQuencherGeometry(spec.geometry)
+    ? { metalness: 0.92, roughness: 0.2, bumpScale: -0.012 }
+    : { metalness: 0.72, roughness: 0.34, bumpScale: -0.018 };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -370,11 +404,13 @@ export function thermoOverflowText(check: OverflowCheck, spec?: ThermoSpec): str
   if (check.overflowOuter) parts.push(`Excede ${check.overflowOuterMm.toFixed(1)} mm por arriba`);
   if (check.overflowInner) parts.push(`Excede ${check.overflowInnerMm.toFixed(1)} mm por abajo`);
   const producto =
-    spec && isMateThermoGeometry(spec.geometry)
-      ? 'el mate'
-      : spec && isBottleGeometry(spec.geometry)
-        ? 'la botella'
-        : 'el termo';
+    spec && isQuencherGeometry(spec.geometry)
+      ? 'el vaso'
+      : spec && isMateThermoGeometry(spec.geometry)
+        ? 'el mate'
+        : spec && isBottleGeometry(spec.geometry)
+          ? 'la botella'
+          : 'el termo';
   return `El diseño sale de la zona de grabado de ${producto}. ${parts.join(' / ')}.`;
 }
 

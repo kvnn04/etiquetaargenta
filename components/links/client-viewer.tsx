@@ -35,7 +35,12 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { canonicalSiteOrigin } from '@/lib/http/origin';
-import { isMateThermoGeometry, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import {
+  isMateThermoGeometry,
+  isQuencherGeometry,
+  isThermoProduct,
+  resolveProduct,
+} from '@/lib/catalog';
 import { normalizeThermoConfig, thermoColorName, thermoFinishLabel } from '@/lib/thermo';
 import type { PublicLinkView, PublicVariantView } from '@/lib/links/view-shape';
 import { isLinkVariantId, type LinkVariantId } from '@/lib/links/payload';
@@ -692,6 +697,7 @@ export default function ClientViewer({
   const product = resolveProduct(view.mate.modelId);
   const isThermo = isThermoProduct(product);
   const isMateThermo = isThermo && isMateThermoGeometry(product.thermo.geometry);
+  const isQuencher = isThermo && isQuencherGeometry(product.thermo.geometry);
   const thermoConfig = normalizeThermoConfig(view.mate.thermo);
   const modelo = formatModeloCard(view.mate.modelId);
   const virola = formatVirolaCard(view.mate.metal, view.mate.virolaColor);
@@ -710,7 +716,9 @@ export default function ClientViewer({
         { title: 'Medidas', body: thermoMedidas },
         ...(isMateThermo
           ? [{ title: 'Material', body: 'Acero inoxidable · cuerpo pintado' }]
-          : []),
+          : isQuencher
+            ? [{ title: 'Material', body: 'Acero inoxidable · cuerpo pintado · tapa acrílica' }]
+            : []),
         {
           title: 'Acabado',
           body: `${thermoFinishLabel(thermoConfig.finish)} · ${thermoColorName(

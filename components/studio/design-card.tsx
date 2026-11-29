@@ -62,7 +62,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileImage, ImagePlus, Magnet, RotateCcw, X, FlipHorizontal2, MoveVertical } from 'lucide-react';
 import EngravingPreview from '@/components/studio/engraving-preview';
 import { useEditorStore } from '@/lib/store/editor';
-import { isBottleGeometry, isMateThermoGeometry, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import {
+  isBottleGeometry,
+  isMateThermoGeometry,
+  isQuencherGeometry,
+  isThermoProduct,
+  resolveProduct,
+} from '@/lib/catalog';
 import {
   clampThermoRotation,
   evaluateThermoOverflow,
@@ -140,7 +146,14 @@ export default function DesignCard() {
   const thermoSpec = thermoProduct?.thermo ?? null;
   const isBottle = thermoSpec ? isBottleGeometry(thermoSpec.geometry) : false;
   const isMateThermo = thermoSpec ? isMateThermoGeometry(thermoSpec.geometry) : false;
-  const thermoNoun = isMateThermo ? 'el mate' : isBottle ? 'la botella' : 'el termo';
+  const isQuencher = thermoSpec ? isQuencherGeometry(thermoSpec.geometry) : false;
+  const thermoNoun = isMateThermo
+    ? 'el mate'
+    : isBottle
+      ? 'la botella'
+      : isQuencher
+        ? 'el vaso'
+        : 'el termo';
   const aspect = useMemo(() => thermoAssetAspect(designAsset?.canvas ?? null), [designAsset]);
   const angleBounds = useMemo(
     () => (thermoSpec ? thermoAngleBounds(thermoSpec, scale, aspect) : null),
@@ -336,12 +349,24 @@ export default function DesignCard() {
     ? [
         {
           angle: angleBounds.minDeg,
-          label: isMateThermo ? 'Izquierda' : isBottle ? 'Borde Izq' : 'Borde Frente',
+          label: isMateThermo
+            ? 'Izquierda'
+            : isBottle
+              ? 'Borde Izq'
+              : isQuencher
+                ? 'Borde Dorso'
+                : 'Borde Frente',
         },
         { angle: angleBounds.centerDeg, label: 'Centro' },
         {
           angle: angleBounds.maxDeg,
-          label: isMateThermo ? 'Derecha' : isBottle ? 'Borde Der' : 'Borde Dorso',
+          label: isMateThermo
+            ? 'Derecha'
+            : isBottle
+              ? 'Borde Der'
+              : isQuencher
+                ? 'Borde Frente'
+                : 'Borde Dorso',
         },
       ]
     : ROTATION_PRESETS;
@@ -563,9 +588,11 @@ export default function DesignCard() {
                 ? 'El frente fijo de 90° (±45°) limita el grabado; el dorso queda libre.'
                 : isBottle
                   ? 'El frente fijo de 114° limita el grabado; el dorso queda libre.'
-                  : thermoSpec.geometry === 'system'
-                    ? 'La manija táctica bloquea el costado derecho; el diseño se mueve dentro del arco libre.'
-                    : 'La media manija bloquea el costado izquierdo; el diseño se mueve dentro del arco libre.'}
+                  : isQuencher
+                    ? 'La manija del vaso bloquea el costado derecho; el diseño se mueve dentro del arco libre de 324°.'
+                    : thermoSpec.geometry === 'system'
+                      ? 'La manija táctica bloquea el costado derecho; el diseño se mueve dentro del arco libre.'
+                      : 'La media manija bloquea el costado izquierdo; el diseño se mueve dentro del arco libre.'}
             </span>
           ) : (
             <label className="flex cursor-pointer select-none items-center gap-2 text-[11px] text-stone-300">

@@ -28,6 +28,7 @@ describe('catálogo R1 (registro central)', () => {
       'mate-acero-inoxidable',
       'termo-media-manija-1l',
       'termo-system-1l',
+      'vaso-quencher-40oz',
       'botella-bowling-500ml',
       'botella-deportiva-500ml',
     ]);

@@ -13,12 +13,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { isMateThermoGeometry, type ThermoProduct } from '@/lib/catalog';
+import { isMateThermoGeometry, isQuencherGeometry, type ThermoProduct } from '@/lib/catalog';
 import {
   clampThermoRotation,
   normalizeThermoOffset,
   thermoBodyPbr,
   thermoDesignSizeMm,
+  thermoEngravingPbr,
   thermoLaserBurn,
   thermoSurface,
   type ThermoFinish,
@@ -37,8 +38,10 @@ import {
   buildThermoEngravingGeometry,
   buildThermoGrooveGeometry,
   buildThermoHandleGeometry,
+  buildThermoBottomRimGeometry,
   buildThermoInnerGeometry,
   buildThermoLidGeometry,
+  buildThermoLidRingGeometry,
   buildThermoRimGeometry,
   buildThermoSeamGeometry,
   buildThermoSportCapDetailsGeometry,
@@ -46,6 +49,8 @@ import {
   buildThermoSportHandleGeometry,
   buildThermoSportRingGeometry,
   buildThermoSportSpoutGeometry,
+  buildThermoSpinnerGeometry,
+  buildThermoStrawGeometry,
   thermoHandleLinks,
   thermoHandleMounts,
 } from '@/three/thermo-builder';
@@ -146,6 +151,41 @@ function SportCarabinerMaterial() {
   );
 }
 
+/** Tapa acrílica del Quencher: vidrio claro, transmisivo y sin escritura de profundidad. */
+function QuencherLidMaterial() {
+  return (
+    <meshPhysicalMaterial
+      color="#FFFFFF"
+      metalness={0}
+      roughness={0.12}
+      transparent
+      opacity={0.45}
+      transmission={0.55}
+      ior={1.48}
+      depthWrite={false}
+    />
+  );
+}
+
+/** Sorbete translúcido: plástico claro con brillo suave. */
+function QuencherStrawMaterial() {
+  return (
+    <meshPhysicalMaterial
+      color="#F1F5F9"
+      metalness={0}
+      roughness={0.25}
+      transparent
+      opacity={0.78}
+      depthWrite={false}
+    />
+  );
+}
+
+/** Mecanismo giratorio de la tapa: plástico oscuro mate. */
+function QuencherSpinnerMaterial() {
+  return <meshStandardMaterial color="#1E2024" metalness={0.05} roughness={0.45} />;
+}
+
 /**
  * R3F agrega `setPointerCapture`/`releasePointerCapture` al `target` del evento
  * en runtime, pero su tipo público lo declara como `EventTarget` pelado. Se
@@ -185,26 +225,31 @@ export default function ThermoProduct({
   const isSystem = spec.geometry === 'system';
   const isSport = spec.geometry === 'sport';
   const isMateThermo = isMateThermoGeometry(spec.geometry);
+  const isQuencher = isQuencherGeometry(spec.geometry);
   /* Bowling y Deportiva comparten el contrato de botella: sin manija lateral,
    * sin zócalo de acero y con el diseño en el frente fijo. */
   const isBottle = spec.geometry === 'bowling' || isSport;
   const surface = useMemo(() => thermoSurface(spec), [spec]);
   const bodyGeo = useMemo(() => buildThermoBodyGeometry(spec), [spec]);
   const baseGeo = useMemo(
-    () => (isBottle || isMateThermo ? null : buildThermoBaseGeometry(spec)),
-    [isBottle, isMateThermo, spec],
+    () => (isBottle || isMateThermo || isQuencher ? null : buildThermoBaseGeometry(spec)),
+    [isBottle, isMateThermo, isQuencher, spec],
   );
   const baseDiscGeo = useMemo(
-    () => (isMateThermo ? buildThermoBaseDiscGeometry(spec) : null),
-    [isMateThermo, spec],
+    () => (isMateThermo || isQuencher ? buildThermoBaseDiscGeometry(spec) : null),
+    [isMateThermo, isQuencher, spec],
   );
   const rimGeo = useMemo(
     () => (isMateThermo ? buildThermoRimGeometry(spec) : null),
     [isMateThermo, spec],
   );
   const innerGeo = useMemo(
-    () => (isMateThermo ? buildThermoInnerGeometry(spec) : null),
-    [isMateThermo, spec],
+    () => (isMateThermo || isQuencher ? buildThermoInnerGeometry(spec) : null),
+    [isMateThermo, isQuencher, spec],
+  );
+  const bottomRimGeo = useMemo(
+    () => (isQuencher ? buildThermoBottomRimGeometry(spec) : null),
+    [isQuencher, spec],
   );
   const collarGeo = useMemo(
     () => (isSystem || isMateThermo ? null : buildThermoCollarGeometry(spec)),
@@ -213,6 +258,18 @@ export default function ThermoProduct({
   const lidGeo = useMemo(
     () => (isMateThermo ? null : buildThermoLidGeometry(spec)),
     [isMateThermo, spec],
+  );
+  const lidRingGeo = useMemo(
+    () => (isQuencher ? buildThermoLidRingGeometry(spec) : null),
+    [isQuencher, spec],
+  );
+  const spinnerGeo = useMemo(
+    () => (isQuencher ? buildThermoSpinnerGeometry(spec) : null),
+    [isQuencher, spec],
+  );
+  const strawGeo = useMemo(
+    () => (isQuencher ? buildThermoStrawGeometry(spec) : null),
+    [isQuencher, spec],
   );
   const handleGeo = useMemo(
     () => (isBottle || isMateThermo ? null : buildThermoHandleGeometry(spec)),
@@ -362,20 +419,21 @@ export default function ThermoProduct({
     fade,
   ]);
 
+  const engravePbr = useMemo(() => thermoEngravingPbr(spec), [spec]);
   const engraveMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
         map: texture,
         bumpMap: heightTexture,
-        bumpScale: -0.018,
+        bumpScale: engravePbr.bumpScale,
         transparent: true,
         depthWrite: false,
-        metalness: 0.72,
-        roughness: 0.34,
+        metalness: engravePbr.metalness,
+        roughness: engravePbr.roughness,
         polygonOffset: true,
         polygonOffsetFactor: -2,
       }),
-    [texture, heightTexture],
+    [texture, heightTexture, engravePbr],
   );
   useEffect(() => {
     engraveMaterial.opacity = burn.opacity;
@@ -487,15 +545,15 @@ export default function ThermoProduct({
         />
       </mesh>
 
-      {/* Zócalo de acero (los termos; la botella y los mates lo integran) */}
-      {!isBottle && !isMateThermo && baseGeo && (
+      {/* Zócalo de acero (los termos; la botella, los mates y el vaso lo integran) */}
+      {!isBottle && !isMateThermo && !isQuencher && baseGeo && (
         <mesh geometry={baseGeo} castShadow receiveShadow>
           <SteelMaterial />
         </mesh>
       )}
 
-      {/* Mates térmicos: disco de acero que cierra la base, virola e interior. */}
-      {isMateThermo && baseDiscGeo && (
+      {/* Mates térmicos y Quencher: disco de acero que cierra la base. */}
+      {(isMateThermo || isQuencher) && baseDiscGeo && (
         <mesh geometry={baseDiscGeo} castShadow receiveShadow>
           <SteelMaterial />
         </mesh>
@@ -505,17 +563,33 @@ export default function ThermoProduct({
           <SteelMaterial side={THREE.DoubleSide} />
         </mesh>
       )}
-      {isMateThermo && innerGeo && (
+      {(isMateThermo || isQuencher) && innerGeo && (
         <mesh geometry={innerGeo} receiveShadow>
           <SteelMaterial side={THREE.DoubleSide} />
         </mesh>
       )}
+      {/* Quencher: aro pintado que redondea la base cónica. */}
+      {isQuencher && bottomRimGeo && (
+        <mesh geometry={bottomRimGeo} castShadow receiveShadow>
+          <meshStandardMaterial
+            color={pbr.color}
+            metalness={pbr.metalness}
+            roughness={pbr.roughness}
+          />
+        </mesh>
+      )}
 
-      {/* Collarín negro (Media Manija), aro de silicona (Bowling) o cuello de
-       * acero (Deportiva). */}
+      {/* Collarín negro (Media Manija), aro de silicona (Bowling), cuello de
+       * acero (Deportiva) o aro de acero del vaso (Quencher). */}
       {!isSystem && !isMateThermo && collarGeo && (
         <mesh geometry={collarGeo} castShadow receiveShadow>
-          {isSport ? <SteelMaterial /> : isBottle ? <SiliconeMaterial /> : <CollarMaterial />}
+          {isSport || isQuencher ? (
+            <SteelMaterial />
+          ) : isBottle ? (
+            <SiliconeMaterial />
+          ) : (
+            <CollarMaterial />
+          )}
         </mesh>
       )}
       {!isSystem &&
@@ -531,11 +605,34 @@ export default function ThermoProduct({
           </mesh>
         ))}
 
-      {/* Tapa-vaso de acero (termos y Bowling) o tapa negra (Deportiva). Los
-       * mates térmicos no tienen tapa: su boca de acero es la virola. */}
+      {/* Tapa-vaso de acero (termos y Bowling), tapa negra (Deportiva) o tapa
+       * acrílica translúcida (Quencher). Los mates térmicos no tienen tapa:
+       * su boca de acero es la virola. */}
       {!isMateThermo && lidGeo && (
         <mesh geometry={lidGeo} castShadow receiveShadow>
-          {isSport ? <SportPlasticMaterial /> : <SteelMaterial />}
+          {isSport ? (
+            <SportPlasticMaterial />
+          ) : isQuencher ? (
+            <QuencherLidMaterial />
+          ) : (
+            <SteelMaterial />
+          )}
+        </mesh>
+      )}
+      {/* Quencher: aro de la tapa, mecanismo giratorio y sorbete translúcido. */}
+      {isQuencher && lidRingGeo && (
+        <mesh geometry={lidRingGeo} castShadow>
+          <QuencherLidMaterial />
+        </mesh>
+      )}
+      {isQuencher && spinnerGeo && (
+        <mesh geometry={spinnerGeo} castShadow receiveShadow>
+          <QuencherSpinnerMaterial />
+        </mesh>
+      )}
+      {isQuencher && strawGeo && (
+        <mesh geometry={strawGeo} castShadow renderOrder={2}>
+          <QuencherStrawMaterial />
         </mesh>
       )}
 
@@ -573,15 +670,23 @@ export default function ThermoProduct({
         </mesh>
       )}
 
-      {/* Manija lateral (los termos; botellas y mates no tienen) */}
+      {/* Manija lateral (termos y Quencher; botellas y mates no tienen) */}
       {!isBottle && !isMateThermo && handleGeo && (
         <group rotation={[0, spec.handleAngleRad, 0]}>
           <mesh geometry={handleGeo} castShadow receiveShadow>
-            <CollarMaterial />
+            {isQuencher ? (
+              <meshStandardMaterial
+                color={pbr.color}
+                metalness={pbr.metalness}
+                roughness={pbr.roughness}
+              />
+            ) : (
+              <CollarMaterial />
+            )}
           </mesh>
 
-        {/* Media Manija: perilla frontal */}
-        {!isSystem && (
+        {/* Media Manija: perilla frontal (el vaso no la lleva) */}
+        {!isSystem && !isQuencher && (
           <mesh
             position={[0, spec.collarBottomMm + 7.2, spec.radiusMm - 0.015 * 36]}
             rotation={[Math.PI / 2, 0, 0]}

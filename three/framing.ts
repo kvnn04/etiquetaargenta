@@ -89,15 +89,17 @@ export function thermoFramingMm(spec: ThermoSpec): {
   maxRadiusMm: number;
   sphereRadiusMm: number;
 } {
-  const centerYMm = spec.totalHeightMm / 2;
+  const visualTopMm = Math.max(spec.totalHeightMm, spec.visualTopMm ?? spec.totalHeightMm);
+  const centerYMm = visualTopMm / 2;
   const maxRadiusMm =
-    hasFixedFrontGeometry(spec.geometry)
+    spec.maxRadiusMm ??
+    (hasFixedFrontGeometry(spec.geometry)
       ? spec.radiusMm // sin manija lateral: el cuerpo manda
       : Math.max(
           spec.radiusMm + 0.55 * THERMO_MM_PER_UNIT, // manija lateral (X)
           spec.radiusMm,
-        );
-  const halfSpanY = spec.totalHeightMm / 2;
+        ));
+  const halfSpanY = visualTopMm / 2;
   return {
     centerYMm,
     maxRadiusMm,

@@ -17,7 +17,7 @@
  * alto total, como su prototipo `mate_acero_inoxidable_3d.html`).
  * ============================================================================ */
 
-export const CATALOG_VERSION = 6;
+export const CATALOG_VERSION = 7;
 
 export type ProductFamily = 'mate' | 'thermo';
 
@@ -39,7 +39,7 @@ export interface ProductCategory {
 export const PRODUCT_CATEGORIES: readonly ProductCategory[] = [
   { id: 'mates', label: 'Mates', description: 'Camionero, Imperial y mates térmicos' },
   { id: 'termos', label: 'Termos', description: 'Acero, manija lateral y grabado' },
-  { id: 'vasos', label: 'Vasos térmicos', description: 'Próximamente' },
+  { id: 'vasos', label: 'Vasos térmicos', description: 'Quencher 40 oz y vasos con manija' },
   { id: 'botellas', label: 'Botellas', description: 'Bowling y Deportiva 500 ml' },
   { id: 'tablas', label: 'Tablas de asado', description: 'Próximamente' },
   { id: 'cajas', label: 'Cajas de presentación', description: 'Próximamente' },
@@ -71,7 +71,8 @@ export type ThermoGeometry =
   | 'bowling'
   | 'sport'
   | 'recto'
-  | 'clasico';
+  | 'clasico'
+  | 'quencher';
 
 /** Las botellas comparten el frente fijo y la ausencia de manija lateral. */
 export function isBottleGeometry(geometry: ThermoGeometry): boolean {
@@ -84,6 +85,15 @@ export function isBottleGeometry(geometry: ThermoGeometry): boolean {
  */
 export function isMateThermoGeometry(geometry: ThermoGeometry): boolean {
   return geometry === 'recto' || geometry === 'clasico';
+}
+
+/**
+ * Vaso térmico Quencher: cuerpo cilíndrico alto sobre una base cónica, manija
+ * lateral y tapa acrílica. A diferencia de los termos, la manija es una sola
+ * pieza y el arco libre de grabado es casi toda la vuelta (324°).
+ */
+export function isQuencherGeometry(geometry: ThermoGeometry): boolean {
+  return geometry === 'quencher';
 }
 
 /**
@@ -132,6 +142,16 @@ export interface ThermoSpec {
   maxScalePct: number;
   /** Capacidad comercial impresa en la ficha y el visor. */
   capacityLabel: string;
+  /**
+   * Radio máximo del conjunto para el encuadre (manija incluida). Si falta,
+   * `thermoFramingMm` usa el radio del cuerpo o la media manija genérica.
+   */
+  maxRadiusMm?: number;
+  /**
+   * Altura visual máxima para el encuadre (sorbete incluido). Si falta, el
+   * encuadre usa `totalHeightMm`.
+   */
+  visualTopMm?: number;
 }
 
 export interface CatalogProductBase {
@@ -152,7 +172,7 @@ export interface MateProduct extends CatalogProductBase {
 
 export interface ThermoProduct extends CatalogProductBase {
   family: 'thermo';
-  category: 'termos' | 'botellas' | 'mates';
+  category: 'termos' | 'botellas' | 'mates' | 'vasos';
   thermo: ThermoSpec;
 }
 
@@ -604,6 +624,96 @@ const ACERO_SPEC: ThermoSpec = {
   capacityLabel: '—',
 };
 
+/* -------------------------------------------------------------------------- */
+/* Vaso Térmico Quencher 40 oz                                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Escala del prototipo `3d_vaso_termico_quencher_.html`: el cuerpo (base
+ * cónica + escalón + cilindro) mide 4.51 unidades y el total con tapa 4.91.
+ * Con 49.08 mm/unidad —la misma proporción de la Botella Deportiva— el vaso
+ * queda en ≈241 mm de alto y Ø 104 mm, como la opción "proporciones del
+ * prototipo". La manija sobresale 0.855 u sobre el radio del cuerpo.
+ */
+export const QUENCHER_MM_PER_UNIT = 49.08;
+
+const QUENCHER_UNIT = {
+  upperRadius: 1.06,
+  upperHeight: 2.65,
+  upperCenterY: 0.72,
+  lowerTopRadius: 0.84,
+  lowerBottomRadius: 0.74,
+  lowerHeight: 1.72,
+  stepHeight: 0.14,
+  rimHeight: 0.16,
+  lidHeight: 0.26,
+  /** La manija ocupa ±18° alrededor de +X; el resto (324°) es grabable. */
+  handleExclusionDeg: 18,
+  /** Margen vertical de seguridad del prototipo en el cilindro superior. */
+  verticalMarginRatio: 0.032,
+  /** Manija centrada en +X (costado derecho de la vista frontal). */
+  handleAngle: Math.PI / 2,
+  /** Radio de la malla de grabado: cilindro + 0.12 mm de lift. */
+  engraveRadius: 1.0625,
+} as const;
+
+const QUENCHER_UPPER_TOP_U =
+  QUENCHER_UNIT.upperCenterY + QUENCHER_UNIT.upperHeight / 2; // 2.045
+const QUENCHER_UPPER_BOTTOM_U =
+  QUENCHER_UNIT.upperCenterY - QUENCHER_UNIT.upperHeight / 2; // -0.605
+const QUENCHER_STEP_BOTTOM_U = QUENCHER_UPPER_BOTTOM_U - QUENCHER_UNIT.stepHeight; // -0.745
+const QUENCHER_BOTTOM_U = QUENCHER_STEP_BOTTOM_U - QUENCHER_UNIT.lowerHeight; // -2.465
+const QUENCHER_RIM_TOP_U = QUENCHER_UPPER_TOP_U + QUENCHER_UNIT.rimHeight; // 2.205
+const QUENCHER_LID_BOTTOM_U = QUENCHER_RIM_TOP_U - 0.02; // 2.185
+const QUENCHER_LID_TOP_U = QUENCHER_LID_BOTTOM_U + QUENCHER_UNIT.lidHeight; // 2.445
+const QUENCHER_ENGRAVE_MARGIN_U =
+  QUENCHER_UNIT.upperHeight * QUENCHER_UNIT.verticalMarginRatio;
+/** Extremo exterior de la manija: curva máxima (+0.06 u) + tubo (+0.145 u). */
+const QUENCHER_HANDLE_OUTER_U =
+  QUENCHER_UNIT.upperRadius + 0.72 + 0.06 + 0.145;
+/** Punta del sorbete: centro a +0.55 u y media longitud 0.775 u, inclinado. */
+const QUENCHER_STRAW_TOP_U =
+  QUENCHER_LID_TOP_U + 0.55 + 0.775 * Math.cos(0.075);
+
+const QUENCHER_SPEC: ThermoSpec = {
+  geometry: 'quencher',
+  radiusMm: QUENCHER_UNIT.upperRadius * QUENCHER_MM_PER_UNIT,
+  // Radio interior de la tapa acrílica (0.99 u del cuerpo).
+  neckRadiusMm: 1.05 * QUENCHER_MM_PER_UNIT,
+  totalHeightMm: (QUENCHER_LID_TOP_U - QUENCHER_BOTTOM_U) * QUENCHER_MM_PER_UNIT,
+  baseBottomMm: 0,
+  baseTopMm: 0,
+  // La base cónica y el cilindro son una sola pieza pintada; el disco de acero
+  // cierra el fondo y el aro de acero corona el cilindro.
+  bodyBottomMm: 0,
+  bodyTopMm: (QUENCHER_UPPER_TOP_U - QUENCHER_BOTTOM_U) * QUENCHER_MM_PER_UNIT,
+  shoulderTopMm: (QUENCHER_UPPER_TOP_U - QUENCHER_BOTTOM_U) * QUENCHER_MM_PER_UNIT,
+  collarBottomMm: (QUENCHER_UPPER_TOP_U - QUENCHER_BOTTOM_U) * QUENCHER_MM_PER_UNIT,
+  collarTopMm: (QUENCHER_RIM_TOP_U - QUENCHER_BOTTOM_U) * QUENCHER_MM_PER_UNIT,
+  lidBottomMm: (QUENCHER_LID_BOTTOM_U - QUENCHER_BOTTOM_U) * QUENCHER_MM_PER_UNIT,
+  lidTopMm: (QUENCHER_LID_TOP_U - QUENCHER_BOTTOM_U) * QUENCHER_MM_PER_UNIT,
+  // Solo el cilindro superior es zona de grabado (margen 3.2 % arriba/abajo).
+  engraveMinYMm:
+    (QUENCHER_UPPER_BOTTOM_U + QUENCHER_ENGRAVE_MARGIN_U - QUENCHER_BOTTOM_U) *
+    QUENCHER_MM_PER_UNIT,
+  engraveMaxYMm:
+    (QUENCHER_UPPER_TOP_U - QUENCHER_ENGRAVE_MARGIN_U - QUENCHER_BOTTOM_U) *
+    QUENCHER_MM_PER_UNIT,
+  handleAngleRad: QUENCHER_UNIT.handleAngle,
+  handleBlockedArcRad: ((QUENCHER_UNIT.handleExclusionDeg * 2) * Math.PI) / 180,
+  engraveRadiusMm: QUENCHER_UNIT.engraveRadius * QUENCHER_MM_PER_UNIT,
+  defaultScalePct: 45,
+  minScalePct: 10,
+  maxScalePct: 100,
+  // 40 oz ≈ 1.18 L; se imprime la capacidad comercial redondeada.
+  capacityLabel: '1.2 L',
+  // El encuadre debe cubrir la manija y el sorbete, que superan cuerpo y tapa.
+  // Las alturas del prototipo son de escena: se llevan a la base Y=0 restando
+  // el fondo (QUENCHER_BOTTOM_U), igual que el resto del spec.
+  maxRadiusMm: QUENCHER_HANDLE_OUTER_U * QUENCHER_MM_PER_UNIT,
+  visualTopMm: (QUENCHER_STRAW_TOP_U - QUENCHER_BOTTOM_U) * QUENCHER_MM_PER_UNIT,
+};
+
 const RAW_CATALOG: MateCatalog = {
   catalogVersion: CATALOG_VERSION,
   products: [
@@ -660,6 +770,15 @@ const RAW_CATALOG: MateCatalog = {
       family: 'thermo',
       category: 'termos',
       thermo: THERMO_SYSTEM_SPEC,
+    },
+    {
+      id: 'vaso-quencher-40oz',
+      label: 'Vaso Térmico Quencher 40 oz',
+      description: 'Cuerpo alto, manija lateral y tapa acrílica con sorbete',
+      pro: false,
+      family: 'thermo',
+      category: 'vasos',
+      thermo: QUENCHER_SPEC,
     },
     {
       id: 'botella-bowling-500ml',
@@ -799,6 +918,7 @@ export const BOTTLE_MODEL_ID = 'botella-bowling-500ml';
 export const SPORT_BOTTLE_MODEL_ID = 'botella-deportiva-500ml';
 export const RECTO_MATE_MODEL_ID = 'mate-recto-termico';
 export const ACERO_MATE_MODEL_ID = 'mate-acero-inoxidable';
+export const QUENCHER_MODEL_ID = 'vaso-quencher-40oz';
 
 /**
  * Resuelve cualquier producto del catálogo. Un id de termo devuelve el termo;
@@ -873,11 +993,15 @@ function thermoSilhouette(product: ThermoProduct, width: number, height: number,
   const t = product.thermo;
   const usableW = width - pad * 2;
   const usableH = height - pad * 2;
-  const maxR =
-    isBottleGeometry(t.geometry) || isMateThermoGeometry(t.geometry)
+  const maxR = isQuencherGeometry(t.geometry)
+    ? (t.maxRadiusMm ?? t.radiusMm * 1.87) // manija del vaso incluida
+    : isBottleGeometry(t.geometry) || isMateThermoGeometry(t.geometry)
       ? t.radiusMm * 1.06 // sin manija lateral: el cuerpo manda
       : t.radiusMm * 1.32; // aire para la manija
-  const yPx = (y: number) => pad + (1 - y / t.totalHeightMm) * usableH;
+  // El Quencher dibuja el sorbete por encima de la tapa: la silueta usa su
+  // altura visual para que la punta no quede recortada.
+  const visualTop = t.visualTopMm ?? t.totalHeightMm;
+  const yPx = (y: number) => pad + (1 - y / visualTop) * usableH;
   const xPx = (x: number) => width / 2 + (x / maxR) * (usableW / 2);
   const r = t.radiusMm;
   const shoulder = t.bodyTopMm;
@@ -985,6 +1109,47 @@ function thermoSilhouette(product: ThermoProduct, width: number, height: number,
     const pts = [
       ...right,
       ...right.slice(1, -1).reverse().map(([x, y]) => [-x, y] as [number, number]),
+    ];
+    const path = `M ${pts.map(([x, y]) => `${xPx(x).toFixed(2)},${yPx(y).toFixed(2)}`).join(' L ')} Z`;
+    return { path, viewBox: `0 0 ${width} ${height}`, usedWidthPx: usableW };
+  }
+
+  if (t.geometry === 'quencher') {
+    // Unidades del prototipo: 1.06 u = radio del cilindro superior.
+    const S = r / 1.06;
+    const y0 = t.baseBottomMm;
+    const upperBottom = t.bodyTopMm - 2.65 * S;
+    const handleTop = t.bodyTopMm - 0.3 * S;
+    const handleBot = upperBottom + 0.34 * S;
+    const handleOuter = 1.84 * S;
+    const lidR = 0.99 * 1.06 * S;
+    const rimR = 1.064 * S;
+    const strawTop = t.lidTopMm + (0.55 + 0.775) * S;
+    const strawR = 0.068 * S;
+    const pts: Array<[number, number]> = [
+      [0, y0],
+      [0.74 * S, y0],
+      [0.74 * S, y0 + 0.12 * S],
+      [0.84 * S, y0 + 1.72 * S],
+      [1.06 * S, y0 + 1.86 * S],
+      [1.06 * S, handleBot],
+      // Manija como protuberancia cerrada sobre el costado derecho.
+      [handleOuter, (handleTop + handleBot) / 2],
+      [1.06 * S, handleTop],
+      [1.06 * S, t.bodyTopMm],
+      [rimR, t.collarTopMm],
+      [lidR, t.lidBottomMm],
+      [lidR, t.lidTopMm],
+      [strawR, strawTop],
+      [-strawR, strawTop],
+      [-lidR, t.lidTopMm],
+      [-lidR, t.lidBottomMm],
+      [-rimR, t.collarTopMm],
+      [-1.06 * S, t.bodyTopMm],
+      [-1.06 * S, y0 + 1.86 * S],
+      [-0.84 * S, y0 + 1.72 * S],
+      [-0.74 * S, y0 + 0.12 * S],
+      [-0.74 * S, y0],
     ];
     const path = `M ${pts.map(([x, y]) => `${xPx(x).toFixed(2)},${yPx(y).toFixed(2)}`).join(' L ')} Z`;
     return { path, viewBox: `0 0 ${width} ${height}`, usedWidthPx: usableW };

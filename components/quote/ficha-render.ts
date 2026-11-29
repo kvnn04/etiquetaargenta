@@ -34,6 +34,7 @@
 import * as THREE from 'three';
 import {
   isMateThermoGeometry,
+  isQuencherGeometry,
   isThermoProduct,
   resolveMateModel,
   resolveProduct,
@@ -56,6 +57,7 @@ import {
   clampThermoRotation,
   normalizeThermoConfig,
   thermoBodyPbr,
+  thermoEngravingPbr,
   thermoLaserBurn,
   thermoSurface,
 } from '@/lib/thermo';
@@ -69,14 +71,18 @@ import {
   buildThermoBaseDiscGeometry,
   buildThermoBaseGeometry,
   buildThermoBodyGeometry,
+  buildThermoBottomRimGeometry,
   buildThermoCollarGeometry,
   buildThermoEngravingGeometry,
   buildThermoGrooveGeometry,
   buildThermoHandleGeometry,
   buildThermoInnerGeometry,
   buildThermoLidGeometry,
+  buildThermoLidRingGeometry,
   buildThermoRimGeometry,
   buildThermoSeamGeometry,
+  buildThermoSpinnerGeometry,
+  buildThermoStrawGeometry,
   buildThermoSportCapDetailsGeometry,
   buildThermoSportCarabinerGeometry,
   buildThermoSportHandleGeometry,
@@ -427,6 +433,7 @@ function renderThermoView(
   const isSystem = spec.geometry === 'system';
   const isSport = spec.geometry === 'sport';
   const isMateThermo = isMateThermoGeometry(spec.geometry);
+  const isQuencher = isQuencherGeometry(spec.geometry);
   const isBottle = spec.geometry === 'bowling' || isSport;
   const pbr = thermoBodyPbr(config.finish, input.bodyColor, spec);
   const bodyMat = new THREE.MeshStandardMaterial({
@@ -481,14 +488,54 @@ function renderThermoView(
     roughness: 0.3,
     envMapIntensity: 1.1,
   });
-  if (!isBottle && !isMateThermo) group.add(new THREE.Mesh(buildThermoBaseGeometry(spec), steelMat));
+  /* Quencher: tapa acrílica transmisiva, sorbete translúcido y mecanismo oscuro
+   * (mismos valores que el modelo compartido del editor y el visor). */
+  const quencherLidMat = new THREE.MeshPhysicalMaterial({
+    color: '#FFFFFF',
+    metalness: 0,
+    roughness: 0.12,
+    transparent: true,
+    opacity: 0.45,
+    transmission: 0.55,
+    ior: 1.48,
+    depthWrite: false,
+  });
+  const quencherStrawMat = new THREE.MeshPhysicalMaterial({
+    color: '#F1F5F9',
+    metalness: 0,
+    roughness: 0.25,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+  });
+  const quencherSpinnerMat = new THREE.MeshStandardMaterial({
+    color: '#1E2024',
+    metalness: 0.05,
+    roughness: 0.45,
+  });
+  if (!isBottle && !isMateThermo && !isQuencher) {
+    group.add(new THREE.Mesh(buildThermoBaseGeometry(spec), steelMat));
+  }
   if (!isMateThermo) {
-    group.add(new THREE.Mesh(buildThermoLidGeometry(spec), isSport ? sportPlasticMat : steelMat));
+    group.add(
+      new THREE.Mesh(
+        buildThermoLidGeometry(spec),
+        isSport ? sportPlasticMat : isQuencher ? quencherLidMat : steelMat,
+      ),
+    );
   }
   if (isMateThermo) {
     group.add(new THREE.Mesh(buildThermoBaseDiscGeometry(spec), steelMat));
     group.add(new THREE.Mesh(buildThermoRimGeometry(spec), steelDoubleMat));
     group.add(new THREE.Mesh(buildThermoInnerGeometry(spec), steelDoubleMat));
+  }
+  if (isQuencher) {
+    group.add(new THREE.Mesh(buildThermoBaseDiscGeometry(spec), steelMat));
+    group.add(new THREE.Mesh(buildThermoInnerGeometry(spec), steelDoubleMat));
+    group.add(new THREE.Mesh(buildThermoBottomRimGeometry(spec), bodyMat));
+    group.add(new THREE.Mesh(buildThermoLidRingGeometry(spec), quencherLidMat));
+    group.add(new THREE.Mesh(buildThermoSpinnerGeometry(spec), quencherSpinnerMat));
+    group.add(new THREE.Mesh(buildThermoStrawGeometry(spec), quencherStrawMat));
   }
   disposables.push(
     steelMat,
@@ -498,6 +545,9 @@ function renderThermoView(
     sportPlasticMat,
     spoutMat,
     carabinerMat,
+    quencherLidMat,
+    quencherStrawMat,
+    quencherSpinnerMat,
   );
 
   if (isSport) {
@@ -516,6 +566,9 @@ function renderThermoView(
     group.add(
       new THREE.Mesh(buildThermoCollarGeometry(spec), isSport ? steelMat : siliconeMat),
     );
+  } else if (isQuencher) {
+    // Aro de acero pulido que corona el cilindro grabable.
+    group.add(new THREE.Mesh(buildThermoCollarGeometry(spec), steelMat));
   } else if (!isSystem) {
     group.add(new THREE.Mesh(buildThermoCollarGeometry(spec), collarMat));
     const grooveGeo = buildThermoGrooveGeometry(spec);
@@ -537,9 +590,9 @@ function renderThermoView(
   if (!isBottle && !isMateThermo) {
     const handleGroup = new THREE.Group();
     handleGroup.rotation.y = spec.handleAngleRad;
-    handleGroup.add(new THREE.Mesh(buildThermoHandleGeometry(spec), collarMat));
+    handleGroup.add(new THREE.Mesh(buildThermoHandleGeometry(spec), isQuencher ? bodyMat : collarMat));
 
-    if (!isSystem) {
+    if (!isSystem && !isQuencher) {
       const knobGeo = new THREE.CylinderGeometry(0.11 * 36, 0.11 * 36, 0.24 * 36, 24);
       const knob = new THREE.Mesh(knobGeo, collarMat);
       knob.position.set(0, spec.collarBottomMm + 7.2, spec.radiusMm - 0.015 * 36);
@@ -604,15 +657,16 @@ function renderThermoView(
     heightTex.colorSpace = THREE.NoColorSpace;
     heightTex.anisotropy = maxAnisotropy;
     heightTex.needsUpdate = true;
+    const engravePbr = thermoEngravingPbr(spec);
     const engraveMat = new THREE.MeshStandardMaterial({
       map: tex,
       bumpMap: heightTex,
-      bumpScale: -0.018,
+      bumpScale: engravePbr.bumpScale,
       transparent: true,
       opacity: burn.opacity,
       depthWrite: false,
-      metalness: 0.72,
-      roughness: 0.34,
+      metalness: engravePbr.metalness,
+      roughness: engravePbr.roughness,
       polygonOffset: true,
       polygonOffsetFactor: -2,
     });
