@@ -159,8 +159,8 @@ export default function BoardWoodCard() {
           </label>
         </div>
         <p className="text-[9px] leading-relaxed text-stone-600">
-          También podés arrastrar el grabado directamente sobre la tabla: solo se mueve dentro del
-          área interior, sin invadir la canaleta antiderrame.
+          Mové el grabado con estos sliders X/Y (o “Centrar”). La órbita de la vista queda libre:
+          el diseño no se arrastra con el puntero y nunca invade la canaleta antiderrame.
         </p>
       </section>
     </div>

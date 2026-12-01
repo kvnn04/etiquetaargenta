@@ -585,7 +585,7 @@ export default function DesignCard() {
         {!designAsset && !fileError && (
           <p className="text-[10px] leading-relaxed text-stone-600">
             {boardSpec
-              ? 'Sin diseño: la tabla sale lisa. SVG o PNG con trazado; al cargar se ajusta al área interior de 492 × 272 mm (2.5 % de margen) y se puede arrastrar sobre la tabla.'
+              ? 'Sin diseño: la tabla sale lisa. SVG o PNG con trazado; al cargar se ajusta al área interior de 492 × 272 mm (2.5 % de margen). La posición se ajusta con los sliders X/Y del menú.'
               : boxSpec
                 ? 'Sin diseño: la tapa sale lisa. SVG o PNG con trazado; al cargar se ajusta al área imprimible de 264 × 164 mm y la vista previa es en vivo en el 3D.'
                 : thermoSpec

@@ -971,18 +971,10 @@ function BoxStudioProduct({ product }: { product: BoxProduct }) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Producto TABLA en el estudio: mismo modelo que el visor, con arrastre      */
+/* Producto TABLA en el estudio: mismo modelo que el visor, sin arrastre     */
 /* -------------------------------------------------------------------------- */
 
-function BoardStudioProduct({
-  product,
-  onInteract,
-  onDraggingChange,
-}: {
-  product: BoardProduct;
-  onInteract?: () => void;
-  onDraggingChange?: (dragging: boolean) => void;
-}) {
+function BoardStudioProduct({ product }: { product: BoardProduct }) {
   const wood = useEditorStore((s) => s.board.wood);
   const posX = useEditorStore((s) => s.board.posX);
   const posY = useEditorStore((s) => s.board.posY);
@@ -990,7 +982,6 @@ function BoardStudioProduct({
   const rotation = useEditorStore((s) => s.design.rotation);
   const scale = useEditorStore((s) => s.design.scale);
   const asset = useEditorStore((s) => s.designAsset);
-  const setBoardPosition = useEditorStore((s) => s.setBoardPosition);
 
   return (
     <BoardProductView
@@ -1002,11 +993,6 @@ function BoardStudioProduct({
       rotationDeg={rotation}
       scalePct={scale}
       asset={asset?.canvas ?? null}
-      onMove={(pos) => {
-        setBoardPosition(pos);
-        onInteract?.();
-      }}
-      onDraggingChange={onDraggingChange}
     />
   );
 }
@@ -1038,10 +1024,10 @@ export default function StudioScene({
   const thermo = isThermoProduct(catalogProduct) ? catalogProduct : null;
   const box = isBoxProduct(catalogProduct) ? catalogProduct : null;
   const board = isBoardProduct(catalogProduct) ? catalogProduct : null;
-  /* Mientras se mueve el grabado con el dedo, la cámara no orbita: el diseño
-   * sigue al puntero y no al revés. */
+  /* Mientras se mueve el grabado del termo con el dedo, la cámara no orbita:
+   * el diseño sigue al puntero y no al revés. La tabla no arrastra: su
+   * posición se ajusta solo con los sliders del menú. */
   const [thermoDragging, setThermoDragging] = useState(false);
-  const [boardDragging, setBoardDragging] = useState(false);
   /* Punto de mira INICIAL congelado: si el prop `target` cambiara al cruzar de
    * familia, R3F lo aplicaría en el commit (antes de los efectos) y la cámara
    * saltaría. CameraDirector anima el target cuando el producto cambia. */
@@ -1098,14 +1084,7 @@ export default function StudioScene({
         {box ? (
           <BoxStudioProduct product={box} />
         ) : board ? (
-          <BoardStudioProduct
-            product={board}
-            onInteract={onUserInteracted}
-            onDraggingChange={(dragging) => {
-              setBoardDragging(dragging);
-              if (dragging) onUserInteracted?.();
-            }}
-          />
+          <BoardStudioProduct product={board} />
         ) : thermo ? (
           <ThermoStudioProduct
             product={thermo}
@@ -1139,7 +1118,7 @@ export default function StudioScene({
         makeDefault
         enablePan
         enableDamping
-        enabled={!(thermoDragging || boardDragging)}
+        enabled={!thermoDragging}
         target={defaultOrbitTarget}
         onStart={onUserInteracted}
       />
