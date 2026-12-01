@@ -24,15 +24,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { resolveMateModel, resolveProduct, isBoxProduct, isThermoProduct } from '@/lib/catalog';
+import { resolveMateModel, resolveProduct, isBoardProduct, isBoxProduct, isThermoProduct } from '@/lib/catalog';
 import { adaptiveLaserBurn, resolveBodyPbr, resolveVirolaPbr } from '@/lib/color';
 import { composeEngravingCanvas, composeEngravingHeightCanvas } from '@/lib/compose-engraving';
 import { normalizeThermoConfig, clampThermoRotation } from '@/lib/thermo';
+import { normalizeBoardConfig } from '@/lib/board';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { rpmToRadPerSec } from '@/lib/virola';
 import ThermoProductView from '@/components/thermo/thermo-product';
 import BoxProductView from '@/components/box/box-product';
+import BoardProductView from '@/components/board/board-product';
 import { BOX_CAMERA_OFFSET_MM, boxFramingMm } from '@/three/box-builder';
+import { BOARD_CAMERA_OFFSET_MM, boardFramingMm } from '@/three/board-builder';
 import {
   buildBodyGeometry,
   buildVirolaTopGeometry,
@@ -353,11 +356,13 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
   const catalogProduct = useMemo(() => resolveProduct(view.mate.modelId), [view.mate.modelId]);
   const thermo = isThermoProduct(catalogProduct) ? catalogProduct : null;
   const box = isBoxProduct(catalogProduct) ? catalogProduct : null;
+  const board = isBoardProduct(catalogProduct) ? catalogProduct : null;
   const mateProduct = useMemo(
-    () => (thermo || box ? null : resolveMateModel(view.mate.modelId)),
-    [thermo, box, view.mate.modelId],
+    () => (thermo || box || board ? null : resolveMateModel(view.mate.modelId)),
+    [thermo, box, board, view.mate.modelId],
   );
   const thermoConfig = useMemo(() => normalizeThermoConfig(view.mate.thermo), [view.mate.thermo]);
+  const boardConfig = useMemo(() => normalizeBoardConfig(view.mate.board), [view.mate.board]);
   /* El payload pudo congelarse con un ángulo viejo fuera del arco libre: el
    * visor lo lleva al límite antes de componer (nunca tapa la manija). */
   const activeAspect = useMemo(() => thermoAssetAspect(layer.asset), [layer.asset]);
@@ -385,6 +390,10 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
   );
 
   const framing = useMemo(() => {
+    if (board) {
+      const f = boardFramingMm(board.board);
+      return { sphereRadiusMm: f.sphereRadiusMm, targetY: f.centerYMm };
+    }
     if (box) {
       const f = boxFramingMm(box.box);
       return { sphereRadiusMm: f.sphereRadiusMm, targetY: f.centerYMm };
@@ -399,16 +408,20 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
       view.mate.extDiameter,
     );
     return { sphereRadiusMm: f.sphereRadiusMm, targetY: CAMERA_TARGET_Y_MM };
-  }, [box, thermo, mateProduct, view.mate.intDiameter, view.mate.extDiameter]);
+  }, [board, box, thermo, mateProduct, view.mate.intDiameter, view.mate.extDiameter]);
 
   const orbitTarget = useMemo(
     () => [0, framing.targetY, 0] as [number, number, number],
     [framing.targetY],
   );
 
-  /* La caja usa la 3/4 elevada del prototipo; mates/termos conservan su
-   * dirección casi frontal. */
-  const cameraOffset = box ? BOX_CAMERA_OFFSET_MM : CAMERA_OFFSET_MM;
+  /* La tabla y la caja usan la 3/4 elevada del prototipo; mates/termos
+   * conservan su dirección casi frontal. */
+  const cameraOffset = board
+    ? BOARD_CAMERA_OFFSET_MM
+    : box
+      ? BOX_CAMERA_OFFSET_MM
+      : CAMERA_OFFSET_MM;
 
   /* Posición inicial estimada (aspecto 1); ViewerCameraFit la corrige con el
    * aspecto real del contenedor antes del primer frame visible. */
@@ -436,7 +449,32 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
       <pointLight position={[0, 40, 170]} intensity={250} distance={600} color="#ffd9a0" />
 
       <group ref={groupRef} rotation={groupRotation}>
-        {box ? (
+        {board ? (
+          <BoardProductView
+            product={board}
+            wood={boardConfig.wood}
+            posX={boardConfig.posX}
+            posY={boardConfig.posY}
+            burnIntensity={boardConfig.burnIntensity}
+            rotationDeg={layer.variant?.rotationDeg ?? 0}
+            scalePct={layer.variant?.scalePct ?? board.board.defaultScalePct}
+            asset={layer.asset}
+            fade={
+              fadeLayer?.asset && fadeLayer.variant
+                ? {
+                    asset: fadeLayer.asset,
+                    rotationDeg: fadeLayer.variant.rotationDeg,
+                    scalePct: fadeLayer.variant.scalePct,
+                    posX: boardConfig.posX,
+                    posY: boardConfig.posY,
+                    wood: boardConfig.wood,
+                    burnIntensity: boardConfig.burnIntensity,
+                    alpha: fadeLayer.alpha,
+                  }
+                : null
+            }
+          />
+        ) : box ? (
           <BoxProductView
             product={box}
             color={view.mate.box?.color ?? null}
@@ -510,7 +548,8 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
         <meshBasicMaterial color="#0b0b0d" toneMapped={false} />
       </mesh>
 
-      <ViewerSpin enabled={spinning} groupRef={groupRef} />
+      {/* La tabla no gira sola: el visor queda quieto para leer el grabado. */}
+      <ViewerSpin enabled={spinning && !board} groupRef={groupRef} />
       <ViewerCameraFit
         sphereRadiusMm={framing.sphereRadiusMm}
         targetY={framing.targetY}

@@ -20,9 +20,10 @@ import {
   type Plan,
 } from '@/lib/permissions';
 import { resolveBranding } from '@/lib/branding';
-import { isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { boxAssetAspect } from '@/lib/compose-box-print';
+import { boardAssetAspect } from '@/lib/compose-board-print';
 import { overflowBannerText, type OverflowCheck } from '@/lib/overflow';
 import { captureFichaSnapshot, currentOverflowCheck } from '@/lib/quote/snapshot';
 import TopBar from '@/components/editor/top-bar';
@@ -35,6 +36,7 @@ import DimensionsCard from '@/components/studio/dimensions-card';
 import ColorPickerCard from '@/components/studio/color-picker-card';
 import ThermoColorCard from '@/components/studio/thermo-color-card';
 import BoxColorCard from '@/components/studio/box-color-card';
+import BoardWoodCard from '@/components/studio/board-wood-card';
 import DesignCard from '@/components/studio/design-card';
 import VariantsCard from '@/components/links/variants-card';
 import LinkModal from '@/components/links/link-modal';
@@ -218,6 +220,7 @@ export default function EditorShell({
   const product = useMemo(() => resolveProduct(mateModel), [mateModel]);
   const thermo = isThermoProduct(product);
   const box = isBoxProduct(product);
+  const board = isBoardProduct(product);
   const dirty = useEditorStore((s) => s.dirty);
   const lastSavedAt = useEditorStore((s) => s.lastSavedAt);
   const offlineDraft = useEditorStore((s) => s.offlineDraft);
@@ -398,6 +401,7 @@ export default function EditorShell({
     const activeProduct = resolveProduct(s.mateModel);
     const activeThermo = isThermoProduct(activeProduct) ? activeProduct : null;
     const activeBox = isBoxProduct(activeProduct) ? activeProduct : null;
+    const activeBoard = isBoardProduct(activeProduct) ? activeProduct : null;
     const brand = resolveBranding(
       {
         brandName: profile.brandName,
@@ -429,6 +433,13 @@ export default function EditorShell({
             aspect: boxAssetAspect(s.designAsset?.canvas ?? null),
           }
         : null,
+      board: activeBoard
+        ? {
+            spec: activeBoard.board,
+            rotationDeg: s.design.rotation,
+            aspect: boardAssetAspect(s.designAsset?.canvas ?? null),
+          }
+        : null,
     });
     /* Hash ligado al contenido VIGENTE (R7): el mismo contrato de captura de
      * la ficha, sin observaciones (la foto no imprime texto). */
@@ -444,11 +455,14 @@ export default function EditorShell({
         design: s.design,
         thermo: s.thermo,
         box: s.box,
+        board: s.board,
       },
       designAssetPresent: s.designAsset != null,
-      designAspect: activeBox
-        ? boxAssetAspect(s.designAsset?.canvas ?? null)
-        : thermoAssetAspect(s.designAsset?.canvas ?? null),
+      designAspect: activeBoard
+        ? boardAssetAspect(s.designAsset?.canvas ?? null)
+        : activeBox
+          ? boxAssetAspect(s.designAsset?.canvas ?? null)
+          : thermoAssetAspect(s.designAsset?.canvas ?? null),
       hasProject: s.projectId != null,
       overflow: check,
       inkDegraded: s.inkScanDegraded,
@@ -473,6 +487,7 @@ export default function EditorShell({
           designAsset: s.designAsset?.canvas ?? null,
           thermo: s.thermo,
           box: s.box,
+          board: s.board,
           boxTintApplies: Boolean(s.designAsset),
         },
         check,
@@ -566,6 +581,7 @@ export default function EditorShell({
             }}
             engravingView={engravingView}
             engravingLabel={box ? 'Ver estampado' : 'Ver grabado'}
+            spinEnabled={!board}
             onToggleEngravingView={() => {
               /* Termo: congelar el giro al entrar al encuadre del grabado
                * (la cámara no puede seguir el giro sin anularlo). */
@@ -592,13 +608,15 @@ export default function EditorShell({
                   Configuración del Producto
                 </h3>
                 <p className="mt-1 text-[10px] leading-relaxed text-stone-600">
-                  {box
-                    ? 'La caja conserva color de cartón, tinte y estampado al cambiar de producto.'
-                    : thermo
-                      ? 'El termo, la botella o el mate conservan color, acabado, grabado y posición al cambiar de producto.'
-                      : 'La virola conserva diámetros, guías y grabado al cambiar (R3 de '}
-                  {!thermo && !box && <span className="font-mono">spec_tipo_de_mate</span>}
-                  {!thermo && !box && ').'}
+                  {board
+                    ? 'La tabla conserva madera, quemado, posición del grabado y escala al cambiar de producto.'
+                    : box
+                      ? 'La caja conserva color de cartón, tinte y estampado al cambiar de producto.'
+                      : thermo
+                        ? 'El termo, la botella o el mate conservan color, acabado, grabado y posición al cambiar de producto.'
+                        : 'La virola conserva diámetros, guías y grabado al cambiar (R3 de '}
+                  {!thermo && !box && !board && <span className="font-mono">spec_tipo_de_mate</span>}
+                  {!thermo && !box && !board && ').'}
                 </p>
               </div>
               <SaveChip dirty={dirty} lastSavedAt={lastSavedAt} />
@@ -621,11 +639,19 @@ export default function EditorShell({
 
           {/* SEGUNDA tarjeta (§4 spec_tecnica_geometrica): Medidas y Geometría.
               El termo es 1 L con medidas fijas: no muestra la virola. */}
-          {!thermo && !box && <DimensionsCard />}
+          {!thermo && !box && !board && <DimensionsCard />}
 
           {/* TERCERA tarjeta (§5 spec_seleccion_de_color): Materiales y Acabados.
-              El termo y la caja tienen paleta propia; la caja suma el tinte. */}
-          {box ? <BoxColorCard /> : thermo ? <ThermoColorCard /> : <ColorPickerCard />}
+              El termo, la caja y la tabla tienen paleta propia. */}
+          {board ? (
+            <BoardWoodCard />
+          ) : box ? (
+            <BoxColorCard />
+          ) : thermo ? (
+            <ThermoColorCard />
+          ) : (
+            <ColorPickerCard />
+          )}
 
           {/* CUARTA tarjeta (§4 spec_rotacion + spec_escala): Cargar Archivo / Edición del Vector */}
           <DesignCard />

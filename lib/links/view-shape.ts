@@ -27,14 +27,23 @@ import {
 import { normalizeScale } from '@/lib/overflow';
 import { normalizeRotation } from '@/lib/design';
 import {
+  isBoardProduct,
   isBoxProduct,
   isThermoProduct,
   resolveProduct,
   resolveMateModel,
+  type BoardSpec,
   type BoxSpec,
   type ThermoSpec,
 } from '@/lib/catalog';
 import { normalizeThermoConfig, normalizeThermoScale, normalizeThermoScaleFor } from '@/lib/thermo';
+import {
+  BOARD_DEFAULT_SCALE_PCT,
+  normalizeBoardConfig,
+  normalizeBoardScale,
+  normalizeBoardScaleFor,
+  type BoardConfig,
+} from '@/lib/board';
 import {
   BOX_DEFAULT_SCALE_PCT,
   normalizeBoxConfig,
@@ -91,6 +100,8 @@ export interface PublicLinkView {
     thermo: { offsetYPct: number; invert: boolean; finish: 'matte' | 'satin' | 'brushed' } | null;
     /** Estado propio de la caja (null en mates y termos). */
     box: { color: string | null; tint: BoxTint } | null;
+    /** Estado propio de la tabla (null en las otras familias). */
+    board: BoardConfig | null;
   };
   variants: PublicVariantView[];
 }
@@ -124,8 +135,14 @@ function scalePctFromFraction(
   family: LinkProductFamily = 'mate',
   spec?: ThermoSpec | null,
   boxSpec?: BoxSpec | null,
+  boardSpec?: BoardSpec | null,
 ): number {
   const valid = typeof v === 'number' && Number.isFinite(v);
+  if (family === 'board') {
+    return boardSpec
+      ? normalizeBoardScaleFor(boardSpec, valid ? (v as number) * 100 : undefined)
+      : normalizeBoardScale(valid ? (v as number) * 100 : BOARD_DEFAULT_SCALE_PCT);
+  }
   if (family === 'box') {
     return boxSpec
       ? normalizeBoxScaleFor(boxSpec, valid ? (v as number) * 100 : undefined)
@@ -161,6 +178,7 @@ function buildVariant(
   family: LinkProductFamily = 'mate',
   spec?: ThermoSpec | null,
   boxSpec?: BoxSpec | null,
+  boardSpec?: BoardSpec | null,
 ): PublicVariantView {
   const assetUrl = typeof candidate.assetUrl === 'string' && /^https?:\/\//.test(candidate.assetUrl)
     ? candidate.assetUrl
@@ -170,9 +188,9 @@ function buildVariant(
     label: normalizeVariantLabel(candidate.label) || `Opción ${id}`,
     assetUrl,
     healthy: assetUrl.length > 0,
-    scalePct: scalePctFromFraction(candidate.scale, family, spec, boxSpec),
+    scalePct: scalePctFromFraction(candidate.scale, family, spec, boxSpec, boardSpec),
     rotationDeg: normalizeRotation(candidate.rotation),
-    mirror: family === 'box' ? false : Boolean(candidate.mirror),
+    mirror: family === 'box' || family === 'board' ? false : Boolean(candidate.mirror),
     tintApplies: family === 'box' ? candidate.tintApplies === true : false,
   };
 }
@@ -186,18 +204,23 @@ function fromModernPayload(payload: LinkPayload): PublicLinkView {
   const family: LinkProductFamily = product.family;
   const thermo = isThermoProduct(product);
   const box = isBoxProduct(product);
+  const board = isBoardProduct(product);
 
   const extDiameter = thermo
     ? Number((product.thermo.radiusMm * 2).toFixed(2))
     : box
       ? product.box.widthMm
-      : positiveMm(mc.extDiameter, DEFAULT_EXT_MM);
+      : board
+        ? product.board.widthMm
+        : positiveMm(mc.extDiameter, DEFAULT_EXT_MM);
   let intDiameter = thermo
     ? extDiameter
     : box
       ? product.box.depthMm
-      : positiveMm(mc.intDiameter, DEFAULT_INT_MM);
-  if (!thermo && !box && intDiameter >= extDiameter) intDiameter = DEFAULT_INT_MM; // 1:1 geométrica R1
+      : board
+        ? product.board.depthMm
+        : positiveMm(mc.intDiameter, DEFAULT_INT_MM);
+  if (!thermo && !box && !board && intDiameter >= extDiameter) intDiameter = DEFAULT_INT_MM; // 1:1 geométrica R1
 
   const rawVariants = Array.isArray(payload.variants) ? payload.variants : [];
   const variants: PublicVariantView[] = [];
@@ -220,12 +243,14 @@ function fromModernPayload(payload: LinkPayload): PublicLinkView {
         family,
         thermo ? product.thermo : null,
         box ? product.box : null,
+        board ? product.board : null,
       ),
     );
   }
 
   const thermoConfig = normalizeThermoConfig(mc.thermo);
   const boxConfig = normalizeBoxConfig(mc.box);
+  const boardConfig = normalizeBoardConfig(mc.board);
 
   return {
     linkId: typeof payload.linkId === 'string' ? payload.linkId : '',
@@ -242,6 +267,7 @@ function fromModernPayload(payload: LinkPayload): PublicLinkView {
       cupColor: hexOrNull(mc.cupColor),
       thermo: thermo ? { ...thermoConfig } : null,
       box: box ? { ...boxConfig } : null,
+      board: board ? { ...boardConfig } : null,
     },
     variants,
   };
@@ -292,6 +318,7 @@ function fromLegacyPayload(raw: unknown): PublicLinkView {
       cupColor: hexOrNull(legacy.bodyColor),
       thermo: null,
       box: null,
+      board: null,
     },
     variants: [
       {

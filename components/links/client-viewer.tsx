@@ -36,6 +36,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { canonicalSiteOrigin } from '@/lib/http/origin';
 import {
+  isBoardProduct,
   isBoxProduct,
   isMateThermoGeometry,
   isQuencherGeometry,
@@ -44,6 +45,7 @@ import {
 } from '@/lib/catalog';
 import { normalizeThermoConfig, thermoColorName, thermoFinishLabel } from '@/lib/thermo';
 import { boxBodyColor, boxColorName, boxTintLabel } from '@/lib/box';
+import { boardWoodName, normalizeBoardConfig, formatBoardBurnLabel } from '@/lib/board';
 import type { PublicLinkView, PublicVariantView } from '@/lib/links/view-shape';
 import { isLinkVariantId, type LinkVariantId } from '@/lib/links/payload';
 import { approvalCode, canonicalLinkUrl, whatsappApprovalHref } from '@/lib/links/states';
@@ -699,10 +701,12 @@ export default function ClientViewer({
   const product = resolveProduct(view.mate.modelId);
   const isThermo = isThermoProduct(product);
   const isBox = isBoxProduct(product);
+  const isBoard = isBoardProduct(product);
   const isMateThermo = isThermo && isMateThermoGeometry(product.thermo.geometry);
   const isQuencher = isThermo && isQuencherGeometry(product.thermo.geometry);
   const thermoConfig = normalizeThermoConfig(view.mate.thermo);
   const boxConfig = view.mate.box;
+  const boardConfig = normalizeBoardConfig(view.mate.board);
   const modelo = formatModeloCard(view.mate.modelId);
   const virola = formatVirolaCard(view.mate.metal, view.mate.virolaColor);
   const cuerpo = formatCuerpoCard(view.mate.cupMaterial, view.mate.cupColor);
@@ -712,6 +716,10 @@ export default function ClientViewer({
   const boxAcabado = isBox
     ? `${boxColorName(boxBodyColor(boxConfig))} · Tinte ${boxTintLabel(boxConfig?.tint ?? 'auto')}`
     : '';
+  const boardMedidas = isBoard ? product.board.dimensionsLabel : '';
+  const boardAcabado = isBoard
+    ? `${boardWoodName(boardConfig.wood)} · Quemado ${formatBoardBurnLabel(boardConfig.burnIntensity)}`
+    : '';
   /* R7: el acordeón NO expone escala/rotación/margen; el termo cambia virola
    * por sus medidas fijas y su acabado propio. Los mates térmicos no declaran
    * capacidad: imprimen alto y diámetro, y suman su material. */
@@ -720,13 +728,20 @@ export default function ClientViewer({
         formatMmCard(product.thermo.totalHeightMm) ?? '—'
       } de alto · Ø ${formatMmCard(product.thermo.radiusMm * 2) ?? '—'} de cuerpo`
     : '';
-  const summaryRows = isBox
+  const summaryRows = isBoard
     ? [
         { title: 'Modelo', body: modelo.etiqueta },
-        { title: 'Medidas', body: boxMedidas },
-        { title: 'Acabado', body: boxAcabado },
+        { title: 'Medidas', body: boardMedidas },
+        { title: 'Superficie de Grabado', body: `${product.board.innerWidthMm} × ${product.board.innerDepthMm} mm` },
+        { title: 'Acabado', body: boardAcabado },
       ]
-    : isThermo
+    : isBox
+      ? [
+          { title: 'Modelo', body: modelo.etiqueta },
+          { title: 'Medidas', body: boxMedidas },
+          { title: 'Acabado', body: boxAcabado },
+        ]
+      : isThermo
       ? [
         { title: 'Modelo', body: modelo.etiqueta },
         { title: 'Medidas', body: thermoMedidas },
@@ -788,7 +803,7 @@ export default function ClientViewer({
         />
         {hint && (
           <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-300 backdrop-blur">
-            Arrastrá para girar 360°
+            {isBoard ? 'Arrastrá para explorar la tabla' : 'Arrastrá para girar 360°'}
           </div>
         )}
         {!canvasOf(activeVariant) && (

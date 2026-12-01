@@ -33,9 +33,10 @@ import {
   type LinkDecision,
 } from '@/lib/links/responses';
 import { useEditorStore } from '@/lib/store/editor';
-import { isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { boxAssetAspect } from '@/lib/compose-box-print';
+import { boardAssetAspect } from '@/lib/compose-board-print';
 import { currentOverflowCheck } from '@/lib/quote/snapshot';
 import type { OverflowCheck } from '@/lib/overflow';
 import type { DesignAsset } from '@/lib/design';
@@ -156,6 +157,7 @@ export default function LinkModal({
       family: activeProduct.family,
       spec: isThermoProduct(activeProduct) ? activeProduct.thermo : null,
       boxSpec: isBoxProduct(activeProduct) ? activeProduct.box : null,
+      boardSpec: isBoardProduct(activeProduct) ? activeProduct.board : null,
       tintApplies: isBoxProduct(activeProduct),
     });
 
@@ -189,6 +191,16 @@ export default function LinkModal({
                 spec: p.box,
                 rotationDeg: s.design.rotation,
                 aspect: boxAssetAspect(designAsset.canvas),
+              }
+            : null;
+        })(),
+        board: (() => {
+          const p = resolveProduct(s.mateModel);
+          return p.family === 'board'
+            ? {
+                spec: p.board,
+                rotationDeg: s.design.rotation,
+                aspect: boardAssetAspect(designAsset.canvas),
               }
             : null;
         })(),

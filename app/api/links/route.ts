@@ -4,7 +4,12 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { planOf, type ExportsPlan } from '@/lib/exports/ticket-server';
 import { normalizeScale } from '@/lib/overflow';
 import { normalizeThermoConfig, normalizeThermoScale, normalizeThermoScaleFor } from '@/lib/thermo';
-import { isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import {
+  normalizeBoardConfig,
+  normalizeBoardScale,
+  normalizeBoardScaleFor,
+} from '@/lib/board';
 import {
   normalizeBoxConfig,
   normalizeBoxScale,
@@ -119,6 +124,7 @@ interface ProjectStateRow {
   bodyColor?: unknown;
   thermo?: unknown;
   box?: unknown;
+  board?: unknown;
 }
 
 function buildMateConfigFromState(state: unknown): LinkMateConfigBlock {
@@ -132,20 +138,26 @@ function buildMateConfigFromState(state: unknown): LinkMateConfigBlock {
   const product = resolveProduct(preset(s.mateModel, 'camionero'));
   const thermo = isThermoProduct(product);
   const box = isBoxProduct(product);
+  const board = isBoardProduct(product);
   const thermoConfig = normalizeThermoConfig(s.thermo);
   const boxConfig = normalizeBoxConfig(s.box);
+  const boardConfig = normalizeBoardConfig(s.board);
   return {
     model: product.id, // R4/R8: desconocido ⇒ camionero en el visor
     extDiameter: thermo
       ? Number((product.thermo.radiusMm * 2).toFixed(2))
       : box
         ? product.box.widthMm
-        : num(s.extDiameter, 123),
+        : board
+          ? product.board.widthMm
+          : num(s.extDiameter, 123),
     intDiameter: thermo
       ? Number((product.thermo.radiusMm * 2).toFixed(2))
       : box
         ? product.box.depthMm
-        : num(s.intDiameter, 95),
+        : board
+          ? product.board.depthMm
+          : num(s.intDiameter, 95),
     metal: preset(s.metalPreset, 'alpaca'),
     virolaColor: hex(s.virolaColor), // null ⇒ el visor cae al preset (compat R6 pos 5)
     topFaceColor: null, // campo de compat con payload legacy: los nuevos SIEMPRE lo traen null
@@ -154,6 +166,7 @@ function buildMateConfigFromState(state: unknown): LinkMateConfigBlock {
     family: product.family,
     thermo: thermo ? { ...thermoConfig } : null,
     box: box ? { ...boxConfig } : null,
+    board: board ? { ...boardConfig } : null,
   };
 }
 
@@ -346,17 +359,22 @@ export async function POST(request: NextRequest) {
   const family = product.family;
   const thermoSpec = isThermoProduct(product) ? product.thermo : null;
   const boxSpec = isBoxProduct(product) ? product.box : null;
+  const boardSpec = isBoardProduct(product) ? product.board : null;
   const normalizedDrafts = drafts.map((draft) => ({
     ...draft,
-    scalePct: boxSpec
-      ? normalizeBoxScaleFor(boxSpec, draft.scalePct)
-      : thermoSpec
-        ? normalizeThermoScaleFor(thermoSpec, draft.scalePct)
-        : family === 'thermo'
-          ? normalizeThermoScale(draft.scalePct)
-          : family === 'box'
-            ? normalizeBoxScale(draft.scalePct)
-            : normalizeScale(draft.scalePct),
+    scalePct: boardSpec
+      ? normalizeBoardScaleFor(boardSpec, draft.scalePct)
+      : boxSpec
+        ? normalizeBoxScaleFor(boxSpec, draft.scalePct)
+        : thermoSpec
+          ? normalizeThermoScaleFor(thermoSpec, draft.scalePct)
+          : family === 'thermo'
+            ? normalizeThermoScale(draft.scalePct)
+            : family === 'box'
+              ? normalizeBoxScale(draft.scalePct)
+              : family === 'board'
+                ? normalizeBoardScale(draft.scalePct)
+                : normalizeScale(draft.scalePct),
   }));
   const payload = buildLinkPayload({
     linkId,

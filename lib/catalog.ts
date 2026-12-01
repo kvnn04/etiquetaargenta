@@ -17,9 +17,9 @@
  * alto total, como su prototipo `mate_acero_inoxidable_3d.html`).
  * ============================================================================ */
 
-export const CATALOG_VERSION = 8;
+export const CATALOG_VERSION = 9;
 
-export type ProductFamily = 'mate' | 'thermo' | 'box';
+export type ProductFamily = 'mate' | 'thermo' | 'box' | 'board';
 
 export type ProductCategoryId =
   | 'mates'
@@ -41,7 +41,7 @@ export const PRODUCT_CATEGORIES: readonly ProductCategory[] = [
   { id: 'termos', label: 'Termos', description: 'Acero, manija lateral y grabado' },
   { id: 'vasos', label: 'Vasos térmicos', description: 'Quencher 40 oz y vasos con manija' },
   { id: 'botellas', label: 'Botellas', description: 'Bowling y Deportiva 500 ml' },
-  { id: 'tablas', label: 'Tablas de asado', description: 'Próximamente' },
+  { id: 'tablas', label: 'Tablas de asado', description: 'Madera maciza con grabado láser' },
   { id: 'cajas', label: 'Cajas de presentación', description: 'Caja matera con tapa estampada' },
 ];
 
@@ -183,6 +183,37 @@ export interface BoxSpec {
   dimensionsLabel: string;
 }
 
+/**
+ * Contrato geométrico de la tabla de asado, en mm. La tabla es una pieza
+ * PLANAR: el grabado vive en la cara superior del área interior y la canaleta
+ * perimetral antiderrame separa esa área del borde exterior.
+ */
+export interface BoardSpec {
+  /** Medidas exteriores de la tabla. */
+  widthMm: number;
+  depthMm: number;
+  thicknessMm: number;
+  /** Borde exterior antes de la canaleta. */
+  outerRimMm: number;
+  /** Ancho de la canaleta antiderrame. */
+  grooveWidthMm: number;
+  /** Profundidad tallada de la canaleta. */
+  grooveDepthMm: number;
+  /** Radio de las esquinas exteriores. */
+  cornerRadiusMm: number;
+  /** Área interior útil (entre canaletas), donde se graba. */
+  innerWidthMm: number;
+  innerDepthMm: number;
+  innerCornerRadiusMm: number;
+  /** Margen de seguridad por lado sobre el área interior (2.5 %). */
+  printMarginPct: number;
+  defaultScalePct: number;
+  minScalePct: number;
+  maxScalePct: number;
+  /** Medidas comerciales impresas en ficha y visor. */
+  dimensionsLabel: string;
+}
+
 export interface CatalogProductBase {
   id: MateModelId;
   label: string;
@@ -211,7 +242,13 @@ export interface BoxProduct extends CatalogProductBase {
   box: BoxSpec;
 }
 
-export type CatalogProduct = MateProduct | ThermoProduct | BoxProduct;
+export interface BoardProduct extends CatalogProductBase {
+  family: 'board';
+  category: 'tablas';
+  board: BoardSpec;
+}
+
+export type CatalogProduct = MateProduct | ThermoProduct | BoxProduct | BoardProduct;
 
 export interface MateCatalog {
   catalogVersion: number;
@@ -789,6 +826,34 @@ export const BOX_SPEC: BoxSpec = {
   dimensionsLabel: '260 × 160 × 118 mm',
 };
 
+/* -------------------------------------------------------------------------- */
+/* Tabla de Asado                                                             */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Medidas del prototipo `simulador_3d_tabla_de_asado_.html` (1 unidad = 10 cm):
+ * tabla 580 × 360 mm, borde exterior 28 mm, canaleta 16 mm de ancho y 7.5 mm de
+ * profundidad, área interior 492 × 272 mm y esquinas exteriores r24. El
+ * prototipo declara 36 mm de espesor; la decisión comercial fija 35 mm.
+ */
+export const BOARD_SPEC: BoardSpec = {
+  widthMm: 580,
+  depthMm: 360,
+  thicknessMm: 35,
+  outerRimMm: 28,
+  grooveWidthMm: 16,
+  grooveDepthMm: 7.5,
+  cornerRadiusMm: 24,
+  innerWidthMm: 580 - 2 * (28 + 16),
+  innerDepthMm: 360 - 2 * (28 + 16),
+  innerCornerRadiusMm: 6.4,
+  printMarginPct: 2.5,
+  defaultScalePct: 45,
+  minScalePct: 10,
+  maxScalePct: 100,
+  dimensionsLabel: '580 × 360 × 35 mm',
+};
+
 const RAW_CATALOG: MateCatalog = {
   catalogVersion: CATALOG_VERSION,
   products: [
@@ -882,6 +947,15 @@ const RAW_CATALOG: MateCatalog = {
       category: 'cajas',
       box: BOX_SPEC,
     },
+    {
+      id: 'tabla-asado',
+      label: 'Tabla de Asado',
+      description: 'Madera maciza, canaleta antiderrame y grabado láser',
+      pro: false,
+      family: 'board',
+      category: 'tablas',
+      board: BOARD_SPEC,
+    },
   ],
 };
 
@@ -965,6 +1039,40 @@ function isValidBoxProduct(p: BoxProduct): boolean {
   );
 }
 
+function isValidBoardProduct(p: BoardProduct): boolean {
+  const b = p.board;
+  if (!b || typeof b !== 'object') return false;
+  // El área interior debe coincidir con el ancho exterior menos los dos
+  // bordes y las dos canaletas: si no, la silueta y el grabado divergen.
+  const expectedInnerW = b.widthMm - 2 * (b.outerRimMm + b.grooveWidthMm);
+  const expectedInnerD = b.depthMm - 2 * (b.outerRimMm + b.grooveWidthMm);
+  return (
+    isPositiveNumber(b.widthMm) &&
+    isPositiveNumber(b.depthMm) &&
+    isPositiveNumber(b.thicknessMm) &&
+    isPositiveNumber(b.outerRimMm) &&
+    isPositiveNumber(b.grooveWidthMm) &&
+    isPositiveNumber(b.grooveDepthMm) &&
+    b.grooveDepthMm < b.thicknessMm &&
+    isPositiveNumber(b.cornerRadiusMm) &&
+    isPositiveNumber(b.innerWidthMm) &&
+    isPositiveNumber(b.innerDepthMm) &&
+    Math.abs(b.innerWidthMm - expectedInnerW) < 0.01 &&
+    Math.abs(b.innerDepthMm - expectedInnerD) < 0.01 &&
+    isPositiveNumber(b.innerCornerRadiusMm) &&
+    b.printMarginPct >= 0 &&
+    b.printMarginPct < 50 &&
+    isPositiveNumber(b.minScalePct) &&
+    isPositiveNumber(b.maxScalePct) &&
+    b.maxScalePct > b.minScalePct &&
+    isPositiveNumber(b.defaultScalePct) &&
+    b.defaultScalePct >= b.minScalePct &&
+    b.defaultScalePct <= b.maxScalePct &&
+    typeof b.dimensionsLabel === 'string' &&
+    b.dimensionsLabel.trim().length > 0
+  );
+}
+
 function isValidProduct(p: unknown): p is CatalogProduct {
   if (typeof p !== 'object' || p === null) return false;
   const prod = p as Partial<CatalogProduct>;
@@ -973,6 +1081,7 @@ function isValidProduct(p: unknown): p is CatalogProduct {
   if (prod.family === 'mate') return isValidMateProduct(prod as MateProduct);
   if (prod.family === 'thermo') return isValidThermoProduct(prod as ThermoProduct);
   if (prod.family === 'box') return isValidBoxProduct(prod as BoxProduct);
+  if (prod.family === 'board') return isValidBoardProduct(prod as BoardProduct);
   return false;
 }
 
@@ -1019,6 +1128,10 @@ export function isBoxProduct(p: CatalogProduct): p is BoxProduct {
   return p.family === 'box';
 }
 
+export function isBoardProduct(p: CatalogProduct): p is BoardProduct {
+  return p.family === 'board';
+}
+
 /** Producto de cualquier familia. Fallback del catálogo: camionero. */
 export function getCatalogProduct(id: MateModelId): CatalogProduct | null {
   return CATALOG.find((p) => p.id === id) ?? null;
@@ -1042,6 +1155,7 @@ export const RECTO_MATE_MODEL_ID = 'mate-recto-termico';
 export const ACERO_MATE_MODEL_ID = 'mate-acero-inoxidable';
 export const QUENCHER_MODEL_ID = 'vaso-quencher-40oz';
 export const BOX_MODEL_ID = 'caja-presentacion-matera';
+export const BOARD_MODEL_ID = 'tabla-asado';
 
 /**
  * Resuelve cualquier producto del catálogo. Un id de termo devuelve el termo;
@@ -1071,6 +1185,12 @@ export function resolveBoxProduct(id: string | null | undefined): BoxProduct {
   const p = getCatalogProduct(id ?? '');
   if (p && isBoxProduct(p)) return p;
   return getCatalogProduct(BOX_MODEL_ID) as BoxProduct;
+}
+
+export function resolveBoardProduct(id: string | null | undefined): BoardProduct {
+  const p = getCatalogProduct(id ?? '');
+  if (p && isBoardProduct(p)) return p;
+  return getCatalogProduct(BOARD_MODEL_ID) as BoardProduct;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1385,12 +1505,56 @@ function boxSilhouette(product: BoxProduct, width: number, height: number, pad: 
   return { path, viewBox: `0 0 ${width} ${height}`, usedWidthPx: usableW };
 }
 
+/** Rectángulo redondeado en coordenadas SVG (centro, tamaño y radio). */
+function roundedRectPath(
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  r: number,
+): string {
+  const x = cx - w / 2;
+  const y = cy - h / 2;
+  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+  return [
+    `M ${(x + rr).toFixed(2)},${y.toFixed(2)}`,
+    `H ${(x + w - rr).toFixed(2)}`,
+    `A ${rr.toFixed(2)},${rr.toFixed(2)} 0 0 1 ${(x + w).toFixed(2)},${(y + rr).toFixed(2)}`,
+    `V ${(y + h - rr).toFixed(2)}`,
+    `A ${rr.toFixed(2)},${rr.toFixed(2)} 0 0 1 ${(x + w - rr).toFixed(2)},${(y + h).toFixed(2)}`,
+    `H ${(x + rr).toFixed(2)}`,
+    `A ${rr.toFixed(2)},${rr.toFixed(2)} 0 0 1 ${x.toFixed(2)},${(y + h - rr).toFixed(2)}`,
+    `V ${(y + rr).toFixed(2)}`,
+    `A ${rr.toFixed(2)},${rr.toFixed(2)} 0 0 1 ${(x + rr).toFixed(2)},${y.toFixed(2)}`,
+    'Z',
+  ].join(' ');
+}
+
+/** Tabla vista desde arriba: rectángulo redondeado 580 × 360. */
+function boardSilhouette(product: BoardProduct, width: number, height: number, pad: number): Silhouette {
+  const b = product.board;
+  const usableW = width - pad * 2;
+  const usableH = height - pad * 2;
+  const scale = Math.min(usableW / b.widthMm, usableH / b.depthMm);
+  const drawW = b.widthMm * scale;
+  const drawH = b.depthMm * scale;
+  const path = roundedRectPath(
+    width / 2,
+    height / 2,
+    drawW,
+    drawH,
+    b.cornerRadiusMm * scale,
+  );
+  return { path, viewBox: `0 0 ${width} ${height}`, usedWidthPx: drawW };
+}
+
 export function silhouetteOf(
   product: CatalogProduct,
   { width = 64, height = 80, pad = 6 }: { width?: number; height?: number; pad?: number } = {},
 ): Silhouette {
   if (isThermoProduct(product)) return thermoSilhouette(product, width, height, pad);
   if (isBoxProduct(product)) return boxSilhouette(product, width, height, pad);
+  if (isBoardProduct(product)) return boardSilhouette(product, width, height, pad);
 
   const shape = product.shape;
   const usableW = width - pad * 2;

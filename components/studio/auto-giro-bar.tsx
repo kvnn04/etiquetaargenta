@@ -25,6 +25,7 @@ export default function AutoGiroBar({
   engravingView = false,
   onToggleEngravingView,
   engravingLabel = 'Ver grabado',
+  spinEnabled = true,
 }: {
   spinning: boolean;
   onToggle: () => void;
@@ -32,20 +33,24 @@ export default function AutoGiroBar({
   onToggleEngravingView?: () => void;
   /** Texto del atajo de cámara ("Ver grabado" / "Ver estampado"). */
   engravingLabel?: string;
+  /** La tabla es plana: girarla sobre sí misma no aporta y confunde el grabado. */
+  spinEnabled?: boolean;
 }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-2">
       {/* El envoltorio no intercepta el puntero: la órbita sigue libre alrededor de los botones */}
-      <Button
-        variant={spinning ? 'outline' : 'primary'}
-        size="sm"
-        className="pointer-events-auto bg-panel/80 backdrop-blur"
-        onClick={onToggle}
-        aria-pressed={spinning}
-      >
-        {spinning ? <Pause className="h-3.5 w-3.5" /> : <RotateCw className="h-3.5 w-3.5" />}
-        {spinning ? 'Pausar' : 'Girar 360°'}
-      </Button>
+      {spinEnabled && (
+        <Button
+          variant={spinning ? 'outline' : 'primary'}
+          size="sm"
+          className="pointer-events-auto bg-panel/80 backdrop-blur"
+          onClick={onToggle}
+          aria-pressed={spinning}
+        >
+          {spinning ? <Pause className="h-3.5 w-3.5" /> : <RotateCw className="h-3.5 w-3.5" />}
+          {spinning ? 'Pausar' : 'Girar 360°'}
+        </Button>
+      )}
       {onToggleEngravingView && (
         <Button
           variant={engravingView ? 'primary' : 'outline'}

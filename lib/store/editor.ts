@@ -51,6 +51,7 @@
 import { create } from 'zustand';
 import {
   DEFAULT_MATE_MODEL,
+  isBoardProduct,
   isBoxProduct,
   isThermoProduct,
   resolveProduct,
@@ -74,6 +75,16 @@ import {
   type BoxConfig,
   type BoxTint,
 } from '@/lib/box';
+import {
+  DEFAULT_BOARD_CONFIG,
+  normalizeBoardBurn,
+  normalizeBoardConfig,
+  normalizeBoardPosition,
+  normalizeBoardScaleFor,
+  normalizeBoardWood,
+  type BoardConfig,
+  type BoardWoodId,
+} from '@/lib/board';
 import { normalizeRotation, DEFAULT_DESIGN_STATE, type DesignState, type DesignAsset } from '@/lib/design';
 import { normalizeScale } from '@/lib/overflow';
 import type { InkEnvelope } from '@/lib/overflow';
@@ -113,6 +124,11 @@ export interface EditorStateSnapshot {
    * Los mates/termos ignoran estas claves; escala/rotación siguen en `design`.
    */
   box: BoxConfig;
+  /**
+   * Tabla de asado (familia board): madera, posición X/Y y quemado. Las otras
+   * familias ignoran estas claves; escala/rotación siguen en `design`.
+   */
+  board: BoardConfig;
   /**
    * pos 10A: borrador de Variantes del Enlace (A–C con included) — persiste
    * en projects.state (spec shareable-link §5: la configuración del link es
@@ -184,6 +200,12 @@ export interface EditorStore extends EditorStateSnapshot {
   setBoxColor: (hex: string | null) => void;
   /** Caja: tinte del estampado (Auto / Dorado / Blanco / Original). */
   setBoxTint: (tint: BoxTint) => void;
+  /** Tabla: madera de la pieza. */
+  setBoardWood: (wood: BoardWoodId) => void;
+  /** Tabla: posición del grabado en el área interior (-100..100). */
+  setBoardPosition: (pos: { x?: number; y?: number }) => void;
+  /** Tabla: intensidad de quemado 35–100 %. */
+  setBoardBurn: (pct: number) => void;
   /**
    * pos 6: carga/limpia (null) el archivo de diseño en SESIÓN — el asset NO
    * se persiste ni marca dirty: no cambia nada del estado contractual.
@@ -219,6 +241,7 @@ export const useEditorStore = create<EditorStore>((set) => ({
   design: { ...DEFAULT_DESIGN_STATE },
   thermo: { ...DEFAULT_THERMO_CONFIG },
   box: { ...DEFAULT_BOX_CONFIG },
+  board: { ...DEFAULT_BOARD_CONFIG },
   linkDraft: [],
   projectId: null,
   dirty: false,
@@ -241,6 +264,7 @@ export const useEditorStore = create<EditorStore>((set) => ({
       design: s.design ?? { ...DEFAULT_DESIGN_STATE },
       thermo: normalizeThermoConfig((s as { thermo?: unknown }).thermo),
       box: normalizeBoxConfig((s as { box?: unknown }).box),
+      board: normalizeBoardConfig((s as { board?: unknown }).board),
       // pos 10A: el draft de variantes llegó normalizado desde el jsonb.
       linkDraft: s.linkDraft ?? [],
       projectId,
@@ -262,9 +286,11 @@ export const useEditorStore = create<EditorStore>((set) => ({
       const isThermo = isThermoProduct(next);
       const wasBox = isBoxProduct(previous);
       const isBox = isBoxProduct(next);
+      const wasBoard = isBoardProduct(previous);
+      const isBoard = isBoardProduct(next);
       // Escala por producto: los rangos NO son compatibles (mate 70–110,
-      // termo 10–100, botella 15–100, caja 20–100). Al cruzar de familia —o
-      // de geometría dentro de thermo— se parte del default del producto nuevo.
+      // termo 10–100, botella 15–100, caja 20–100, tabla 10–100). Al cruzar
+      // de familia —o de geometría dentro de thermo— se parte del default.
       const thermoGeometryChanged =
         wasThermo && isThermo && previous.thermo.geometry !== next.thermo.geometry;
       const scale = isThermo
@@ -275,21 +301,27 @@ export const useEditorStore = create<EditorStore>((set) => ({
           ? !wasBox
             ? next.box.defaultScalePct
             : prev.design.scale
-          : wasThermo || wasBox
-            ? DEFAULT_DESIGN_STATE.scale
-            : prev.design.scale;
+          : isBoard
+            ? !wasBoard
+              ? next.board.defaultScalePct
+              : prev.design.scale
+            : wasThermo || wasBox || wasBoard
+              ? DEFAULT_DESIGN_STATE.scale
+              : prev.design.scale;
       return {
         ...prev,
         mateModel: next.id,
         design: {
           ...prev.design,
-          // La caja no tiene espejo: al entrar a la familia se apaga.
-          mirror: isBox ? false : prev.design.mirror,
+          // Ni la caja ni la tabla tienen espejo: al entrar se apaga.
+          mirror: isBox || isBoard ? false : prev.design.mirror,
           scale: isThermo
             ? normalizeThermoScaleFor(next.thermo, scale)
             : isBox
               ? normalizeBoxScaleFor(next.box, scale)
-              : normalizeScale(scale),
+              : isBoard
+                ? normalizeBoardScaleFor(next.board, scale)
+                : normalizeScale(scale),
         },
         dirty: true,
       };
@@ -343,7 +375,9 @@ export const useEditorStore = create<EditorStore>((set) => ({
         ? normalizeThermoScaleFor(product.thermo, scalePct)
         : isBoxProduct(product)
           ? normalizeBoxScaleFor(product.box, scalePct)
-          : normalizeScale(scalePct);
+          : isBoardProduct(product)
+            ? normalizeBoardScaleFor(product.board, scalePct)
+            : normalizeScale(scalePct);
       return {
         ...prev,
         design: { ...prev.design, scale },
@@ -388,6 +422,32 @@ export const useEditorStore = create<EditorStore>((set) => ({
       dirty: true,
     })),
 
+  // Tabla: madera, posición del grabado y quemado (projects.state.board).
+  setBoardWood: (wood) =>
+    set((prev) => ({
+      ...prev,
+      board: { ...prev.board, wood: normalizeBoardWood(wood) },
+      dirty: true,
+    })),
+
+  setBoardPosition: (pos) =>
+    set((prev) => ({
+      ...prev,
+      board: {
+        ...prev.board,
+        posX: normalizeBoardPosition(pos.x ?? prev.board.posX),
+        posY: normalizeBoardPosition(pos.y ?? prev.board.posY),
+      },
+      dirty: true,
+    })),
+
+  setBoardBurn: (pct) =>
+    set((prev) => ({
+      ...prev,
+      board: { ...prev.board, burnIntensity: normalizeBoardBurn(pct) },
+      dirty: true,
+    })),
+
   // pos 6: el asset no es contractual — no marca dirty (el autosave dedupea
   // por payload igual; esto evita autosaves con payload idéntico).
   loadDesignAsset: (asset) => set((prev) => ({ ...prev, designAsset: asset })),
@@ -423,6 +483,7 @@ export function snapshotOf(store: EditorStore): EditorStateSnapshot {
     design: { ...store.design },
     thermo: { ...store.thermo },
     box: { ...store.box },
+    board: { ...store.board },
     linkDraft: store.linkDraft.map((r) => ({ ...r })),
   };
 }
