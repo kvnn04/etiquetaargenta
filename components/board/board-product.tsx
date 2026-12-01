@@ -119,10 +119,12 @@ export default function BoardProductView({
 
   const baseMat = useMemo(
     () => [
-      new THREE.MeshStandardMaterial({ color: palette.grooveColor, roughness: 0.94, metalness: 0 }),
+      /* Piso de la canaleta: MISMA madera y veta que la cara superior, así la
+       * canaleta se lee por su profundidad y no por un cambio de color. */
+      new THREE.MeshStandardMaterial({ map: frameTex, roughness: 0.72, metalness: 0 }),
       new THREE.MeshStandardMaterial({ color: palette.hex, roughness: 0.82, metalness: 0 }),
     ],
-    [palette.grooveColor, palette.hex],
+    [frameTex, palette.hex],
   );
 
   useEffect(

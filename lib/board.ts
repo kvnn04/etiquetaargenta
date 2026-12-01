@@ -68,8 +68,6 @@ export interface BoardWood {
   /** Vetas oscuras y claras del prototipo. */
   grainDark: string;
   grainLight: string;
-  /** Color de la canaleta tallada. */
-  grooveColor: string;
   /** Tono con el que se tiñe el grabado láser. */
   burnTint: string;
 }
@@ -82,7 +80,6 @@ export const BOARD_WOODS: readonly BoardWood[] = [
     hex: '#B87A4B',
     grainDark: '#6E3D1D',
     grainLight: '#D19869',
-    grooveColor: '#7A4522',
     burnTint: '#2B1205',
   },
   {
@@ -91,7 +88,6 @@ export const BOARD_WOODS: readonly BoardWood[] = [
     hex: '#8C3B2B',
     grainDark: '#4D1910',
     grainLight: '#AD5340',
-    grooveColor: '#591F14',
     burnTint: '#1F0804',
   },
   {
@@ -100,7 +96,6 @@ export const BOARD_WOODS: readonly BoardWood[] = [
     hex: '#5C3C28',
     grainDark: '#2E1B10',
     grainLight: '#78523A',
-    grooveColor: '#362013',
     burnTint: '#120803',
   },
   {
@@ -109,7 +104,6 @@ export const BOARD_WOODS: readonly BoardWood[] = [
     hex: '#D4A76A',
     grainDark: '#9C6F38',
     grainLight: '#E6C28E',
-    grooveColor: '#A3753B',
     burnTint: '#381C08',
   },
   {
@@ -118,7 +112,6 @@ export const BOARD_WOODS: readonly BoardWood[] = [
     hex: '#DFC39D',
     grainDark: '#B39268',
     grainLight: '#EDD7B9',
-    grooveColor: '#B8966C',
     burnTint: '#3D210D',
   },
 ];

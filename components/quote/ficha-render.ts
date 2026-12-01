@@ -457,7 +457,9 @@ function renderBoardView(input: MateViewInput, product: BoardProduct): HTMLCanva
     new THREE.MeshStandardMaterial({ color: palette.hex, roughness: 0.8, metalness: 0 }),
   ];
   const baseMats = [
-    new THREE.MeshStandardMaterial({ color: palette.grooveColor, roughness: 0.94, metalness: 0 }),
+    /* Piso de la canaleta con la misma madera que la cara superior: la ficha
+     * mantiene el color de la tabla y la profundidad se lee por la geometría. */
+    new THREE.MeshStandardMaterial({ map: frameTex, roughness: 0.72, metalness: 0 }),
     new THREE.MeshStandardMaterial({ color: palette.hex, roughness: 0.82, metalness: 0 }),
   ];
   disposables.push(innerTex, frameTex, ...innerMats, ...frameMats, ...baseMats);
