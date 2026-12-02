@@ -205,21 +205,55 @@ function rectoRimProfile(spec: ThermoSpec): Array<[number, number]> {
   );
 }
 
-/** Interior cóncavo de acero con centro levemente elevado. */
+/** Profundidad útil del hueco del Mate Recto (mm desde el labio). */
+const RECTO_INNER_DEPTH_MM = 65;
+
+/**
+ * Interior hueco de acero: pared casi cilíndrica que baja desde el labio y
+ * fondo redondeado a 65 mm de la boca, el fondo profundo donde va la yerba.
+ */
 function rectoInnerProfile(spec: ThermoSpec): Array<[number, number]> {
   const S = rectoUnitMm(spec);
   const y0 = spec.baseBottomMm;
-  return splineProfile(
-    [
-      [0.99, 1.16],
-      [0.92, 0.92],
-      [0.76, 0.78],
-      [0.55, 0.83],
-      [0.28, 0.93],
-      [0.0, 0.96],
-    ].map(([r, y]) => [r * S, y0 + (y + 1.25) * S] as [number, number]),
-    48,
-  );
+  const mouthR = 0.99 * S;
+  // El labio interior arranca 0.09 u bajo el borde superior (1.25 − 1.16).
+  const mouthY = y0 + spec.totalHeightMm - 0.09 * S;
+  const wallR = 0.96 * S;
+  const floorY = mouthY - RECTO_INNER_DEPTH_MM;
+  const filletR = 0.22 * S;
+  const wallBottomY = floorY + filletR;
+  const pts: Array<[number, number]> = [[mouthR, mouthY]];
+
+  // Transición suave del labio a la pared interior (4 mm).
+  const blendSteps = 6;
+  for (let i = 1; i <= blendSteps; i++) {
+    const t = i / blendSteps;
+    const ease = t * t * (3 - 2 * t);
+    pts.push([mouthR + (wallR - mouthR) * ease, mouthY - 4 * t]);
+  }
+
+  // Pared interior recta hasta el inicio del fondo redondeado.
+  const wallTopY = mouthY - 4;
+  const wallSteps = 10;
+  for (let i = 1; i <= wallSteps; i++) {
+    const t = i / wallSteps;
+    pts.push([wallR, wallTopY + (wallBottomY - wallTopY) * t]);
+  }
+
+  // Fondo redondeado (cuarto de círculo) hasta el piso.
+  const filletCx = wallR - filletR;
+  const filletSteps = 10;
+  for (let i = 1; i <= filletSteps; i++) {
+    const angle = (i / filletSteps) * (Math.PI / 2);
+    pts.push([
+      filletCx + filletR * Math.cos(angle),
+      wallBottomY - filletR * Math.sin(angle),
+    ]);
+  }
+
+  // Piso plano hasta el centro.
+  pts.push([0, floorY]);
+  return pts;
 }
 
 /* -------------------------------------------------------------------------- */

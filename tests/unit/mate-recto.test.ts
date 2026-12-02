@@ -212,7 +212,7 @@ describe('Mate Recto — geometría procedural', () => {
     expect(body.boundingBox!.max.y).toBeCloseTo(spec.bodyTopMm, 2);
   });
 
-  it('el labio de acero corona el cuerpo y el interior queda cóncavo', () => {
+  it('el labio de acero corona el cuerpo y el interior es hueco y profundo', () => {
     const rim = buildThermoRimGeometry(spec);
     rim.computeBoundingBox();
     expect(rim.boundingBox!.min.y).toBeCloseTo(spec.bodyTopMm, 2);
@@ -223,6 +223,8 @@ describe('Mate Recto — geometría procedural', () => {
     inner.computeBoundingBox();
     expect(inner.boundingBox!.max.y).toBeCloseTo(86.76, 2);
     expect(inner.boundingBox!.max.x).toBeCloseTo(0.99 * 36, 2);
+    // Fondo profundo: 65 mm bajo la boca (a ~22 mm de la base).
+    expect(inner.boundingBox!.min.y).toBeCloseTo(21.76, 2);
   });
 
   it('el disco de acero cierra la base', () => {
