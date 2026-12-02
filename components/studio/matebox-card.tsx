@@ -321,8 +321,8 @@ export default function MateBoxCard() {
           </label>
         </div>
         <p className="text-[9px] leading-relaxed text-stone-600">
-          Mové el diseño con estos sliders X/Y o arrastrándolo directamente sobre la cara frontal de
-          la caja. El área útil es de 134 × 134 mm, con 8 mm de margen en los cuatro bordes.
+          Mové el diseño con estos sliders X/Y. El área útil es de 134 × 134 mm, con 8 mm de margen
+          en los cuatro bordes.
         </p>
       </section>
     </div>

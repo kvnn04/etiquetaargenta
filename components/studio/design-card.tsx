@@ -641,7 +641,7 @@ export default function DesignCard() {
 
         {/* Vista cenital del anillo (solo mates): en el termo el grabado es
             lateral y se lee en la escena 3D. */}
-        {!thermoSpec && !boxSpec && !boardSpec && <EngravingPreview />}
+        {!thermoSpec && !boxSpec && !boardSpec && !mateboxSpec && <EngravingPreview />}
 
         {!designAsset && !fileError && (
           <p className="text-[10px] leading-relaxed text-stone-600">
@@ -962,8 +962,8 @@ export default function DesignCard() {
             <>
               El <span className="text-stone-400">100%</span> es el área frontal completa de 134 ×
               134 mm (8 mm de margen en los cuatro bordes). El diseño se mueve con los sliders X/Y
-              de Materiales o arrastrándolo sobre la cara. La escala va de {mateboxSpec.minScalePct}
-              % a {mateboxSpec.maxScalePct}%.
+              de Materiales. La escala va de {mateboxSpec.minScalePct}% a{' '}
+              {mateboxSpec.maxScalePct}%.
             </>
           ) : boardSpec ? (
             <>

@@ -31,7 +31,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentRef, RefObject } from 'react';
-import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Line, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import {
@@ -74,11 +74,6 @@ import {
   mateboxFramingMm,
   mateboxFrontViewPoseMm,
 } from '@/three/matebox-builder';
-import {
-  mateBoxPlacementMm,
-  normalizeMateBoxPosition,
-} from '@/lib/matebox';
-import { mateBoxAssetAspect } from '@/lib/compose-matebox-print';
 import { EDITOR_AUTO_SPIN_RPM, rpmToRadPerSec } from '@/lib/virola';
 import { evaluateOverflow } from '@/lib/overflow';
 import { composeEngravingCanvas, composeEngravingHeightCanvas } from '@/lib/compose-engraving';
@@ -1022,18 +1017,10 @@ function BoardStudioProduct({ product }: { product: BoardProduct }) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Producto CAJA BOLSA MATE: modelo + arrastre directo sobre la cara frontal  */
+/* Producto CAJA BOLSA MATE: modelo sin arrastre (posición solo con sliders)  */
 /* -------------------------------------------------------------------------- */
 
-function MateBoxStudioProduct({
-  product,
-  onInteract,
-  onDraggingChange,
-}: {
-  product: MateBoxProduct;
-  onInteract?: () => void;
-  onDraggingChange?: (dragging: boolean) => void;
-}) {
+function MateBoxStudioProduct({ product }: { product: MateBoxProduct }) {
   const boxColor = useEditorStore((s) => s.matebox.boxColor);
   const handleColor = useEditorStore((s) => s.matebox.handleColor);
   const mode = useEditorStore((s) => s.matebox.mode);
@@ -1042,140 +1029,19 @@ function MateBoxStudioProduct({
   const burnIntensity = useEditorStore((s) => s.matebox.burnIntensity);
   const scale = useEditorStore((s) => s.design.scale);
   const asset = useEditorStore((s) => s.designAsset);
-  const setMateBoxPosition = useEditorStore((s) => s.setMateBoxPosition);
-  const controls = useThree((s) => s.controls) as { enabled: boolean } | null;
-  const camera = useThree((s) => s.camera);
-  const raycaster = useThree((s) => s.raycaster);
-  const gl = useThree((s) => s.gl);
-
-  const spec = product.matebox;
-  const aspect = useMemo(() => mateBoxAssetAspect(asset?.canvas ?? null), [asset]);
-  const placement = useMemo(
-    () => mateBoxPlacementMm(spec, aspect, scale, posX, posY),
-    [spec, aspect, scale, posX, posY],
-  );
-
-  const draggingRef = useRef(false);
-  const dragOffsetRef = useRef({ x: 0, y: 0 });
-  const planeRef = useRef<THREE.Mesh | null>(null);
-  const cleanupDragRef = useRef<(() => void) | null>(null);
-
-  useEffect(() => () => cleanupDragRef.current?.(), []);
-
-  const startDrag = useCallback(
-    (e: ThreeEvent<PointerEvent>) => {
-      if (!asset || !e.uv) return;
-      const cx = 0.5 + placement.centerXMm / spec.widthMm;
-      const cy = 0.5 + placement.centerYMm / spec.heightMm;
-      const halfW = placement.widthMm / spec.widthMm / 2 + 0.04;
-      const halfH = placement.heightMm / spec.heightMm / 2 + 0.04;
-      if (Math.abs(e.uv.x - cx) > halfW || Math.abs(e.uv.y - cy) > halfH) return;
-      e.stopPropagation();
-      cleanupDragRef.current?.();
-      draggingRef.current = true;
-      dragOffsetRef.current = { x: e.uv.x - cx, y: e.uv.y - cy };
-      if (controls) controls.enabled = false;
-      onDraggingChange?.(true);
-      onInteract?.();
-      const target = e.nativeEvent.target as Element | null;
-      target?.setPointerCapture?.(e.pointerId);
-
-      /* Arrastre por ventana + raycast propio: el puntero puede salir de la
-       * cara (o del canvas) sin cortar el gesto; la posición se clampa al
-       * espacio libre real del área útil. */
-      const maxX = placement.maxOffsetXMm / spec.widthMm;
-      const maxY = placement.maxOffsetYMm / spec.heightMm;
-      const offsetX = dragOffsetRef.current.x;
-      const offsetY = dragOffsetRef.current.y;
-
-      const handleMove = (ev: PointerEvent): void => {
-        if (!draggingRef.current) return;
-        const plane = planeRef.current;
-        if (!plane) return;
-        const rect = gl.domElement.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const ndc = new THREE.Vector2(
-          ((ev.clientX - rect.left) / rect.width) * 2 - 1,
-          -((ev.clientY - rect.top) / rect.height) * 2 + 1,
-        );
-        raycaster.setFromCamera(ndc, camera);
-        const hit = raycaster.intersectObject(plane, false)[0];
-        if (!hit?.uv) return;
-        const dragCx = hit.uv.x - offsetX;
-        const dragCy = hit.uv.y - offsetY;
-        setMateBoxPosition({
-          x: maxX > 1e-9 ? normalizeMateBoxPosition(((dragCx - 0.5) / maxX) * 100) : 0,
-          y: maxY > 1e-9 ? normalizeMateBoxPosition(((dragCy - 0.5) / maxY) * 100) : 0,
-        });
-      };
-
-      const finish = (ev: PointerEvent): void => {
-        if (!draggingRef.current) return;
-        draggingRef.current = false;
-        if (controls) controls.enabled = true;
-        onDraggingChange?.(false);
-        window.removeEventListener('pointermove', handleMove);
-        window.removeEventListener('pointerup', finish);
-        window.removeEventListener('pointercancel', finish);
-        cleanupDragRef.current = null;
-        try {
-          target?.releasePointerCapture?.(ev.pointerId);
-        } catch {
-          /* el canvas pudo perder la captura al desmontar */
-        }
-      };
-
-      window.addEventListener('pointermove', handleMove);
-      window.addEventListener('pointerup', finish);
-      window.addEventListener('pointercancel', finish);
-      cleanupDragRef.current = () => {
-        window.removeEventListener('pointermove', handleMove);
-        window.removeEventListener('pointerup', finish);
-        window.removeEventListener('pointercancel', finish);
-        if (draggingRef.current) {
-          draggingRef.current = false;
-          if (controls) controls.enabled = true;
-          onDraggingChange?.(false);
-        }
-      };
-    },
-    [
-      asset,
-      placement,
-      spec,
-      controls,
-      camera,
-      raycaster,
-      gl,
-      setMateBoxPosition,
-      onDraggingChange,
-      onInteract,
-    ],
-  );
 
   return (
-    <group>
-      <MateBoxProductView
-        product={product}
-        boxColor={boxColor}
-        handleColor={handleColor}
-        mode={mode}
-        posX={posX}
-        posY={posY}
-        burnIntensity={burnIntensity}
-        scalePct={scale}
-        asset={asset?.canvas ?? null}
-      />
-      {/* Plano invisible sobre la cara frontal: captura el arrastre del diseño. */}
-      <mesh
-        ref={planeRef}
-        position={[0, spec.heightMm / 2, spec.depthMm / 2 + 0.12]}
-        onPointerDown={startDrag}
-      >
-        <planeGeometry args={[spec.widthMm, spec.heightMm]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
-      </mesh>
-    </group>
+    <MateBoxProductView
+      product={product}
+      boxColor={boxColor}
+      handleColor={handleColor}
+      mode={mode}
+      posX={posX}
+      posY={posY}
+      burnIntensity={burnIntensity}
+      scalePct={scale}
+      asset={asset?.canvas ?? null}
+    />
   );
 }
 
@@ -1207,11 +1073,10 @@ export default function StudioScene({
   const box = isBoxProduct(catalogProduct) ? catalogProduct : null;
   const board = isBoardProduct(catalogProduct) ? catalogProduct : null;
   const matebox = isMateBoxProduct(catalogProduct) ? catalogProduct : null;
-  /* Mientras se mueve el grabado del termo o el diseño de la caja bolsa con el
-   * dedo, la cámara no orbita: el diseño sigue al puntero y no al revés. La
-   * tabla no arrastra: su posición se ajusta solo con los sliders del menú. */
+  /* Mientras se mueve el grabado del termo con el dedo, la cámara no orbita:
+   * el diseño sigue al puntero y no al revés. La tabla y la caja bolsa no
+   * arrastran: su posición se ajusta solo con los sliders del menú. */
   const [thermoDragging, setThermoDragging] = useState(false);
-  const [mateboxDragging, setMateboxDragging] = useState(false);
   /* Punto de mira INICIAL congelado: si el prop `target` cambiara al cruzar de
    * familia, R3F lo aplicaría en el commit (antes de los efectos) y la cámara
    * saltaría. CameraDirector anima el target cuando el producto cambia. */
@@ -1274,11 +1139,7 @@ export default function StudioScene({
         ) : board ? (
           <BoardStudioProduct product={board} />
         ) : matebox ? (
-          <MateBoxStudioProduct
-            product={matebox}
-            onInteract={onUserInteracted}
-            onDraggingChange={setMateboxDragging}
-          />
+          <MateBoxStudioProduct product={matebox} />
         ) : thermo ? (
           <ThermoStudioProduct
             product={thermo}
@@ -1313,7 +1174,7 @@ export default function StudioScene({
         makeDefault
         enablePan
         enableDamping
-        enabled={!thermoDragging && !mateboxDragging}
+        enabled={!thermoDragging}
         target={defaultOrbitTarget}
         onStart={onUserInteracted}
       />
