@@ -35,6 +35,7 @@ import * as THREE from 'three';
 import {
   isBoardProduct,
   isBoxProduct,
+  isMateBoxProduct,
   isMateThermoGeometry,
   isQuencherGeometry,
   isThermoProduct,
@@ -42,6 +43,7 @@ import {
   resolveProduct,
   type BoardProduct,
   type BoxProduct,
+  type MateBoxProduct,
   type ThermoProduct,
 } from '@/lib/catalog';
 import {
@@ -59,8 +61,23 @@ import {
 } from '@/lib/compose-thermo-engraving';
 import { boxCanvasHeight, composeBoxPrintCanvas } from '@/lib/compose-box-print';
 import { boardCanvasHeight, composeBoardPrintCanvas } from '@/lib/compose-board-print';
+import {
+  composeMateBoxPrintCanvas,
+  createMateBoxCardboardCanvas,
+} from '@/lib/compose-matebox-print';
 import { boxBodyColor, normalizeBoxConfig } from '@/lib/box';
 import { boardWoodById, normalizeBoardConfig } from '@/lib/board';
+import {
+  mateBoxBodyColor,
+  mateBoxHandleColor,
+  normalizeMateBoxConfig,
+} from '@/lib/matebox';
+import {
+  mateBoxFabricTexture,
+  mateBoxHandleGeometry,
+  mateBoxLayout,
+  mateboxFrontViewPoseMm,
+} from '@/three/matebox-builder';
 import { boxLayout, boxTopViewPoseMm } from '@/three/box-builder';
 import {
   boardBaseGeometry,
@@ -181,6 +198,15 @@ export interface MateViewInput {
   box?: { color?: unknown; tint?: unknown } | null;
   /** Tabla: madera, posición del grabado e intensidad de quemado. */
   board?: { wood?: unknown; posX?: unknown; posY?: unknown; burnIntensity?: unknown } | null;
+  /** Caja bolsa: modo, colores, posición e intensidad. */
+  matebox?: {
+    boxColor?: unknown;
+    handleColor?: unknown;
+    mode?: unknown;
+    posX?: unknown;
+    posY?: unknown;
+    burnIntensity?: unknown;
+  } | null;
   /** Caja: true ⇒ el tinte puede teñir el asset (SVG o imagen). */
   boxTintApplies?: boolean;
   /** tamaño CSS del encuadre; el framebuffer es CSS × dpr (2× por defecto) */
@@ -208,6 +234,9 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   }
   if (isBoxProduct(catalogProduct)) {
     return renderBoxView(input, catalogProduct);
+  }
+  if (isMateBoxProduct(catalogProduct)) {
+    return renderMateBoxView(input, catalogProduct);
   }
   if (isThermoProduct(catalogProduct)) {
     return renderThermoView(input, catalogProduct);
@@ -734,6 +763,209 @@ function renderBoxView(input: MateViewInput, product: BoxProduct): HTMLCanvasEle
 }
 
 /* -------------------------------------------------------------------------- */
+/* Render offscreen de la CAJA BOLSA MATE (Ficha / Foto HD)                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Vista frontal de la caja con el diseño re-proyectado a 2048². Misma caja,
+ * solapas, troquel y manija del editor/visor; mismas luces y sin guías.
+ */
+function renderMateBoxView(
+  input: MateViewInput,
+  product: MateBoxProduct,
+): HTMLCanvasElement | null {
+  const spec = product.matebox;
+  const config = normalizeMateBoxConfig(input.matebox);
+  const layout = mateBoxLayout(spec);
+  const dpr = input.dpr ?? 2;
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: false,
+    preserveDrawingBuffer: true,
+  });
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(input.widthCss, input.heightCss, true);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#0b0b0d');
+
+  const camera = new THREE.PerspectiveCamera(
+    FIELD_OF_VIEW_DEG,
+    input.widthCss / input.heightCss,
+    1,
+    4000,
+  );
+  const pose = mateboxFrontViewPoseMm(spec, input.widthCss / input.heightCss);
+  camera.position.set(...pose.position);
+  camera.lookAt(new THREE.Vector3(...pose.target));
+
+  scene.add(new THREE.HemisphereLight('#fff4e0', '#14100c', 0.55));
+  const key = new THREE.DirectionalLight('#ffe9c4', 1.15);
+  key.position.set(200, 260, 220);
+  scene.add(key);
+  const fill = new THREE.DirectionalLight('#9fb4d8', 0.5);
+  fill.position.set(-220, 90, -160);
+  scene.add(fill);
+  const warm = new THREE.PointLight('#ffd9a0', 250, 600);
+  warm.position.set(0, 40, 170);
+  scene.add(warm);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const envTarget = pmrem.fromScene(room, 0.04);
+  scene.environment = envTarget.texture;
+  scene.environmentIntensity = 0.85;
+  room.dispose();
+  pmrem.dispose();
+
+  const disposables: Array<{ dispose(): void }> = [];
+  const group = new THREE.Group();
+  scene.add(group);
+
+  const sideCanvas = createMateBoxCardboardCanvas(mateBoxBodyColor(config));
+  const sideTex = new THREE.CanvasTexture(sideCanvas);
+  sideTex.colorSpace = THREE.SRGBColorSpace;
+  sideTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  sideTex.needsUpdate = true;
+
+  const frontCanvas = document.createElement('canvas');
+  frontCanvas.width = ENGRAVING_HD_PX;
+  frontCanvas.height = ENGRAVING_HD_PX;
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = ENGRAVING_HD_PX;
+  bumpCanvas.height = ENGRAVING_HD_PX;
+  if (input.designAsset) {
+    composeMateBoxPrintCanvas(
+      frontCanvas,
+      input.designAsset,
+      {
+        mode: config.mode,
+        boxColor: config.boxColor,
+        burnIntensity: config.burnIntensity,
+        scalePct: input.scalePct,
+        posX: config.posX,
+        posY: config.posY,
+      },
+      spec,
+      bumpCanvas,
+    );
+  } else {
+    composeMateBoxPrintCanvas(
+      frontCanvas,
+      null,
+      {
+        mode: config.mode,
+        boxColor: config.boxColor,
+        burnIntensity: config.burnIntensity,
+        scalePct: input.scalePct,
+        posX: config.posX,
+        posY: config.posY,
+      },
+      spec,
+    );
+  }
+
+  const frontTex = new THREE.CanvasTexture(frontCanvas);
+  frontTex.colorSpace = THREE.SRGBColorSpace;
+  frontTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  frontTex.needsUpdate = true;
+  const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+  bumpTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  bumpTex.needsUpdate = true;
+
+  const sideMat = new THREE.MeshStandardMaterial({
+    map: sideTex,
+    roughness: 0.88,
+    metalness: 0.02,
+  });
+  const frontMat = new THREE.MeshStandardMaterial({
+    map: frontTex,
+    bumpMap: bumpTex,
+    bumpScale: 0.35,
+    roughness: 0.86,
+    metalness: 0.02,
+  });
+  const materials = [sideMat, sideMat, sideMat, sideMat, frontMat, sideMat];
+  const slotMat = new THREE.MeshStandardMaterial({ color: '#1E1610', roughness: 0.95 });
+  const fabricTex = mateBoxFabricTexture();
+  const handleMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(mateBoxHandleColor(config)),
+    map: fabricTex,
+    roughness: 0.85,
+    metalness: 0.02,
+  });
+  disposables.push(sideTex, frontTex, bumpTex, fabricTex, sideMat, frontMat, slotMat, handleMat);
+
+  const half = spec.heightMm / 2;
+  const bodyGeo = new THREE.BoxGeometry(spec.widthMm, spec.heightMm, spec.depthMm);
+  const body = new THREE.Mesh(bodyGeo, materials);
+  body.position.set(0, layout.bodyCenterYMm, 0);
+  group.add(body);
+  disposables.push(bodyGeo);
+
+  const flapGeo = new THREE.BoxGeometry(2.4, spec.heightMm - 1, spec.depthMm - 1.5);
+  for (const x of [-half - 0.8, half + 0.8]) {
+    const flap = new THREE.Mesh(flapGeo, sideMat);
+    flap.position.set(x, layout.bodyCenterYMm, 0);
+    group.add(flap);
+  }
+  disposables.push(flapGeo);
+
+  const lidGeo = new THREE.BoxGeometry(spec.widthMm + 2.5, 1.8, spec.depthMm + 0.8);
+  const lid = new THREE.Mesh(lidGeo, sideMat);
+  lid.position.set(0, layout.lidCenterYMm, 0);
+  group.add(lid);
+  disposables.push(lidGeo);
+
+  const slotY = spec.heightMm + 1.2;
+  const slotGeo = new THREE.BoxGeometry(4.2, 0.8, 23);
+  for (const x of [-41, 41]) {
+    const slot = new THREE.Mesh(slotGeo, slotMat);
+    slot.position.set(x, slotY, 0);
+    group.add(slot);
+  }
+  const notchGeo = new THREE.CylinderGeometry(6.5, 6.5, 0.7, 24);
+  const notch = new THREE.Mesh(notchGeo, slotMat);
+  notch.position.set(0, slotY - 0.05, 0);
+  group.add(notch);
+  const bridgeGeo = new THREE.BoxGeometry(80, 0.6, 4.5);
+  const bridge = new THREE.Mesh(bridgeGeo, slotMat);
+  bridge.position.set(0, slotY - 0.1, 0);
+  group.add(bridge);
+  disposables.push(slotGeo, notchGeo, bridgeGeo);
+
+  const handleGeo = mateBoxHandleGeometry(spec);
+  group.add(new THREE.Mesh(handleGeo, handleMat));
+  disposables.push(handleGeo);
+
+  const floorGeo = new THREE.CircleGeometry(1200, 64);
+  const floorMat = new THREE.MeshBasicMaterial({ color: '#0b0b0d', toneMapped: false });
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+  disposables.push(floorGeo, floorMat);
+
+  try {
+    renderer.render(scene, camera);
+    const out = document.createElement('canvas');
+    out.width = Math.round(input.widthCss * dpr);
+    out.height = Math.round(input.heightCss * dpr);
+    const octx = out.getContext('2d');
+    if (!octx) return null;
+    octx.drawImage(renderer.domElement, 0, 0, out.width, out.height);
+    return out;
+  } catch (err) {
+    console.error('[ficha] render caja bolsa:', err instanceof Error ? err.message : err);
+    return null;
+  } finally {
+    for (const d of disposables) d.dispose();
+    envTarget.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
+}
+
+/* -------------------------------------------------------------------------- */
 /* Render offscreen del TERMO (Ficha / Foto HD)                               */
 /* -------------------------------------------------------------------------- */
 
@@ -1212,13 +1444,20 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   const isThermo = s.family === 'thermo' && s.thermo !== null;
   const isBox = s.family === 'box' && s.box !== null;
   const isBoard = s.family === 'board' && s.board !== null;
-  const prodValues: Array<string | null> = isBoard
-    ? [s.board!.medidasEtiqueta, s.board!.superficieEtiqueta, s.board!.canaletaEtiqueta]
-    : isBox
-      ? [s.box!.medidasEtiqueta, s.box!.superficieEtiqueta, s.box!.tapaEtiqueta]
-      : isThermo
-        ? [s.thermo!.capacidadEtiqueta, s.thermo!.altoEtiqueta, s.thermo!.diametroEtiqueta]
-        : [fmtMm(s.extDiameterMm), fmtMm(s.intDiameterMm), fmtMm(s.bandaMm)];
+  const isMateBox = s.family === 'matebox' && s.matebox !== null;
+  const prodValues: Array<string | null> = isMateBox
+    ? [
+        s.matebox!.medidasEtiqueta,
+        s.matebox!.superficieEtiqueta,
+        `${s.matebox!.modoEtiqueta} · ${s.matebox!.intensidadEtiqueta}`,
+      ]
+    : isBoard
+      ? [s.board!.medidasEtiqueta, s.board!.superficieEtiqueta, s.board!.canaletaEtiqueta]
+      : isBox
+        ? [s.box!.medidasEtiqueta, s.box!.superficieEtiqueta, s.box!.tapaEtiqueta]
+        : isThermo
+          ? [s.thermo!.capacidadEtiqueta, s.thermo!.altoEtiqueta, s.thermo!.diametroEtiqueta]
+          : [fmtMm(s.extDiameterMm), fmtMm(s.intDiameterMm), fmtMm(s.bandaMm)];
   const prodCH =
     CARD_PAD * 2 + CARD_TITLE + TITLE_GAP + CARD_LINE * rowValueLines(prodValues, prodCardW, 2);
 
@@ -1227,19 +1466,23 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
     gEmpty ? 'Sin diseño cargado' : s.escalaEtiqueta,
     gEmpty
       ? 'Sin diseño cargado'
-      : isThermo
-        ? (s.thermo?.posicionEtiqueta ?? '—')
-        : s.rotacionEtiqueta,
+      : isMateBox
+        ? (s.matebox?.posicionEtiqueta ?? '—')
+        : isThermo
+          ? (s.thermo?.posicionEtiqueta ?? '—')
+          : s.rotacionEtiqueta,
     gEmpty ? 'Sin diseño cargado' : (s.margenEtiqueta ?? '—'),
   ];
   const grabCH =
     CARD_PAD * 2 + CARD_TITLE + TITLE_GAP + CARD_LINE * rowValueLines(grabValues, grabCardW, 3);
 
-  const acaValues: Array<string | null> = isBoard
-    ? [s.board!.maderaEtiqueta, s.board!.quemadoEtiqueta]
-    : isBox
-      ? [s.box!.colorEtiqueta, s.box!.tinteEtiqueta]
-      : [s.virolaEtiqueta, s.cuerpoEtiqueta];
+  const acaValues: Array<string | null> = isMateBox
+    ? [s.matebox!.colorEtiqueta, s.matebox!.manijaEtiqueta]
+    : isBoard
+      ? [s.board!.maderaEtiqueta, s.board!.quemadoEtiqueta]
+      : isBox
+        ? [s.box!.colorEtiqueta, s.box!.tinteEtiqueta]
+        : [s.virolaEtiqueta, s.cuerpoEtiqueta];
   const acaCH =
     CARD_PAD * 2 + CARD_TITLE + TITLE_GAP + CARD_LINE * rowValueLines(acaValues, acaCardW, 2);
 
@@ -1470,8 +1713,15 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   const py = cursor + 14;
   cursor = py + prodCH;
   let cx = PAD;
-  const prodCards: Array<[string, string | null]> = isBoard
+  const prodCards: Array<[string, string | null]> = isMateBox
     ? [
+        ['Modelo', s.modeloEtiqueta],
+        ['Medidas', prodValues[0] ?? null],
+        ['Superficie Frontal', prodValues[1] ?? null],
+        ['Modo', prodValues[2] ?? null],
+      ]
+    : isBoard
+      ? [
         ['Modelo', s.modeloEtiqueta],
         ['Medidas', prodValues[0] ?? null],
         ['Superficie de Grabado', prodValues[1] ?? null],
@@ -1504,7 +1754,16 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
 
   // 2) GRABADO / ESTAMPADO (3 tarjetas; "Sin diseño cargado" cuando no hay archivo)
   cursor += SECT;
-  sectionTitle(isBoard ? 'Grabado Láser' : isBox ? 'Estampado' : 'Grabado', cursor + 12);
+  sectionTitle(
+    isMateBox
+      ? 'Grabado / Sticker'
+      : isBoard
+        ? 'Grabado Láser'
+        : isBox
+          ? 'Estampado'
+          : 'Grabado',
+    cursor + 12,
+  );
   const gy = cursor + 26;
   cursor = gy + grabCH;
   cx = PAD;
@@ -1518,8 +1777,14 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   const grabCards: Array<[string, string | null, CardState]> = [
     ['Escala', gEmpty ? 'Sin diseño cargado' : s.escalaEtiqueta, 'plain'],
     [
-      isThermo ? 'Posición' : 'Rotación',
-      gEmpty ? 'Sin diseño cargado' : isThermo ? (s.thermo?.posicionEtiqueta ?? '—') : s.rotacionEtiqueta,
+      isThermo || isMateBox ? 'Posición' : 'Rotación',
+      gEmpty
+        ? 'Sin diseño cargado'
+        : isMateBox
+          ? (s.matebox?.posicionEtiqueta ?? '—')
+          : isThermo
+            ? (s.thermo?.posicionEtiqueta ?? '—')
+            : s.rotacionEtiqueta,
       'plain',
     ],
     ['Margen', gEmpty ? 'Sin diseño cargado' : s.margenEtiqueta, margenState],
@@ -1544,8 +1809,13 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   const ay = cursor + 26;
   cursor = ay + acaCH;
   cx = PAD;
-  const acaCards: Array<[string, string | null]> = isBoard
+  const acaCards: Array<[string, string | null]> = isMateBox
     ? [
+        ['Color del Cartón', s.matebox!.colorEtiqueta],
+        ['Color de la Manija', s.matebox!.manijaEtiqueta],
+      ]
+    : isBoard
+      ? [
         ['Madera', s.board!.maderaEtiqueta],
         ['Intensidad de Quemado', s.board!.quemadoEtiqueta],
       ]

@@ -33,10 +33,11 @@ import {
   type LinkDecision,
 } from '@/lib/links/responses';
 import { useEditorStore } from '@/lib/store/editor';
-import { isBoardProduct, isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { boxAssetAspect } from '@/lib/compose-box-print';
 import { boardAssetAspect } from '@/lib/compose-board-print';
+import { mateBoxAssetAspect } from '@/lib/compose-matebox-print';
 import { currentOverflowCheck } from '@/lib/quote/snapshot';
 import type { OverflowCheck } from '@/lib/overflow';
 import type { DesignAsset } from '@/lib/design';
@@ -106,6 +107,7 @@ export default function LinkModal({
   const [versions, setVersions] = useState<LinkVersionRow[] | null>(null);
   const [versionsLoading, setVersionsLoading] = useState(false);
   const [blocker, setBlocker] = useState<string | null>(null);
+  const activeFamily = resolveProduct(useEditorStore((s) => s.mateModel)).family;
   /** Errores de publish/copiar/eliminar DENTRO del modal (la shell queda detrás). */
   const [error, setError] = useState<string | null>(null);
   /** Confirmación inline antes de borrar una versión (sin window.confirm). */
@@ -158,6 +160,7 @@ export default function LinkModal({
       spec: isThermoProduct(activeProduct) ? activeProduct.thermo : null,
       boxSpec: isBoxProduct(activeProduct) ? activeProduct.box : null,
       boardSpec: isBoardProduct(activeProduct) ? activeProduct.board : null,
+      mateboxSpec: isMateBoxProduct(activeProduct) ? activeProduct.matebox : null,
       tintApplies: isBoxProduct(activeProduct),
     });
 
@@ -201,6 +204,15 @@ export default function LinkModal({
                 spec: p.board,
                 rotationDeg: s.design.rotation,
                 aspect: boardAssetAspect(designAsset.canvas),
+              }
+            : null;
+        })(),
+        matebox: (() => {
+          const p = resolveProduct(s.mateModel);
+          return p.family === 'matebox'
+            ? {
+                spec: p.matebox,
+                aspect: mateBoxAssetAspect(designAsset.canvas),
               }
             : null;
         })(),
@@ -398,8 +410,11 @@ export default function LinkModal({
           /* ── draft + versiones ──────────────────────────────────────────── */
           <div className="mt-4 space-y-3">
             <p className="rounded-lg border border-line bg-surface px-2.5 py-2 text-[10px] leading-relaxed text-stone-500">
-              Se publica el <span className="text-stone-300">diseño actual</span> con su rotación,
-              escala y espejo. Las variantes A/B/C están desactivadas por ahora.
+              {activeFamily === 'matebox'
+                ? 'Se publica el diseño actual con su escala, posición, modo y acabado. Las variantes A/B/C están desactivadas por ahora.'
+                : activeFamily === 'board' || activeFamily === 'box'
+                  ? 'Se publica el diseño actual con su rotación y escala. Las variantes A/B/C están desactivadas por ahora.'
+                  : 'Se publica el diseño actual con su rotación, escala y espejo. Las variantes A/B/C están desactivadas por ahora.'}
             </p>
             {blocker && (
               <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[10px] text-amber-200">

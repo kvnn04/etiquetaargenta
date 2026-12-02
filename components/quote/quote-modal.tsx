@@ -33,10 +33,11 @@ import { canonicalSiteOrigin } from '@/lib/http/origin';
 import { gate, type Plan } from '@/lib/permissions';
 import { resolveBranding } from '@/lib/branding';
 import { useEditorStore } from '@/lib/store/editor';
-import { isBoardProduct, isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { boxAssetAspect } from '@/lib/compose-box-print';
 import { boardAssetAspect } from '@/lib/compose-board-print';
+import { mateBoxAssetAspect } from '@/lib/compose-matebox-print';
 import {
   captureFichaSnapshot,
   currentOverflowCheck,
@@ -197,13 +198,16 @@ export default function QuoteModal({
         thermo: s.thermo,
         box: s.box,
         board: s.board,
+        matebox: s.matebox,
       },
       designAssetPresent: s.designAsset != null,
-      designAspect: isBoardProduct(product)
-        ? boardAssetAspect(s.designAsset?.canvas ?? null)
-        : isBoxProduct(product)
-          ? boxAssetAspect(s.designAsset?.canvas ?? null)
-          : thermoAssetAspect(s.designAsset?.canvas ?? null),
+      designAspect: isMateBoxProduct(product)
+        ? mateBoxAssetAspect(s.designAsset?.canvas ?? null)
+        : isBoardProduct(product)
+          ? boardAssetAspect(s.designAsset?.canvas ?? null)
+          : isBoxProduct(product)
+            ? boxAssetAspect(s.designAsset?.canvas ?? null)
+            : thermoAssetAspect(s.designAsset?.canvas ?? null),
       hasProject: s.projectId != null,
       overflow: currentOverflowCheck({
         hasDesignAsset: s.designAsset != null,
@@ -232,6 +236,12 @@ export default function QuoteModal({
               spec: product.board,
               rotationDeg: s.design.rotation,
               aspect: boardAssetAspect(s.designAsset?.canvas ?? null),
+            }
+          : null,
+        matebox: isMateBoxProduct(product)
+          ? {
+              spec: product.matebox,
+              aspect: mateBoxAssetAspect(s.designAsset?.canvas ?? null),
             }
           : null,
       }),
@@ -276,6 +286,7 @@ export default function QuoteModal({
         thermo: s.thermo,
         box: s.box,
         board: s.board,
+        matebox: s.matebox,
         boxTintApplies: Boolean(s.designAsset),
         widthCss: 430,
         heightCss: 470,
@@ -568,7 +579,19 @@ export default function QuoteModal({
               <SectionLabel>Producto</SectionLabel>
               <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
                 <FichaCard title="Modelo" value={snapshot.modeloEtiqueta} />
-                {snapshot.family === 'board' && snapshot.board ? (
+                {snapshot.family === 'matebox' && snapshot.matebox ? (
+                  <>
+                    <FichaCard title="Medidas" value={snapshot.matebox.medidasEtiqueta} />
+                    <FichaCard
+                      title="Superficie Frontal"
+                      value={snapshot.matebox.superficieEtiqueta}
+                    />
+                    <FichaCard
+                      title="Modo"
+                      value={`${snapshot.matebox.modoEtiqueta} · ${snapshot.matebox.intensidadEtiqueta}`}
+                    />
+                  </>
+                ) : snapshot.family === 'board' && snapshot.board ? (
                   <>
                     <FichaCard title="Medidas" value={snapshot.board.medidasEtiqueta} />
                     <FichaCard
@@ -614,11 +637,13 @@ export default function QuoteModal({
               </div>
 
               <SectionLabel>
-                {snapshot.family === 'board'
-                  ? 'Grabado Láser'
-                  : snapshot.family === 'box'
-                    ? 'Estampado'
-                    : 'Grabado'}
+                {snapshot.family === 'matebox'
+                  ? 'Grabado / Sticker'
+                  : snapshot.family === 'board'
+                    ? 'Grabado Láser'
+                    : snapshot.family === 'box'
+                      ? 'Estampado'
+                      : 'Grabado'}
               </SectionLabel>
               <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
                 {snapshot.grabadoSinDiseno ? (
@@ -628,16 +653,18 @@ export default function QuoteModal({
                 )}
                 {snapshot.grabadoSinDiseno ? (
                   <FichaCard
-                    title={snapshot.family === 'thermo' ? 'Posición' : 'Rotación'}
+                    title={snapshot.family === 'thermo' || snapshot.family === 'matebox' ? 'Posición' : 'Rotación'}
                     value="Sin diseño cargado"
                   />
                 ) : (
                   <FichaCard
-                    title={snapshot.family === 'thermo' ? 'Posición' : 'Rotación'}
+                    title={snapshot.family === 'thermo' || snapshot.family === 'matebox' ? 'Posición' : 'Rotación'}
                     value={
-                      snapshot.family === 'thermo'
-                        ? (snapshot.thermo?.posicionEtiqueta ?? '—')
-                        : snapshot.rotacionEtiqueta
+                      snapshot.family === 'matebox'
+                        ? (snapshot.matebox?.posicionEtiqueta ?? '—')
+                        : snapshot.family === 'thermo'
+                          ? (snapshot.thermo?.posicionEtiqueta ?? '—')
+                          : snapshot.rotacionEtiqueta
                     }
                   />
                 )}
@@ -655,7 +682,12 @@ export default function QuoteModal({
 
               <SectionLabel>Acabados</SectionLabel>
               <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                {snapshot.family === 'board' && snapshot.board ? (
+                {snapshot.family === 'matebox' && snapshot.matebox ? (
+                  <>
+                    <FichaCard title="Color del Cartón" value={snapshot.matebox.colorEtiqueta} />
+                    <FichaCard title="Color de la Manija" value={snapshot.matebox.manijaEtiqueta} />
+                  </>
+                ) : snapshot.family === 'board' && snapshot.board ? (
                   <>
                     <FichaCard title="Madera" value={snapshot.board.maderaEtiqueta} />
                     <FichaCard

@@ -53,6 +53,7 @@ import {
   DEFAULT_MATE_MODEL,
   isBoardProduct,
   isBoxProduct,
+  isMateBoxProduct,
   isThermoProduct,
   resolveProduct,
   type MateModelId,
@@ -85,6 +86,16 @@ import {
   type BoardConfig,
   type BoardWoodId,
 } from '@/lib/board';
+import {
+  DEFAULT_MATEBOX_CONFIG,
+  normalizeMateBoxBurn,
+  normalizeMateBoxConfig,
+  normalizeMateBoxMode,
+  normalizeMateBoxPosition,
+  normalizeMateBoxScaleFor,
+  type MateBoxConfig,
+  type MateBoxMode,
+} from '@/lib/matebox';
 import { normalizeRotation, DEFAULT_DESIGN_STATE, type DesignState, type DesignAsset } from '@/lib/design';
 import { normalizeScale } from '@/lib/overflow';
 import type { InkEnvelope } from '@/lib/overflow';
@@ -129,6 +140,11 @@ export interface EditorStateSnapshot {
    * familias ignoran estas claves; escala/rotación siguen en `design`.
    */
   board: BoardConfig;
+  /**
+   * Caja Bolsa Mate (familia matebox): colores de caja/manija, modo, posición
+   * e intensidad. Las otras familias ignoran estas claves.
+   */
+  matebox: MateBoxConfig;
   /**
    * pos 10A: borrador de Variantes del Enlace (A–C con included) — persiste
    * en projects.state (spec shareable-link §5: la configuración del link es
@@ -206,6 +222,16 @@ export interface EditorStore extends EditorStateSnapshot {
   setBoardPosition: (pos: { x?: number; y?: number }) => void;
   /** Tabla: intensidad de quemado 35–100 %. */
   setBoardBurn: (pct: number) => void;
+  /** Caja bolsa: Grabado Láser / Sticker Color. */
+  setMateBoxMode: (mode: MateBoxMode) => void;
+  /** Caja bolsa: color de cartón (HEX libre o preset). */
+  setMateBoxBoxColor: (hex: string) => void;
+  /** Caja bolsa: color de la manija de tela (HEX libre o preset). */
+  setMateBoxHandleColor: (hex: string) => void;
+  /** Caja bolsa: posición del diseño en la cara frontal (-100..100). */
+  setMateBoxPosition: (pos: { x?: number; y?: number }) => void;
+  /** Caja bolsa: potencia láser / opacidad del sticker 35–100 %. */
+  setMateBoxBurn: (pct: number) => void;
   /**
    * pos 6: carga/limpia (null) el archivo de diseño en SESIÓN — el asset NO
    * se persiste ni marca dirty: no cambia nada del estado contractual.
@@ -242,6 +268,7 @@ export const useEditorStore = create<EditorStore>((set) => ({
   thermo: { ...DEFAULT_THERMO_CONFIG },
   box: { ...DEFAULT_BOX_CONFIG },
   board: { ...DEFAULT_BOARD_CONFIG },
+  matebox: { ...DEFAULT_MATEBOX_CONFIG },
   linkDraft: [],
   projectId: null,
   dirty: false,
@@ -265,6 +292,7 @@ export const useEditorStore = create<EditorStore>((set) => ({
       thermo: normalizeThermoConfig((s as { thermo?: unknown }).thermo),
       box: normalizeBoxConfig((s as { box?: unknown }).box),
       board: normalizeBoardConfig((s as { board?: unknown }).board),
+      matebox: normalizeMateBoxConfig((s as { matebox?: unknown }).matebox),
       // pos 10A: el draft de variantes llegó normalizado desde el jsonb.
       linkDraft: s.linkDraft ?? [],
       projectId,
@@ -288,9 +316,12 @@ export const useEditorStore = create<EditorStore>((set) => ({
       const isBox = isBoxProduct(next);
       const wasBoard = isBoardProduct(previous);
       const isBoard = isBoardProduct(next);
+      const wasMateBox = isMateBoxProduct(previous);
+      const isMateBox = isMateBoxProduct(next);
       // Escala por producto: los rangos NO son compatibles (mate 70–110,
-      // termo 10–100, botella 15–100, caja 20–100, tabla 10–100). Al cruzar
-      // de familia —o de geometría dentro de thermo— se parte del default.
+      // termo 10–100, botella 15–100, caja 20–100, tabla 10–100, caja bolsa
+      // 12–100). Al cruzar de familia —o de geometría dentro de thermo— se
+      // parte del default.
       const thermoGeometryChanged =
         wasThermo && isThermo && previous.thermo.geometry !== next.thermo.geometry;
       const scale = isThermo
@@ -305,23 +336,29 @@ export const useEditorStore = create<EditorStore>((set) => ({
             ? !wasBoard
               ? next.board.defaultScalePct
               : prev.design.scale
-            : wasThermo || wasBox || wasBoard
-              ? DEFAULT_DESIGN_STATE.scale
-              : prev.design.scale;
+            : isMateBox
+              ? !wasMateBox
+                ? next.matebox.defaultScalePct
+                : prev.design.scale
+              : wasThermo || wasBox || wasBoard || wasMateBox
+                ? DEFAULT_DESIGN_STATE.scale
+                : prev.design.scale;
       return {
         ...prev,
         mateModel: next.id,
         design: {
           ...prev.design,
-          // Ni la caja ni la tabla tienen espejo: al entrar se apaga.
-          mirror: isBox || isBoard ? false : prev.design.mirror,
+          // Caja, tabla y caja bolsa no tienen espejo: al entrar se apaga.
+          mirror: isBox || isBoard || isMateBox ? false : prev.design.mirror,
           scale: isThermo
             ? normalizeThermoScaleFor(next.thermo, scale)
             : isBox
               ? normalizeBoxScaleFor(next.box, scale)
               : isBoard
                 ? normalizeBoardScaleFor(next.board, scale)
-                : normalizeScale(scale),
+                : isMateBox
+                  ? normalizeMateBoxScaleFor(next.matebox, scale)
+                  : normalizeScale(scale),
         },
         dirty: true,
       };
@@ -367,7 +404,8 @@ export const useEditorStore = create<EditorStore>((set) => ({
     })),
 
   // pos 7 (R8): SIEMPRE la representación canónica del producto vigente
-  // (mate [70,110] · termo [10,100] · botella [15,100]) paso 0.5%.
+  // (mate [70,110] · termo [10,100] · botella [15,100] · caja bolsa [12,100])
+  // paso 0.5% (caja bolsa paso 1%).
   setDesignScale: (scalePct) =>
     set((prev) => {
       const product = resolveProduct(prev.mateModel);
@@ -377,7 +415,9 @@ export const useEditorStore = create<EditorStore>((set) => ({
           ? normalizeBoxScaleFor(product.box, scalePct)
           : isBoardProduct(product)
             ? normalizeBoardScaleFor(product.board, scalePct)
-            : normalizeScale(scalePct);
+            : isMateBoxProduct(product)
+              ? normalizeMateBoxScaleFor(product.matebox, scalePct)
+              : normalizeScale(scalePct);
       return {
         ...prev,
         design: { ...prev.design, scale },
@@ -448,6 +488,52 @@ export const useEditorStore = create<EditorStore>((set) => ({
       dirty: true,
     })),
 
+  // Caja bolsa mate: modo, colores, posición e intensidad.
+  setMateBoxMode: (mode) =>
+    set((prev) => ({
+      ...prev,
+      matebox: { ...prev.matebox, mode: normalizeMateBoxMode(mode) },
+      dirty: true,
+    })),
+
+  setMateBoxBoxColor: (hex) =>
+    set((prev) => ({
+      ...prev,
+      matebox: {
+        ...prev.matebox,
+        boxColor: normalizeHex(hex) ?? prev.matebox.boxColor,
+      },
+      dirty: true,
+    })),
+
+  setMateBoxHandleColor: (hex) =>
+    set((prev) => ({
+      ...prev,
+      matebox: {
+        ...prev.matebox,
+        handleColor: normalizeHex(hex) ?? prev.matebox.handleColor,
+      },
+      dirty: true,
+    })),
+
+  setMateBoxPosition: (pos) =>
+    set((prev) => ({
+      ...prev,
+      matebox: {
+        ...prev.matebox,
+        posX: normalizeMateBoxPosition(pos.x ?? prev.matebox.posX),
+        posY: normalizeMateBoxPosition(pos.y ?? prev.matebox.posY),
+      },
+      dirty: true,
+    })),
+
+  setMateBoxBurn: (pct) =>
+    set((prev) => ({
+      ...prev,
+      matebox: { ...prev.matebox, burnIntensity: normalizeMateBoxBurn(pct) },
+      dirty: true,
+    })),
+
   // pos 6: el asset no es contractual — no marca dirty (el autosave dedupea
   // por payload igual; esto evita autosaves con payload idéntico).
   loadDesignAsset: (asset) => set((prev) => ({ ...prev, designAsset: asset })),
@@ -484,6 +570,7 @@ export function snapshotOf(store: EditorStore): EditorStateSnapshot {
     thermo: { ...store.thermo },
     box: { ...store.box },
     board: { ...store.board },
+    matebox: { ...store.matebox },
     linkDraft: store.linkDraft.map((r) => ({ ...r })),
   };
 }

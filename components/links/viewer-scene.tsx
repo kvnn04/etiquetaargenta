@@ -24,18 +24,28 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { resolveMateModel, resolveProduct, isBoardProduct, isBoxProduct, isThermoProduct } from '@/lib/catalog';
+import {
+  resolveMateModel,
+  resolveProduct,
+  isBoardProduct,
+  isBoxProduct,
+  isMateBoxProduct,
+  isThermoProduct,
+} from '@/lib/catalog';
 import { adaptiveLaserBurn, resolveBodyPbr, resolveVirolaPbr } from '@/lib/color';
 import { composeEngravingCanvas, composeEngravingHeightCanvas } from '@/lib/compose-engraving';
 import { normalizeThermoConfig, clampThermoRotation } from '@/lib/thermo';
 import { normalizeBoardConfig } from '@/lib/board';
+import { normalizeMateBoxConfig } from '@/lib/matebox';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { rpmToRadPerSec } from '@/lib/virola';
 import ThermoProductView from '@/components/thermo/thermo-product';
 import BoxProductView from '@/components/box/box-product';
 import BoardProductView from '@/components/board/board-product';
+import MateBoxProductView from '@/components/matebox/matebox-product';
 import { BOX_CAMERA_OFFSET_MM, boxFramingMm } from '@/three/box-builder';
 import { BOARD_CAMERA_OFFSET_MM, boardFramingMm } from '@/three/board-builder';
+import { MATEBOX_CAMERA_OFFSET_MM, mateboxFramingMm } from '@/three/matebox-builder';
 import {
   buildBodyGeometry,
   buildVirolaTopGeometry,
@@ -357,12 +367,17 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
   const thermo = isThermoProduct(catalogProduct) ? catalogProduct : null;
   const box = isBoxProduct(catalogProduct) ? catalogProduct : null;
   const board = isBoardProduct(catalogProduct) ? catalogProduct : null;
+  const matebox = isMateBoxProduct(catalogProduct) ? catalogProduct : null;
   const mateProduct = useMemo(
-    () => (thermo || box || board ? null : resolveMateModel(view.mate.modelId)),
-    [thermo, box, board, view.mate.modelId],
+    () => (thermo || box || board || matebox ? null : resolveMateModel(view.mate.modelId)),
+    [thermo, box, board, matebox, view.mate.modelId],
   );
   const thermoConfig = useMemo(() => normalizeThermoConfig(view.mate.thermo), [view.mate.thermo]);
   const boardConfig = useMemo(() => normalizeBoardConfig(view.mate.board), [view.mate.board]);
+  const mateboxConfig = useMemo(
+    () => normalizeMateBoxConfig(view.mate.matebox),
+    [view.mate.matebox],
+  );
   /* El payload pudo congelarse con un ángulo viejo fuera del arco libre: el
    * visor lo lleva al límite antes de componer (nunca tapa la manija). */
   const activeAspect = useMemo(() => thermoAssetAspect(layer.asset), [layer.asset]);
@@ -390,6 +405,10 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
   );
 
   const framing = useMemo(() => {
+    if (matebox) {
+      const f = mateboxFramingMm(matebox.matebox);
+      return { sphereRadiusMm: f.sphereRadiusMm, targetY: f.centerYMm };
+    }
     if (board) {
       const f = boardFramingMm(board.board);
       return { sphereRadiusMm: f.sphereRadiusMm, targetY: f.centerYMm };
@@ -408,7 +427,7 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
       view.mate.extDiameter,
     );
     return { sphereRadiusMm: f.sphereRadiusMm, targetY: CAMERA_TARGET_Y_MM };
-  }, [board, box, thermo, mateProduct, view.mate.intDiameter, view.mate.extDiameter]);
+  }, [board, box, thermo, matebox, mateProduct, view.mate.intDiameter, view.mate.extDiameter]);
 
   const orbitTarget = useMemo(
     () => [0, framing.targetY, 0] as [number, number, number],
@@ -417,11 +436,13 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
 
   /* La tabla y la caja usan la 3/4 elevada del prototipo; mates/termos
    * conservan su dirección casi frontal. */
-  const cameraOffset = board
-    ? BOARD_CAMERA_OFFSET_MM
-    : box
-      ? BOX_CAMERA_OFFSET_MM
-      : CAMERA_OFFSET_MM;
+  const cameraOffset = matebox
+    ? MATEBOX_CAMERA_OFFSET_MM
+    : board
+      ? BOARD_CAMERA_OFFSET_MM
+      : box
+        ? BOX_CAMERA_OFFSET_MM
+        : CAMERA_OFFSET_MM;
 
   /* Posición inicial estimada (aspecto 1); ViewerCameraFit la corrige con el
    * aspecto real del contenedor antes del primer frame visible. */
@@ -449,7 +470,33 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
       <pointLight position={[0, 40, 170]} intensity={250} distance={600} color="#ffd9a0" />
 
       <group ref={groupRef} rotation={groupRotation}>
-        {board ? (
+        {matebox ? (
+          <MateBoxProductView
+            product={matebox}
+            boxColor={mateboxConfig.boxColor}
+            handleColor={mateboxConfig.handleColor}
+            mode={mateboxConfig.mode}
+            posX={mateboxConfig.posX}
+            posY={mateboxConfig.posY}
+            burnIntensity={mateboxConfig.burnIntensity}
+            scalePct={layer.variant?.scalePct ?? matebox.matebox.defaultScalePct}
+            asset={layer.asset}
+            fade={
+              fadeLayer?.asset && fadeLayer.variant
+                ? {
+                    asset: fadeLayer.asset,
+                    mode: mateboxConfig.mode,
+                    boxColor: mateboxConfig.boxColor,
+                    scalePct: fadeLayer.variant.scalePct,
+                    posX: mateboxConfig.posX,
+                    posY: mateboxConfig.posY,
+                    burnIntensity: mateboxConfig.burnIntensity,
+                    alpha: fadeLayer.alpha,
+                  }
+                : null
+            }
+          />
+        ) : board ? (
           <BoardProductView
             product={board}
             wood={boardConfig.wood}
@@ -548,8 +595,9 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
         <meshBasicMaterial color="#0b0b0d" toneMapped={false} />
       </mesh>
 
-      {/* La tabla no gira sola: el visor queda quieto para leer el grabado. */}
-      <ViewerSpin enabled={spinning && !board} groupRef={groupRef} />
+      {/* La tabla y la caja bolsa no giran solas: el visor queda quieto para
+          leer el grabado. */}
+      <ViewerSpin enabled={spinning && !board && !matebox} groupRef={groupRef} />
       <ViewerCameraFit
         sphereRadiusMm={framing.sphereRadiusMm}
         targetY={framing.targetY}

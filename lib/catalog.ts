@@ -17,9 +17,9 @@
  * alto total, como su prototipo `mate_acero_inoxidable_3d.html`).
  * ============================================================================ */
 
-export const CATALOG_VERSION = 9;
+export const CATALOG_VERSION = 10;
 
-export type ProductFamily = 'mate' | 'thermo' | 'box' | 'board';
+export type ProductFamily = 'mate' | 'thermo' | 'box' | 'board' | 'matebox';
 
 export type ProductCategoryId =
   | 'mates'
@@ -214,6 +214,26 @@ export interface BoardSpec {
   dimensionsLabel: string;
 }
 
+/**
+ * Contrato geométrico de la Caja Bolsa Mate 15×15×15, en mm desde la base
+ * apoyada en Y=0. El cubo es de 150 mm y el diseño vive ÚNICAMENTE en la cara
+ * frontal (134 × 134 mm útiles, margen uniforme de 8 mm por lado).
+ */
+export interface MateBoxSpec {
+  widthMm: number;
+  depthMm: number;
+  heightMm: number;
+  /** Área imprimible de la cara frontal (sin el margen de seguridad). */
+  printWidthMm: number;
+  printHeightMm: number;
+  /** Margen uniforme del área útil: (150 − 134) / 2 = 8 mm. */
+  printMarginMm: number;
+  defaultScalePct: number;
+  minScalePct: number;
+  maxScalePct: number;
+  dimensionsLabel: string;
+}
+
 export interface CatalogProductBase {
   id: MateModelId;
   label: string;
@@ -248,7 +268,18 @@ export interface BoardProduct extends CatalogProductBase {
   board: BoardSpec;
 }
 
-export type CatalogProduct = MateProduct | ThermoProduct | BoxProduct | BoardProduct;
+export interface MateBoxProduct extends CatalogProductBase {
+  family: 'matebox';
+  category: 'cajas';
+  matebox: MateBoxSpec;
+}
+
+export type CatalogProduct =
+  | MateProduct
+  | ThermoProduct
+  | BoxProduct
+  | BoardProduct
+  | MateBoxProduct;
 
 export interface MateCatalog {
   catalogVersion: number;
@@ -854,6 +885,34 @@ export const BOARD_SPEC: BoardSpec = {
   dimensionsLabel: '580 × 360 × 35 mm',
 };
 
+/* -------------------------------------------------------------------------- */
+/* Caja Bolsa Mate 15×15×15                                                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Medidas del prototipo `caja_mate_15x15x15_3d.html` (1 unidad = 10 mm): cubo
+ * de 15 u = 150 mm. La zona segura del prototipo (0.055–0.945 de la cara)
+ * deja 8 mm por lado ⇒ área útil de 134 × 134 mm.
+ */
+export const MATEBOX_MM_PER_UNIT = 10;
+
+const MATEBOX_UNIT = {
+  size: 15,
+} as const;
+
+export const MATEBOX_SPEC: MateBoxSpec = {
+  widthMm: MATEBOX_UNIT.size * MATEBOX_MM_PER_UNIT,
+  depthMm: MATEBOX_UNIT.size * MATEBOX_MM_PER_UNIT,
+  heightMm: MATEBOX_UNIT.size * MATEBOX_MM_PER_UNIT,
+  printWidthMm: 134,
+  printHeightMm: 134,
+  printMarginMm: 8,
+  defaultScalePct: 50,
+  minScalePct: 12,
+  maxScalePct: 100,
+  dimensionsLabel: '150 × 150 × 150 mm',
+};
+
 const RAW_CATALOG: MateCatalog = {
   catalogVersion: CATALOG_VERSION,
   products: [
@@ -955,6 +1014,15 @@ const RAW_CATALOG: MateCatalog = {
       family: 'board',
       category: 'tablas',
       board: BOARD_SPEC,
+    },
+    {
+      id: 'caja-bolsa-mate-15x15x15',
+      label: 'Caja Bolsa Mate 15×15×15',
+      description: 'Cubo de cartón, manija de tela y grabado o sticker al frente',
+      pro: false,
+      family: 'matebox',
+      category: 'cajas',
+      matebox: MATEBOX_SPEC,
     },
   ],
 };
@@ -1073,6 +1141,32 @@ function isValidBoardProduct(p: BoardProduct): boolean {
   );
 }
 
+function isValidMateBoxProduct(p: MateBoxProduct): boolean {
+  const b = p.matebox;
+  if (!b || typeof b !== 'object') return false;
+  // El área útil debe quedar exactamente centrada: margen × 2 + área = lado.
+  return (
+    isPositiveNumber(b.widthMm) &&
+    isPositiveNumber(b.depthMm) &&
+    isPositiveNumber(b.heightMm) &&
+    isPositiveNumber(b.printWidthMm) &&
+    isPositiveNumber(b.printHeightMm) &&
+    b.printWidthMm <= b.widthMm &&
+    b.printHeightMm <= b.heightMm &&
+    b.printMarginMm > 0 &&
+    Math.abs(b.printWidthMm + 2 * b.printMarginMm - b.widthMm) < 0.01 &&
+    Math.abs(b.printHeightMm + 2 * b.printMarginMm - b.heightMm) < 0.01 &&
+    isPositiveNumber(b.minScalePct) &&
+    isPositiveNumber(b.maxScalePct) &&
+    b.maxScalePct > b.minScalePct &&
+    isPositiveNumber(b.defaultScalePct) &&
+    b.defaultScalePct >= b.minScalePct &&
+    b.defaultScalePct <= b.maxScalePct &&
+    typeof b.dimensionsLabel === 'string' &&
+    b.dimensionsLabel.trim().length > 0
+  );
+}
+
 function isValidProduct(p: unknown): p is CatalogProduct {
   if (typeof p !== 'object' || p === null) return false;
   const prod = p as Partial<CatalogProduct>;
@@ -1082,6 +1176,7 @@ function isValidProduct(p: unknown): p is CatalogProduct {
   if (prod.family === 'thermo') return isValidThermoProduct(prod as ThermoProduct);
   if (prod.family === 'box') return isValidBoxProduct(prod as BoxProduct);
   if (prod.family === 'board') return isValidBoardProduct(prod as BoardProduct);
+  if (prod.family === 'matebox') return isValidMateBoxProduct(prod as MateBoxProduct);
   return false;
 }
 
@@ -1132,6 +1227,10 @@ export function isBoardProduct(p: CatalogProduct): p is BoardProduct {
   return p.family === 'board';
 }
 
+export function isMateBoxProduct(p: CatalogProduct): p is MateBoxProduct {
+  return p.family === 'matebox';
+}
+
 /** Producto de cualquier familia. Fallback del catálogo: camionero. */
 export function getCatalogProduct(id: MateModelId): CatalogProduct | null {
   return CATALOG.find((p) => p.id === id) ?? null;
@@ -1156,6 +1255,7 @@ export const ACERO_MATE_MODEL_ID = 'mate-acero-inoxidable';
 export const QUENCHER_MODEL_ID = 'vaso-quencher-40oz';
 export const BOX_MODEL_ID = 'caja-presentacion-matera';
 export const BOARD_MODEL_ID = 'tabla-asado';
+export const MATEBOX_MODEL_ID = 'caja-bolsa-mate-15x15x15';
 
 /**
  * Resuelve cualquier producto del catálogo. Un id de termo devuelve el termo;
@@ -1191,6 +1291,12 @@ export function resolveBoardProduct(id: string | null | undefined): BoardProduct
   const p = getCatalogProduct(id ?? '');
   if (p && isBoardProduct(p)) return p;
   return getCatalogProduct(BOARD_MODEL_ID) as BoardProduct;
+}
+
+export function resolveMateBoxProduct(id: string | null | undefined): MateBoxProduct {
+  const p = getCatalogProduct(id ?? '');
+  if (p && isMateBoxProduct(p)) return p;
+  return getCatalogProduct(MATEBOX_MODEL_ID) as MateBoxProduct;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1548,6 +1654,70 @@ function boardSilhouette(product: BoardProduct, width: number, height: number, p
   return { path, viewBox: `0 0 ${width} ${height}`, usedWidthPx: drawW };
 }
 
+/** Caja bolsa vista de frente: cubo, solapas, tapa y manija de tela. */
+function mateboxSilhouette(
+  product: MateBoxProduct,
+  width: number,
+  height: number,
+  pad: number,
+): Silhouette {
+  const b = product.matebox;
+  const usableW = width - pad * 2;
+  const usableH = height - pad * 2;
+  // Manija del prototipo: arco hasta 62 mm sobre la cara superior.
+  const handleRiseMm = 62;
+  const visualTopMm = b.heightMm + handleRiseMm;
+  const visualWidthMm = b.widthMm + 2 * 3;
+  const scale = Math.min(usableW / visualWidthMm, usableH / visualTopMm);
+  const cx = width / 2;
+  const baseY = height - pad;
+  const xPx = (x: number) => cx + x * scale;
+  const yPx = (y: number) => baseY - y * scale;
+
+  const half = b.widthMm / 2;
+  const lidHalf = half + 1.25;
+  const flapHalf = half + 2.4;
+  const lidTop = b.heightMm + 1.8;
+  const attach = 41;
+  const top = b.heightMm + handleRiseMm;
+
+  const body = [
+    `M ${xPx(-flapHalf).toFixed(2)},${yPx(0).toFixed(2)}`,
+    `L ${xPx(flapHalf).toFixed(2)},${yPx(0).toFixed(2)}`,
+    `L ${xPx(flapHalf).toFixed(2)},${yPx(b.heightMm - 3).toFixed(2)}`,
+    `L ${xPx(lidHalf).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
+    `L ${xPx(lidHalf).toFixed(2)},${yPx(lidTop).toFixed(2)}`,
+    `L ${xPx(-lidHalf).toFixed(2)},${yPx(lidTop).toFixed(2)}`,
+    `L ${xPx(-lidHalf).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
+    `L ${xPx(-flapHalf).toFixed(2)},${yPx(b.heightMm - 3).toFixed(2)}`,
+    'Z',
+  ].join(' ');
+
+  const handle = [
+    `M ${xPx(-attach).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
+    `C ${xPx(-attach - 2).toFixed(2)},${yPx(b.heightMm + 34).toFixed(2)}`,
+    `${xPx(-24).toFixed(2)},${yPx(top).toFixed(2)}`,
+    `${xPx(0).toFixed(2)},${yPx(top).toFixed(2)}`,
+    `C ${xPx(24).toFixed(2)},${yPx(top).toFixed(2)}`,
+    `${xPx(attach + 2).toFixed(2)},${yPx(b.heightMm + 34).toFixed(2)}`,
+    `${xPx(attach).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
+    `L ${xPx(attach - 3).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
+    `C ${xPx(attach - 4).toFixed(2)},${yPx(b.heightMm + 30).toFixed(2)}`,
+    `${xPx(21).toFixed(2)},${yPx(top - 4).toFixed(2)}`,
+    `${xPx(0).toFixed(2)},${yPx(top - 4).toFixed(2)}`,
+    `C ${xPx(-21).toFixed(2)},${yPx(top - 4).toFixed(2)}`,
+    `${xPx(-attach + 4).toFixed(2)},${yPx(b.heightMm + 30).toFixed(2)}`,
+    `${xPx(-attach + 3).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
+    'Z',
+  ].join(' ');
+
+  return {
+    path: `${body} ${handle}`,
+    viewBox: `0 0 ${width} ${height}`,
+    usedWidthPx: visualWidthMm * scale,
+  };
+}
+
 export function silhouetteOf(
   product: CatalogProduct,
   { width = 64, height = 80, pad = 6 }: { width?: number; height?: number; pad?: number } = {},
@@ -1555,6 +1725,7 @@ export function silhouetteOf(
   if (isThermoProduct(product)) return thermoSilhouette(product, width, height, pad);
   if (isBoxProduct(product)) return boxSilhouette(product, width, height, pad);
   if (isBoardProduct(product)) return boardSilhouette(product, width, height, pad);
+  if (isMateBoxProduct(product)) return mateboxSilhouette(product, width, height, pad);
 
   const shape = product.shape;
   const usableW = width - pad * 2;

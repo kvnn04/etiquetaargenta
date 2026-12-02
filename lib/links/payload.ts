@@ -26,10 +26,12 @@ import { normalizeThermoScale, normalizeThermoScaleFor, type ThermoFinish } from
 import {
   isBoardProduct,
   isBoxProduct,
+  isMateBoxProduct,
   isThermoProduct,
   resolveProduct,
   type BoardSpec,
   type BoxSpec,
+  type MateBoxSpec,
   type ThermoSpec,
 } from '@/lib/catalog';
 import {
@@ -44,8 +46,14 @@ import {
   normalizeBoxScaleFor,
   type BoxTint,
 } from '@/lib/box';
+import {
+  MATEBOX_DEFAULT_SCALE_PCT,
+  normalizeMateBoxScale,
+  normalizeMateBoxScaleFor,
+  type MateBoxMode,
+} from '@/lib/matebox';
 
-export type LinkProductFamily = 'mate' | 'thermo' | 'box' | 'board';
+export type LinkProductFamily = 'mate' | 'thermo' | 'box' | 'board' | 'matebox';
 
 /** Bloque de configuración propia del termo congelada en el link. */
 export interface LinkThermoConfigBlock {
@@ -64,6 +72,16 @@ export interface LinkBoxConfigBlock {
 /** Bloque de configuración propia de la tabla congelada en el link. */
 export interface LinkBoardConfigBlock {
   wood: BoardWoodId;
+  posX: number;
+  posY: number;
+  burnIntensity: number;
+}
+
+/** Bloque de configuración propia de la Caja Bolsa Mate congelada en el link. */
+export interface LinkMateBoxConfigBlock {
+  boxColor: string;
+  handleColor: string;
+  mode: MateBoxMode;
   posX: number;
   posY: number;
   burnIntensity: number;
@@ -133,6 +151,8 @@ export interface LinkMateConfigBlock {
   box?: LinkBoxConfigBlock | null;
   /** Estado propio de la tabla congelado (null/ausente en otras familias). */
   board?: LinkBoardConfigBlock | null;
+  /** Estado propio de la Caja Bolsa Mate (null/ausente en otras familias). */
+  matebox?: LinkMateBoxConfigBlock | null;
 }
 
 /** Variante SERIALIZADA (R4): fracción y módulo 360. */
@@ -191,9 +211,19 @@ export function scaleFractionFromPct(
   spec?: ThermoSpec | null,
   boxSpec?: BoxSpec | null,
   boardSpec?: BoardSpec | null,
+  mateboxSpec?: MateBoxSpec | null,
 ): number {
   let v: number;
-  if (family === 'board') {
+  if (family === 'matebox') {
+    v =
+      typeof pct === 'number' && Number.isFinite(pct)
+        ? mateboxSpec
+          ? normalizeMateBoxScaleFor(mateboxSpec, pct)
+          : normalizeMateBoxScale(pct)
+        : mateboxSpec
+          ? mateboxSpec.defaultScalePct
+          : MATEBOX_DEFAULT_SCALE_PCT;
+  } else if (family === 'board') {
     v =
       typeof pct === 'number' && Number.isFinite(pct)
         ? boardSpec
@@ -269,29 +299,38 @@ export function buildPublishVariant(design: {
   boxSpec?: BoxSpec | null;
   /** Spec de la tabla: default/rango propios (45 %, [10,100]). */
   boardSpec?: BoardSpec | null;
+  /** Spec de la caja bolsa: default/rango propios (50 %, [12,100]). */
+  mateboxSpec?: MateBoxSpec | null;
   /** Caja: true ⇒ el archivo admite tinte (SVG o imagen). */
   tintApplies?: boolean;
 }): LinkVariantDraft {
   const scalePct =
-    design.family === 'board'
-      ? design.boardSpec
-        ? normalizeBoardScaleFor(design.boardSpec, design.scale)
-        : normalizeBoardScale(design.scale)
-      : design.family === 'box'
-        ? design.boxSpec
-          ? normalizeBoxScaleFor(design.boxSpec, design.scale)
-          : normalizeBoxScale(design.scale)
-        : design.family === 'thermo'
-          ? design.spec
-            ? normalizeThermoScaleFor(design.spec, design.scale)
-            : normalizeThermoScale(design.scale)
-          : normalizeScale(design.scale);
+    design.family === 'matebox'
+      ? design.mateboxSpec
+        ? normalizeMateBoxScaleFor(design.mateboxSpec, design.scale)
+        : normalizeMateBoxScale(design.scale)
+      : design.family === 'board'
+        ? design.boardSpec
+          ? normalizeBoardScaleFor(design.boardSpec, design.scale)
+          : normalizeBoardScale(design.scale)
+        : design.family === 'box'
+          ? design.boxSpec
+            ? normalizeBoxScaleFor(design.boxSpec, design.scale)
+            : normalizeBoxScale(design.scale)
+          : design.family === 'thermo'
+            ? design.spec
+              ? normalizeThermoScaleFor(design.spec, design.scale)
+              : normalizeThermoScale(design.scale)
+            : normalizeScale(design.scale);
   return {
     id: 'A',
     label: SINGLE_PUBLISH_VARIANT_LABEL,
     scalePct,
     rotationDeg: rotationDegPayload(design.rotation),
-    mirror: design.family === 'box' || design.family === 'board' ? false : Boolean(design.mirror),
+    mirror:
+      design.family === 'box' || design.family === 'board' || design.family === 'matebox'
+        ? false
+        : Boolean(design.mirror),
     tintApplies: design.family === 'box' ? Boolean(design.tintApplies) : undefined,
   };
 }
@@ -313,6 +352,7 @@ export function buildLinkPayload(input: {
   const spec = product && isThermoProduct(product) ? product.thermo : null;
   const boxSpec = product && isBoxProduct(product) ? product.box : null;
   const boardSpec = product && isBoardProduct(product) ? product.board : null;
+  const mateboxSpec = product && isMateBoxProduct(product) ? product.matebox : null;
   return {
     schemaVersion: LINK_SCHEMA_VERSION,
     linkId: input.linkId,
@@ -324,9 +364,10 @@ export function buildLinkPayload(input: {
       id: v.id,
       label: normalizeVariantLabel(v.label),
       assetUrl: input.assetUrl,
-      scale: scaleFractionFromPct(v.scalePct, family, spec, boxSpec, boardSpec),
+      scale: scaleFractionFromPct(v.scalePct, family, spec, boxSpec, boardSpec, mateboxSpec),
       rotation: rotationDegPayload(v.rotationDeg),
-      mirror: family === 'box' || family === 'board' ? false : v.mirror,
+      mirror:
+        family === 'box' || family === 'board' || family === 'matebox' ? false : v.mirror,
       tintApplies: family === 'box' ? Boolean(v.tintApplies) : undefined,
       risk: input.riskByVariant?.[v.id] ?? null,
     })),
@@ -359,6 +400,7 @@ export function normalizeVariantRows(
   spec?: ThermoSpec | null,
   boxSpec?: BoxSpec | null,
   boardSpec?: BoardSpec | null,
+  mateboxSpec?: MateBoxSpec | null,
 ): StoredVariantRow[] {
   if (!Array.isArray(raw)) return [];
   const rows: StoredVariantRow[] = [];
@@ -368,25 +410,32 @@ export function normalizeVariantRows(
     if (!isLinkVariantId(candidate.id) || seen.has(candidate.id)) continue;
     seen.add(candidate.id);
     const scalePct =
-      family === 'board'
-        ? boardSpec
-          ? normalizeBoardScaleFor(boardSpec, candidate.scalePct)
-          : normalizeBoardScale(candidate.scalePct)
-        : family === 'box'
-          ? boxSpec
-            ? normalizeBoxScaleFor(boxSpec, candidate.scalePct)
-            : normalizeBoxScale(candidate.scalePct)
-          : family === 'thermo'
-            ? spec
-              ? normalizeThermoScaleFor(spec, candidate.scalePct)
-              : normalizeThermoScale(candidate.scalePct)
-            : normalizeScale(candidate.scalePct);
+      family === 'matebox'
+        ? mateboxSpec
+          ? normalizeMateBoxScaleFor(mateboxSpec, candidate.scalePct)
+          : normalizeMateBoxScale(candidate.scalePct)
+        : family === 'board'
+          ? boardSpec
+            ? normalizeBoardScaleFor(boardSpec, candidate.scalePct)
+            : normalizeBoardScale(candidate.scalePct)
+          : family === 'box'
+            ? boxSpec
+              ? normalizeBoxScaleFor(boxSpec, candidate.scalePct)
+              : normalizeBoxScale(candidate.scalePct)
+            : family === 'thermo'
+              ? spec
+                ? normalizeThermoScaleFor(spec, candidate.scalePct)
+                : normalizeThermoScale(candidate.scalePct)
+              : normalizeScale(candidate.scalePct);
     rows.push({
       id: candidate.id as LinkVariantId,
       label: normalizeVariantLabel(candidate.label),
       scalePct,
       rotationDeg: rotationDegPayload(candidate.rotationDeg),
-      mirror: family === 'box' || family === 'board' ? false : Boolean(candidate.mirror),
+      mirror:
+        family === 'box' || family === 'board' || family === 'matebox'
+          ? false
+          : Boolean(candidate.mirror),
       tintApplies: family === 'box' ? candidate.tintApplies === true : undefined,
       included: Boolean(candidate.included),
     });

@@ -20,10 +20,11 @@ import {
   type Plan,
 } from '@/lib/permissions';
 import { resolveBranding } from '@/lib/branding';
-import { isBoardProduct, isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { boxAssetAspect } from '@/lib/compose-box-print';
 import { boardAssetAspect } from '@/lib/compose-board-print';
+import { mateBoxAssetAspect } from '@/lib/compose-matebox-print';
 import { overflowBannerText, type OverflowCheck } from '@/lib/overflow';
 import { captureFichaSnapshot, currentOverflowCheck } from '@/lib/quote/snapshot';
 import TopBar from '@/components/editor/top-bar';
@@ -37,6 +38,7 @@ import ColorPickerCard from '@/components/studio/color-picker-card';
 import ThermoColorCard from '@/components/studio/thermo-color-card';
 import BoxColorCard from '@/components/studio/box-color-card';
 import BoardWoodCard from '@/components/studio/board-wood-card';
+import MateBoxCard from '@/components/studio/matebox-card';
 import DesignCard from '@/components/studio/design-card';
 import VariantsCard from '@/components/links/variants-card';
 import LinkModal from '@/components/links/link-modal';
@@ -221,6 +223,7 @@ export default function EditorShell({
   const thermo = isThermoProduct(product);
   const box = isBoxProduct(product);
   const board = isBoardProduct(product);
+  const matebox = isMateBoxProduct(product);
   const dirty = useEditorStore((s) => s.dirty);
   const lastSavedAt = useEditorStore((s) => s.lastSavedAt);
   const offlineDraft = useEditorStore((s) => s.offlineDraft);
@@ -402,6 +405,7 @@ export default function EditorShell({
     const activeThermo = isThermoProduct(activeProduct) ? activeProduct : null;
     const activeBox = isBoxProduct(activeProduct) ? activeProduct : null;
     const activeBoard = isBoardProduct(activeProduct) ? activeProduct : null;
+    const activeMateBox = isMateBoxProduct(activeProduct) ? activeProduct : null;
     const brand = resolveBranding(
       {
         brandName: profile.brandName,
@@ -440,6 +444,12 @@ export default function EditorShell({
             aspect: boardAssetAspect(s.designAsset?.canvas ?? null),
           }
         : null,
+      matebox: activeMateBox
+        ? {
+            spec: activeMateBox.matebox,
+            aspect: mateBoxAssetAspect(s.designAsset?.canvas ?? null),
+          }
+        : null,
     });
     /* Hash ligado al contenido VIGENTE (R7): el mismo contrato de captura de
      * la ficha, sin observaciones (la foto no imprime texto). */
@@ -456,13 +466,16 @@ export default function EditorShell({
         thermo: s.thermo,
         box: s.box,
         board: s.board,
+        matebox: s.matebox,
       },
       designAssetPresent: s.designAsset != null,
-      designAspect: activeBoard
-        ? boardAssetAspect(s.designAsset?.canvas ?? null)
-        : activeBox
-          ? boxAssetAspect(s.designAsset?.canvas ?? null)
-          : thermoAssetAspect(s.designAsset?.canvas ?? null),
+      designAspect: activeMateBox
+        ? mateBoxAssetAspect(s.designAsset?.canvas ?? null)
+        : activeBoard
+          ? boardAssetAspect(s.designAsset?.canvas ?? null)
+          : activeBox
+            ? boxAssetAspect(s.designAsset?.canvas ?? null)
+            : thermoAssetAspect(s.designAsset?.canvas ?? null),
       hasProject: s.projectId != null,
       overflow: check,
       inkDegraded: s.inkScanDegraded,
@@ -488,6 +501,7 @@ export default function EditorShell({
           thermo: s.thermo,
           box: s.box,
           board: s.board,
+          matebox: s.matebox,
           boxTintApplies: Boolean(s.designAsset),
         },
         check,
@@ -610,13 +624,17 @@ export default function EditorShell({
                 <p className="mt-1 text-[10px] leading-relaxed text-stone-600">
                   {board
                     ? 'La tabla conserva madera, quemado, posición del grabado y escala al cambiar de producto.'
-                    : box
-                      ? 'La caja conserva color de cartón, tinte y estampado al cambiar de producto.'
-                      : thermo
-                        ? 'El termo, la botella o el mate conservan color, acabado, grabado y posición al cambiar de producto.'
-                        : 'La virola conserva diámetros, guías y grabado al cambiar (R3 de '}
-                  {!thermo && !box && !board && <span className="font-mono">spec_tipo_de_mate</span>}
-                  {!thermo && !box && !board && ').'}
+                    : matebox
+                      ? 'La caja bolsa conserva cartón, manija, modo, posición e intensidad al cambiar de producto.'
+                      : box
+                        ? 'La caja conserva color de cartón, tinte y estampado al cambiar de producto.'
+                        : thermo
+                          ? 'El termo, la botella o el mate conservan color, acabado, grabado y posición al cambiar de producto.'
+                          : 'La virola conserva diámetros, guías y grabado al cambiar (R3 de '}
+                  {!thermo && !box && !board && !matebox && (
+                    <span className="font-mono">spec_tipo_de_mate</span>
+                  )}
+                  {!thermo && !box && !board && !matebox && ').'}
                 </p>
               </div>
               <SaveChip dirty={dirty} lastSavedAt={lastSavedAt} />
@@ -639,12 +657,14 @@ export default function EditorShell({
 
           {/* SEGUNDA tarjeta (§4 spec_tecnica_geometrica): Medidas y Geometría.
               El termo es 1 L con medidas fijas: no muestra la virola. */}
-          {!thermo && !box && !board && <DimensionsCard />}
+          {!thermo && !box && !board && !matebox && <DimensionsCard />}
 
           {/* TERCERA tarjeta (§5 spec_seleccion_de_color): Materiales y Acabados.
               El termo, la caja y la tabla tienen paleta propia. */}
           {board ? (
             <BoardWoodCard />
+          ) : matebox ? (
+            <MateBoxCard />
           ) : box ? (
             <BoxColorCard />
           ) : thermo ? (

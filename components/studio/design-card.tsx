@@ -66,6 +66,7 @@ import {
   isBoardProduct,
   isBottleGeometry,
   isBoxProduct,
+  isMateBoxProduct,
   isMateThermoGeometry,
   isQuencherGeometry,
   isThermoProduct,
@@ -100,6 +101,14 @@ import {
 } from '@/lib/thermo';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { boardAssetAspect } from '@/lib/compose-board-print';
+import { mateBoxAssetAspect } from '@/lib/compose-matebox-print';
+import {
+  evaluateMateBoxOverflow,
+  formatMateBoxScaleLabel,
+  MATEBOX_SCALE_STEP_PCT,
+  mateBoxOverflowText,
+  normalizeMateBoxScaleFor,
+} from '@/lib/matebox';
 import {
   applyMagnet,
   loadSnapMagnetDefault,
@@ -127,7 +136,7 @@ import {
   rasterizeDesignFile,
 } from '@/lib/design-raster';
 
-const FILE_ACCEPT = 'image/svg+xml,image/png,.svg,.png'; // R8: SVG/PNG
+const FILE_ACCEPT = 'image/svg+xml,image/png,image/webp,.svg,.png,.webp'; // R8 + WebP de la caja bolsa
 
 /** R4 pos 5/§4: umbral visual "grave" del banner ámbar→rojo (nota anotada:
  *  la spec pide los dos tonos sin fijar el corte; 2 mm ≈ grabado deformado
@@ -153,6 +162,7 @@ export default function DesignCard() {
   const thermoInvert = useEditorStore((s) => s.thermo.invert);
   const setThermoOffset = useEditorStore((s) => s.setThermoOffset);
   const setThermoInvert = useEditorStore((s) => s.setThermoInvert);
+  const setMateBoxMode = useEditorStore((s) => s.setMateBoxMode);
   const designAsset = useEditorStore((s) => s.designAsset);
   const loadDesignAsset = useEditorStore((s) => s.loadDesignAsset);
   const inkEnvelope = useEditorStore((s) => s.inkEnvelope);
@@ -167,6 +177,8 @@ export default function DesignCard() {
   const boxSpec = boxProduct?.box ?? null;
   const boardProduct = isBoardProduct(product) ? product : null;
   const boardSpec = boardProduct?.board ?? null;
+  const mateboxProduct = isMateBoxProduct(product) ? product : null;
+  const mateboxSpec = mateboxProduct?.matebox ?? null;
   const isBottle = thermoSpec ? isBottleGeometry(thermoSpec.geometry) : false;
   const isMateThermo = thermoSpec ? isMateThermoGeometry(thermoSpec.geometry) : false;
   const isQuencher = thermoSpec ? isQuencherGeometry(thermoSpec.geometry) : false;
@@ -179,10 +191,12 @@ export default function DesignCard() {
         : 'el termo';
   const aspect = useMemo(
     () =>
-      boardSpec
-        ? boardAssetAspect(designAsset?.canvas ?? null)
-        : thermoAssetAspect(designAsset?.canvas ?? null),
-    [boardSpec, designAsset],
+      mateboxSpec
+        ? mateBoxAssetAspect(designAsset?.canvas ?? null)
+        : boardSpec
+          ? boardAssetAspect(designAsset?.canvas ?? null)
+          : thermoAssetAspect(designAsset?.canvas ?? null),
+    [mateboxSpec, boardSpec, designAsset],
   );
   const angleBounds = useMemo(
     () => (thermoSpec ? thermoAngleBounds(thermoSpec, scale, aspect) : null),
@@ -199,23 +213,35 @@ export default function DesignCard() {
     ? String(Math.round(continuousRotation * 2) / 2)
     : fmtAngle(rotation);
   const scaleMin =
-    boardSpec?.minScalePct ?? boxSpec?.minScalePct ?? thermoSpec?.minScalePct ?? SCALE_RANGE.min;
+    mateboxSpec?.minScalePct ??
+    boardSpec?.minScalePct ??
+    boxSpec?.minScalePct ??
+    thermoSpec?.minScalePct ??
+    SCALE_RANGE.min;
   const scaleMax =
-    boardSpec?.maxScalePct ?? boxSpec?.maxScalePct ?? thermoSpec?.maxScalePct ?? SCALE_RANGE.max;
-  const scaleStep = boardSpec
-    ? BOARD_SCALE_STEP_PCT
-    : boxSpec
-      ? BOX_SCALE_STEP_PCT
-      : thermoSpec
-        ? THERMO_SCALE_STEP_PCT
-        : SCALE_STEP_PCT;
-  const scaleLabel = boardSpec
-    ? formatBoardScaleLabel(scale)
-    : boxSpec
-      ? formatBoxScaleLabel(scale)
-      : thermoSpec
-        ? formatThermoScaleLabel(scale)
-        : formatScaleLabel(normalizeScale(scale));
+    mateboxSpec?.maxScalePct ??
+    boardSpec?.maxScalePct ??
+    boxSpec?.maxScalePct ??
+    thermoSpec?.maxScalePct ??
+    SCALE_RANGE.max;
+  const scaleStep = mateboxSpec
+    ? MATEBOX_SCALE_STEP_PCT
+    : boardSpec
+      ? BOARD_SCALE_STEP_PCT
+      : boxSpec
+        ? BOX_SCALE_STEP_PCT
+        : thermoSpec
+          ? THERMO_SCALE_STEP_PCT
+          : SCALE_STEP_PCT;
+  const scaleLabel = mateboxSpec
+    ? formatMateBoxScaleLabel(scale)
+    : boardSpec
+      ? formatBoardScaleLabel(scale)
+      : boxSpec
+        ? formatBoxScaleLabel(scale)
+        : thermoSpec
+          ? formatThermoScaleLabel(scale)
+          : formatScaleLabel(normalizeScale(scale));
 
   /* R4/§5: imán SOLO de dispositivo — se lee tras hidratar (el SSR no tiene
    * localStorage; default ON evita mismatch de hidratación). */
@@ -253,7 +279,16 @@ export default function DesignCard() {
    * (el termo no la usa). Al volver a un mate se mide una vez: sin esto el
    * chequeo de margen quedaría en "midiendo" y el export no confirmaría. */
   useEffect(() => {
-    if (thermoSpec || boxSpec || boardSpec || !designAsset || inkEnvelope || inkScanDegraded) return;
+    if (
+      thermoSpec ||
+      boxSpec ||
+      boardSpec ||
+      mateboxSpec ||
+      !designAsset ||
+      inkEnvelope ||
+      inkScanDegraded
+    )
+      return;
     try {
       setInkEnvelope(measureInkEnvelopeMm(designAsset.canvas, designAsset.baseSideMm));
       setInkScanDegraded(false);
@@ -265,6 +300,7 @@ export default function DesignCard() {
     thermoSpec,
     boxSpec,
     boardSpec,
+    mateboxSpec,
     designAsset,
     inkEnvelope,
     inkScanDegraded,
@@ -310,13 +346,15 @@ export default function DesignCard() {
 
   /* R8 escala: mismo patrón WYSIWYG del ángulo — clamp por FAMILIA paso 0.5%. */
   function applyScale(value: number): void {
-    const normalized = boardSpec
-      ? normalizeBoardScaleFor(boardSpec, value)
-      : boxSpec
-        ? normalizeBoxScaleFor(boxSpec, value)
-        : thermoSpec
-          ? normalizeThermoScaleFor(thermoSpec, value)
-          : normalizeScale(value);
+    const normalized = mateboxSpec
+      ? normalizeMateBoxScaleFor(mateboxSpec, value)
+      : boardSpec
+        ? normalizeBoardScaleFor(boardSpec, value)
+        : boxSpec
+          ? normalizeBoxScaleFor(boxSpec, value)
+          : thermoSpec
+            ? normalizeThermoScaleFor(thermoSpec, value)
+            : normalizeScale(value);
     setDesignScale(normalized);
     if (thermoSpec) {
       // El ancho del diseño cambia con la escala: re-clamp del arco libre.
@@ -359,19 +397,22 @@ export default function DesignCard() {
         canvas,
         name: file.name,
         kind: designKindOf(file),
-        // La caja congela su base al ancho imprimible de la tapa (264 mm);
-        // la tabla, al ancho del área interior.
-        baseSideMm: boardSpec
-          ? boardSpec.innerWidthMm
-          : boxSpec
-            ? boxSpec.printWidthMm
-            : extDiameter,
+        // La caja bolsa congela su base al ancho del área frontal (134 mm);
+        // la caja clásica a la tapa (264 mm); la tabla, al área interior.
+        baseSideMm: mateboxSpec
+          ? mateboxSpec.printWidthMm
+          : boardSpec
+            ? boardSpec.innerWidthMm
+            : boxSpec
+              ? boxSpec.printWidthMm
+              : extDiameter,
       };
       loadDesignAsset(asset);
-      if (thermoSpec || boxSpec || boardSpec) {
-        /* Ni el termo, ni la caja ni la tabla usan la envolvente polar del
-         * anillo: el termo mide su zona lateral, la caja la tapa y la tabla el
-         * área interior plana. */
+      // Prototipo: PNG/WebP entran directo en Sticker Color; SVG conserva el modo.
+      if (mateboxSpec && designKindOf(file) !== 'svg') setMateBoxMode('sticker');
+      if (thermoSpec || boxSpec || boardSpec || mateboxSpec) {
+        /* Ni el termo, ni la caja, ni la tabla ni la caja bolsa usan la
+         * envolvente polar del anillo: cada una mide su propia zona plana. */
         setInkEnvelope(null);
         setInkScanDegraded(false);
       } else {
@@ -403,12 +444,17 @@ export default function DesignCard() {
   /* Feedback de imán (§4): el preset "enganchado" se marca; con imán OFF los
    * marcadores quedan neutros. En el termo los presets son los bordes y el
    * centro del arco libre (la manija no se puede tapar). */
-  const snapped = thermoSpec || boxSpec || boardSpec ? null : magnetSnappedPreset(rotation, snapMagnet);
-  const rotationPresets = boardSpec
-    ? BOARD_ROTATION_PRESETS
-    : boxSpec
-      ? BOX_ROTATION_PRESETS
-      : thermoSpec && angleBounds
+  const snapped =
+    thermoSpec || boxSpec || boardSpec || mateboxSpec
+      ? null
+      : magnetSnappedPreset(rotation, snapMagnet);
+  const rotationPresets = mateboxSpec
+    ? []
+    : boardSpec
+      ? BOARD_ROTATION_PRESETS
+      : boxSpec
+        ? BOX_ROTATION_PRESETS
+        : thermoSpec && angleBounds
         ? [
         {
           angle: angleBounds.minDeg,
@@ -436,17 +482,19 @@ export default function DesignCard() {
   /* La botella no tiene manija: sus presets acompañan el frente fijo (el
    * default del prototipo es 72 %). Los mates térmicos usan 50/65/100; los
    * termos conservan 25/45/70/100. */
-  const scalePresets = boardSpec
-    ? [25, 45, 75, 100]
-    : boxSpec
-      ? [50, 85, 100]
-      : thermoSpec
-        ? isMateThermo
-          ? [50, 65, 100]
-          : isBottle
-            ? [50, 72, 100]
-            : [25, 45, 70, 100]
-        : SCALE_PRESETS.map((p) => p.pct);
+  const scalePresets = mateboxSpec
+    ? [25, 50, 75, 100]
+    : boardSpec
+      ? [25, 45, 75, 100]
+      : boxSpec
+        ? [50, 85, 100]
+        : thermoSpec
+          ? isMateThermo
+            ? [50, 65, 100]
+            : isBottle
+              ? [50, 72, 100]
+              : [25, 45, 70, 100]
+          : SCALE_PRESETS.map((p) => p.pct);
 
   /* ─────── R4/R5/R7 — chequeo, banner y Auto del margen ─────── */
   const rExtMm = extDiameter / 2;
@@ -454,6 +502,12 @@ export default function DesignCard() {
 
   const check = useMemo(() => {
     if (!designAsset) return null;
+    if (mateboxSpec) {
+      return evaluateMateBoxOverflow(mateboxSpec, {
+        scalePct: scale,
+        aspect,
+      });
+    }
     if (boardSpec) {
       return evaluateBoardOverflow(boardSpec, {
         scalePct: scale,
@@ -488,6 +542,7 @@ export default function DesignCard() {
     rIntMm,
     scale,
     rotation,
+    mateboxSpec,
     boxSpec,
     boardSpec,
     thermoSpec,
@@ -511,7 +566,13 @@ export default function DesignCard() {
         </h2>
       </div>
       <p className="text-[10px] leading-relaxed text-stone-600">
-        {boardSpec ? (
+        {mateboxSpec ? (
+          <>
+            Escala y posición del Grabado Láser o Sticker Color — FREE, sin candado. El archivo
+            se usa en sesión; escala, posición y acabado son lo que guarda el proyecto. La caja
+            bolsa no tiene rotación 2D ni espejo.
+          </>
+        ) : boardSpec ? (
           <>
             Rotación y escala del grabado láser — FREE, sin candado. El archivo se usa en sesión;
             rotación, escala y posición son lo que guarda el proyecto. La tabla no tiene espejo.
@@ -584,19 +645,24 @@ export default function DesignCard() {
 
         {!designAsset && !fileError && (
           <p className="text-[10px] leading-relaxed text-stone-600">
-            {boardSpec
-              ? 'Sin diseño: la tabla sale lisa. SVG o PNG con trazado; al cargar se ajusta al área interior de 492 × 272 mm (2.5 % de margen). La posición se ajusta con los sliders X/Y del menú.'
-              : boxSpec
-                ? 'Sin diseño: la tapa sale lisa. SVG o PNG con trazado; al cargar se ajusta al área imprimible de 264 × 164 mm y la vista previa es en vivo en el 3D.'
-                : thermoSpec
-                  ? `Sin diseño: el cuerpo sale liso. SVG o PNG con trazado; al cargar se ajusta a la zona lateral y se puede mover con el dedo sobre ${thermoNoun}.`
-                  : 'Sin diseño: la corona sale lisa. SVG o PNG con trazado tocando el anillo; al cargar se congela el 100 % (R1) y la vista previa es en vivo en el 3D y en el anillo de arriba.'}
+            {mateboxSpec
+              ? 'Sin diseño: la cara frontal sale lisa. SVG, PNG o WebP con trazado; al cargar se ajusta al área frontal de 134 × 134 mm. El modo, los colores y la posición se ajustan en Materiales.'
+              : boardSpec
+                ? 'Sin diseño: la tabla sale lisa. SVG o PNG con trazado; al cargar se ajusta al área interior de 492 × 272 mm (2.5 % de margen). La posición se ajusta con los sliders X/Y del menú.'
+                : boxSpec
+                  ? 'Sin diseño: la tapa sale lisa. SVG o PNG con trazado; al cargar se ajusta al área imprimible de 264 × 164 mm y la vista previa es en vivo en el 3D.'
+                  : thermoSpec
+                    ? `Sin diseño: el cuerpo sale liso. SVG o PNG con trazado; al cargar se ajusta a la zona lateral y se puede mover con el dedo sobre ${thermoNoun}.`
+                    : 'Sin diseño: la corona sale lisa. SVG o PNG con trazado tocando el anillo; al cargar se congela el 100 % (R1) y la vista previa es en vivo en el 3D y en el anillo de arriba.'}
           </p>
         )}
       </section>
 
       <hr className="border-line" />
 
+      {/* La caja bolsa no rota en 2D: su diseño se mueve con X/Y en Materiales. */}
+      {!mateboxSpec && (
+        <>
       {/* ─────── SECCIÓN B — ALINEACIÓN Y ROTACIÓN DEL GRABADO (360°) ─────── */}
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">
@@ -757,7 +823,7 @@ export default function DesignCard() {
 
         {/* Espejo horizontal R2 (spec_rotacion): pipeline Escala→Espejo→Rotación.
             La caja no tiene espejo: su estampado se orienta solo con rotación 2D. */}
-        {!boxSpec && !boardSpec && (
+        {!boxSpec && !boardSpec && !mateboxSpec && (
           <label className="flex cursor-pointer select-none items-center gap-2 text-[11px] text-stone-300">
             <input
               type="checkbox"
@@ -816,16 +882,22 @@ export default function DesignCard() {
       </section>
 
       <hr className="border-line" />
+        </>
+      )}
 
       {/* ─────── SECCIÓN C — TAMAÑO / ESCALA DEL GRABADO (pos 7) ─────── */}
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">
           <p className="text-xs font-bold uppercase tracking-wider text-stone-400">
-            {boxSpec
-              ? 'Tamaño / Escala del Estampado'
-              : 'Tamaño / Escala del Grabado'}
+            {mateboxSpec
+              ? 'Tamaño / Escala del Diseño'
+              : boxSpec
+                ? 'Tamaño / Escala del Estampado'
+                : 'Tamaño / Escala del Grabado'}
           </p>
-          <span className="text-[9px] text-stone-600">paso 0.5% (R8)</span>
+          <span className="text-[9px] text-stone-600">
+            {mateboxSpec ? 'paso 1%' : 'paso 0.5% (R8)'}
+          </span>
         </div>
 
         {/* Badge de estado de margen R5 (§4: junto al banner) */}
@@ -836,22 +908,26 @@ export default function DesignCard() {
             </span>
           ) : overflowing ? (
             <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-300">
-              {boardSpec
-                ? '⚠ Fuera del área interior'
-                : boxSpec
-                  ? '⚠ Fuera del área de la tapa'
-                  : '⚠ Con riesgo de chorreo'}
+              {mateboxSpec
+                ? '⚠ Fuera del área frontal'
+                : boardSpec
+                  ? '⚠ Fuera del área interior'
+                  : boxSpec
+                    ? '⚠ Fuera del área de la tapa'
+                    : '⚠ Con riesgo de chorreo'}
             </span>
           ) : (
             <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-400">
-              {boardSpec
-                ? 'Dentro del área interior'
-                : boxSpec
-                  ? 'Dentro del área de la tapa'
-                  : 'Dentro de zona segura'}
+              {mateboxSpec
+                ? 'Dentro del área frontal'
+                : boardSpec
+                  ? 'Dentro del área interior'
+                  : boxSpec
+                    ? 'Dentro del área de la tapa'
+                    : 'Dentro de zona segura'}
             </span>
           )}
-          {!thermoSpec && !boxSpec && !boardSpec && inkScanDegraded && designAsset && (
+          {!thermoSpec && !boxSpec && !boardSpec && !mateboxSpec && inkScanDegraded && designAsset && (
             <span className="text-[9px] text-amber-300/80">Detección aproximada (§6)</span>
           )}
         </div>
@@ -868,19 +944,28 @@ export default function DesignCard() {
           >
             <span>⚠️</span>
             <span aria-live="polite">
-              {boardSpec
-                ? boardOverflowText(check)
-                : boxSpec
-                  ? boxOverflowText(check)
-                  : thermoSpec
-                    ? thermoOverflowText(check, thermoSpec)
-                    : overflowBannerText(check)}
+              {mateboxSpec
+                ? mateBoxOverflowText(check)
+                : boardSpec
+                  ? boardOverflowText(check)
+                  : boxSpec
+                    ? boxOverflowText(check)
+                    : thermoSpec
+                      ? thermoOverflowText(check, thermoSpec)
+                      : overflowBannerText(check)}
             </span>
           </p>
         )}
 
         <p className="text-[10px] leading-relaxed text-stone-600">
-          {boardSpec ? (
+          {mateboxSpec ? (
+            <>
+              El <span className="text-stone-400">100%</span> es el área frontal completa de 134 ×
+              134 mm (8 mm de margen en los cuatro bordes). El diseño se mueve con los sliders X/Y
+              de Materiales o arrastrándolo sobre la cara. La escala va de {mateboxSpec.minScalePct}
+              % a {mateboxSpec.maxScalePct}%.
+            </>
+          ) : boardSpec ? (
             <>
               El <span className="text-stone-400">100%</span> es el área interior con 2.5 % de
               margen (492 × 272 mm). La rotación se compensa para que el grabado siempre entre en
@@ -916,7 +1001,15 @@ export default function DesignCard() {
             max={scaleMax}
             step={scaleStep}
             value={scale}
-            aria-label={boardSpec ? 'Escala del grabado' : boxSpec ? 'Escala del estampado' : 'Escala del grabado'}
+            aria-label={
+              mateboxSpec
+                ? 'Escala del diseño'
+                : boardSpec
+                  ? 'Escala del grabado'
+                  : boxSpec
+                    ? 'Escala del estampado'
+                    : 'Escala del grabado'
+            }
             onChange={(e) => applyScale(Number(e.target.value))}
             className="w-full accent-gold"
           />
@@ -935,13 +1028,15 @@ export default function DesignCard() {
               if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
             }}
             placeholder={
-              boardSpec
-                ? String(boardSpec.defaultScalePct)
-                : boxSpec
-                  ? String(boxSpec.defaultScalePct)
-                  : thermoSpec
-                    ? String(thermoSpec.defaultScalePct)
-                    : '100'
+              mateboxSpec
+                ? String(mateboxSpec.defaultScalePct)
+                : boardSpec
+                  ? String(boardSpec.defaultScalePct)
+                  : boxSpec
+                    ? String(boxSpec.defaultScalePct)
+                    : thermoSpec
+                      ? String(thermoSpec.defaultScalePct)
+                      : '100'
             }
             maxLength={7}
             spellCheck={false}

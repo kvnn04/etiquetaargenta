@@ -4,7 +4,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { planOf, type ExportsPlan } from '@/lib/exports/ticket-server';
 import { normalizeScale } from '@/lib/overflow';
 import { normalizeThermoConfig, normalizeThermoScale, normalizeThermoScaleFor } from '@/lib/thermo';
-import { isBoardProduct, isBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
 import {
   normalizeBoardConfig,
   normalizeBoardScale,
@@ -15,6 +15,11 @@ import {
   normalizeBoxScale,
   normalizeBoxScaleFor,
 } from '@/lib/box';
+import {
+  normalizeMateBoxConfig,
+  normalizeMateBoxScale,
+  normalizeMateBoxScaleFor,
+} from '@/lib/matebox';
 import {
   PUBLISH_VARIANTS_MAX,
   isLinkVariantId,
@@ -125,6 +130,7 @@ interface ProjectStateRow {
   thermo?: unknown;
   box?: unknown;
   board?: unknown;
+  matebox?: unknown;
 }
 
 function buildMateConfigFromState(state: unknown): LinkMateConfigBlock {
@@ -139,9 +145,11 @@ function buildMateConfigFromState(state: unknown): LinkMateConfigBlock {
   const thermo = isThermoProduct(product);
   const box = isBoxProduct(product);
   const board = isBoardProduct(product);
+  const matebox = isMateBoxProduct(product);
   const thermoConfig = normalizeThermoConfig(s.thermo);
   const boxConfig = normalizeBoxConfig(s.box);
   const boardConfig = normalizeBoardConfig(s.board);
+  const mateboxConfig = normalizeMateBoxConfig(s.matebox);
   return {
     model: product.id, // R4/R8: desconocido ⇒ camionero en el visor
     extDiameter: thermo
@@ -150,14 +158,18 @@ function buildMateConfigFromState(state: unknown): LinkMateConfigBlock {
         ? product.box.widthMm
         : board
           ? product.board.widthMm
-          : num(s.extDiameter, 123),
+          : matebox
+            ? product.matebox.widthMm
+            : num(s.extDiameter, 123),
     intDiameter: thermo
       ? Number((product.thermo.radiusMm * 2).toFixed(2))
       : box
         ? product.box.depthMm
         : board
           ? product.board.depthMm
-          : num(s.intDiameter, 95),
+          : matebox
+            ? product.matebox.depthMm
+            : num(s.intDiameter, 95),
     metal: preset(s.metalPreset, 'alpaca'),
     virolaColor: hex(s.virolaColor), // null ⇒ el visor cae al preset (compat R6 pos 5)
     topFaceColor: null, // campo de compat con payload legacy: los nuevos SIEMPRE lo traen null
@@ -167,6 +179,7 @@ function buildMateConfigFromState(state: unknown): LinkMateConfigBlock {
     thermo: thermo ? { ...thermoConfig } : null,
     box: box ? { ...boxConfig } : null,
     board: board ? { ...boardConfig } : null,
+    matebox: matebox ? { ...mateboxConfig } : null,
   };
 }
 
@@ -360,21 +373,26 @@ export async function POST(request: NextRequest) {
   const thermoSpec = isThermoProduct(product) ? product.thermo : null;
   const boxSpec = isBoxProduct(product) ? product.box : null;
   const boardSpec = isBoardProduct(product) ? product.board : null;
+  const mateboxSpec = isMateBoxProduct(product) ? product.matebox : null;
   const normalizedDrafts = drafts.map((draft) => ({
     ...draft,
-    scalePct: boardSpec
-      ? normalizeBoardScaleFor(boardSpec, draft.scalePct)
-      : boxSpec
-        ? normalizeBoxScaleFor(boxSpec, draft.scalePct)
-        : thermoSpec
-          ? normalizeThermoScaleFor(thermoSpec, draft.scalePct)
-          : family === 'thermo'
-            ? normalizeThermoScale(draft.scalePct)
-            : family === 'box'
-              ? normalizeBoxScale(draft.scalePct)
-              : family === 'board'
-                ? normalizeBoardScale(draft.scalePct)
-                : normalizeScale(draft.scalePct),
+    scalePct: mateboxSpec
+      ? normalizeMateBoxScaleFor(mateboxSpec, draft.scalePct)
+      : boardSpec
+        ? normalizeBoardScaleFor(boardSpec, draft.scalePct)
+        : boxSpec
+          ? normalizeBoxScaleFor(boxSpec, draft.scalePct)
+          : thermoSpec
+            ? normalizeThermoScaleFor(thermoSpec, draft.scalePct)
+            : family === 'thermo'
+              ? normalizeThermoScale(draft.scalePct)
+              : family === 'box'
+                ? normalizeBoxScale(draft.scalePct)
+                : family === 'board'
+                  ? normalizeBoardScale(draft.scalePct)
+                  : family === 'matebox'
+                    ? normalizeMateBoxScale(draft.scalePct)
+                    : normalizeScale(draft.scalePct),
   }));
   const payload = buildLinkPayload({
     linkId,

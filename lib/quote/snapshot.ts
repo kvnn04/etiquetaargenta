@@ -27,11 +27,13 @@
 import {
   isBoardProduct,
   isBoxProduct,
+  isMateBoxProduct,
   isMateThermoGeometry,
   isThermoProduct,
   resolveProduct,
   type BoxSpec,
   type BoardSpec,
+  type MateBoxSpec,
   type ThermoSpec,
 } from '@/lib/catalog';
 import { formatColorDescriptor } from '@/lib/color';
@@ -72,6 +74,19 @@ import {
   normalizeBoardConfig,
   normalizeBoardScaleFor,
 } from '@/lib/board';
+import {
+  evaluateMateBoxOverflow,
+  formatMateBoxBurnLabel,
+  formatMateBoxScaleLabel,
+  mateBoxColorName,
+  mateBoxHandleColorName,
+  mateBoxModeLabel,
+  mateBoxSurface,
+  normalizeMateBoxBurn,
+  normalizeMateBoxConfig,
+  normalizeMateBoxPosition,
+  normalizeMateBoxScaleFor,
+} from '@/lib/matebox';
 import type { ResolvedBranding } from '@/lib/branding';
 import { OBSERVACIONES_MAX } from './texts';
 
@@ -137,7 +152,10 @@ export function formatModeloCard(
   const product = resolveProduct(mateModel ?? null);
   return {
     etiqueta:
-      isThermoProduct(product) || isBoxProduct(product) || isBoardProduct(product)
+      isThermoProduct(product) ||
+      isBoxProduct(product) ||
+      isBoardProduct(product) ||
+      isMateBoxProduct(product)
         ? product.label
         : `Mate ${product.label}`,
     modelId: product.id,
@@ -182,7 +200,7 @@ export interface FichaSnapshot {
   /** Id canónico del modelo (seguro para el nombre de archivo §5). */
   productId: string;
   /** Familia del producto: adapta las tarjetas de la ficha. */
-  family: 'mate' | 'thermo' | 'box' | 'board';
+  family: 'mate' | 'thermo' | 'box' | 'board' | 'matebox';
   /** Tarjetas propias del termo (null en mates). */
   thermo: {
     acabadoEtiqueta: string;
@@ -208,6 +226,16 @@ export interface FichaSnapshot {
     canaletaEtiqueta: string;
     maderaEtiqueta: string;
     quemadoEtiqueta: string;
+  } | null;
+  /** Tarjetas propias de la Caja Bolsa Mate (null en las otras familias). */
+  matebox: {
+    medidasEtiqueta: string;
+    superficieEtiqueta: string;
+    modoEtiqueta: string;
+    colorEtiqueta: string;
+    manijaEtiqueta: string;
+    intensidadEtiqueta: string;
+    posicionEtiqueta: string;
   } | null;
   /** Tarjetas de Producto: D_ext / D_int / banda auto W=(Dext−Dint)/2. */
   extDiameterMm: number | null;
@@ -254,6 +282,15 @@ export interface CaptureFichaInput {
     box?: { color?: unknown; tint?: unknown } | null;
     /** Tabla: madera, posición del grabado e intensidad de quemado. */
     board?: { wood?: unknown; posX?: unknown; posY?: unknown; burnIntensity?: unknown } | null;
+    /** Caja bolsa: modo, colores, posición e intensidad. */
+    matebox?: {
+      boxColor?: unknown;
+      handleColor?: unknown;
+      mode?: unknown;
+      posX?: unknown;
+      posY?: unknown;
+      burnIntensity?: unknown;
+    } | null;
   };
   /** ¿archivo SVG/PNG en el slot de sesión? (Grabado sin placeholder). */
   designAssetPresent: boolean;
@@ -300,19 +337,23 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
   const isThermo = isThermoProduct(product);
   const isBox = isBoxProduct(product);
   const isBoard = isBoardProduct(product);
+  const isMateBox = isMateBoxProduct(product);
   const thermoConfig = normalizeThermoConfig(state.thermo);
   const boxConfig = normalizeBoxConfig(state.box);
   const boardConfig = normalizeBoardConfig(state.board);
+  const mateboxConfig = normalizeMateBoxConfig(state.matebox);
 
   // --- Producto: diámetros (R8) y banda auto (R2: W = (Dext − Dint)/2).
   // El termo no tiene virola: sus tarjetas son capacidad / alto / diámetro.
-  // La caja y la tabla tampoco: sus tarjetas son medidas y superficie.
+  // La caja, la tabla y la caja bolsa tampoco: sus tarjetas son medidas y
+  // superficie.
   const extMm = isThermo
     ? Number((product.thermo.radiusMm * 2).toFixed(2))
-    : isBox || isBoard
+    : isBox || isBoard || isMateBox
       ? null
       : vigente(state.extDiameter, 'D_ext');
-  const intMm = isThermo || isBox || isBoard ? null : vigente(state.intDiameter, 'D_int');
+  const intMm =
+    isThermo || isBox || isBoard || isMateBox ? null : vigente(state.intDiameter, 'D_int');
   const bandaMm =
     extMm !== null && intMm !== null && intMm < extMm
       ? Number(((extMm - intMm) / 2).toFixed(2))
@@ -335,7 +376,9 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
       ? normalizeBoxScaleFor(product.box, rawScale)
       : isBoard
         ? normalizeBoardScaleFor(product.board, rawScale)
-        : (rawScale ?? normalizeScale(undefined as unknown as number));
+        : isMateBox
+          ? normalizeMateBoxScaleFor(product.matebox, rawScale)
+          : (rawScale ?? normalizeScale(undefined as unknown as number));
   const rotationDeg = isThermo
     ? clampThermoRotation(product.thermo, rawRotation ?? 0, scalePct, input.designAspect ?? 1)
     : (rawRotation ?? normalizeRotation(undefined as unknown as number));
@@ -347,7 +390,9 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
         ? formatBoxScaleLabel(scalePct)
         : isBoard
           ? formatBoardScaleLabel(scalePct)
-          : formatPctCard(scalePct);
+          : isMateBox
+            ? formatMateBoxScaleLabel(scalePct)
+            : formatPctCard(scalePct);
   const rotacionEtiqueta = grabadoSinDiseno ? '—' : formatDegCard(rotationDeg);
   const offset = thermoConfig.offsetYPct;
   const posicionEtiqueta = grabadoSinDiseno
@@ -403,6 +448,31 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
       }
     : null;
 
+  const mateboxSpec = isMateBox ? product.matebox : null;
+  const mateboxColorNameValue = mateBoxColorName(mateboxConfig.boxColor);
+  const mateboxColorEtiqueta =
+    mateboxColorNameValue === 'Color Libre'
+      ? `${mateboxConfig.boxColor} · Color Libre`
+      : mateboxColorNameValue;
+  const mateboxHandleNameValue = mateBoxHandleColorName(mateboxConfig.handleColor);
+  const mateboxHandleEtiqueta =
+    mateboxHandleNameValue === 'Color Libre'
+      ? `${mateboxConfig.handleColor} · Color Libre`
+      : mateboxHandleNameValue;
+  const mateboxPosX = normalizeMateBoxPosition(mateboxConfig.posX);
+  const mateboxPosY = normalizeMateBoxPosition(mateboxConfig.posY);
+  const mateboxBlock = mateboxSpec
+    ? {
+        medidasEtiqueta: mateboxSpec.dimensionsLabel,
+        superficieEtiqueta: `${mateBoxSurface(mateboxSpec).widthMm.toFixed(1)} × ${mateBoxSurface(mateboxSpec).heightMm.toFixed(1)} mm`,
+        modoEtiqueta: mateBoxModeLabel(mateboxConfig.mode),
+        colorEtiqueta: mateboxColorEtiqueta,
+        manijaEtiqueta: mateboxHandleEtiqueta,
+        intensidadEtiqueta: formatMateBoxBurnLabel(mateboxConfig.burnIntensity),
+        posicionEtiqueta: `X ${mateboxPosX > 0 ? '+' : ''}${mateboxPosX} · Y ${mateboxPosY > 0 ? '+' : ''}${mateboxPosY}`,
+      }
+    : null;
+
   const snapshot: FichaSnapshot = {
     capturedAt,
     hash: '', // se completa a continuación
@@ -410,7 +480,7 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
     hasDesign: input.designAssetPresent,
     modeloEtiqueta: modelo.etiqueta,
     productId: modelo.modelId,
-    family: isBoard ? 'board' : isBox ? 'box' : isThermo ? 'thermo' : 'mate',
+    family: isBoard ? 'board' : isBox ? 'box' : isMateBox ? 'matebox' : isThermo ? 'thermo' : 'mate',
     thermo: isThermo
       ? {
           acabadoEtiqueta: thermoFinishLabel(thermoConfig.finish),
@@ -427,6 +497,7 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
       : null,
     box: boxBlock,
     board: boardBlock,
+    matebox: mateboxBlock,
     extDiameterMm: extMm,
     intDiameterMm: intMm,
     bandaMm,
@@ -436,21 +507,25 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
     margenEtiqueta,
     margenEstado,
     margenAproximado:
-      !isThermo && !isBox && !isBoard && Boolean(input.inkDegraded) && !grabadoSinDiseno,
+      !isThermo && !isBox && !isBoard && !isMateBox && Boolean(input.inkDegraded) && !grabadoSinDiseno,
     virolaEtiqueta: isBoard
       ? boardWoodName(boardConfig.wood)
       : isBox
         ? boxTinteEtiqueta
-        : isThermo
-          ? thermoFinishLabel(thermoConfig.finish)
-          : formatVirolaCard(state.metalPreset ?? 'alpaca', state.virolaColor),
+        : isMateBox
+          ? mateboxColorEtiqueta
+          : isThermo
+            ? thermoFinishLabel(thermoConfig.finish)
+            : formatVirolaCard(state.metalPreset ?? 'alpaca', state.virolaColor),
     cuerpoEtiqueta: isBoard
       ? formatBoardBurnLabel(boardConfig.burnIntensity)
       : isBox
         ? boxColorEtiqueta
-        : isThermo
-          ? thermoColorName(state.bodyColor, product.thermo)
-          : formatCuerpoCard(state.bodyPreset ?? 'algarrobo', state.bodyColor),
+        : isMateBox
+          ? mateboxHandleEtiqueta
+          : isThermo
+            ? thermoColorName(state.bodyColor, product.thermo)
+            : formatCuerpoCard(state.bodyPreset ?? 'algarrobo', state.bodyColor),
     observaciones: cleanObservaciones(input.observaciones),
     linkId: input.linkId ?? null,
     brand: {
@@ -495,7 +570,9 @@ export function hashFichaSnapshot(s: FichaSnapshot): string {
         ? `${s.box.medidasEtiqueta}|${s.box.superficieEtiqueta}|${s.box.tapaEtiqueta}|${s.box.colorEtiqueta}|${s.box.tinteEtiqueta}`
         : s.board
           ? `${s.board.medidasEtiqueta}|${s.board.superficieEtiqueta}|${s.board.canaletaEtiqueta}|${s.board.maderaEtiqueta}|${s.board.quemadoEtiqueta}`
-          : 'mate',
+          : s.matebox
+            ? `${s.matebox.medidasEtiqueta}|${s.matebox.superficieEtiqueta}|${s.matebox.modoEtiqueta}|${s.matebox.colorEtiqueta}|${s.matebox.manijaEtiqueta}|${s.matebox.intensidadEtiqueta}|${s.matebox.posicionEtiqueta}`
+            : 'mate',
     s.extDiameterMm === null ? '—' : s.extDiameterMm.toFixed(2),
     s.intDiameterMm === null ? '—' : s.intDiameterMm.toFixed(2),
     s.bandaMm === null ? '—' : s.bandaMm.toFixed(2),
@@ -550,6 +627,11 @@ export interface OverflowCheckInput {
    * con la rotación 2D del grabado láser.
    */
   board?: { spec: BoardSpec; rotationDeg: number; aspect: number } | null;
+  /**
+   * Caja bolsa: si viene, el chequeo es la cara frontal plana (134 × 134 mm)
+   * con la escala del diseño; no hay rotación 2D.
+   */
+  matebox?: { spec: MateBoxSpec; aspect: number } | null;
 }
 
 /**
@@ -573,6 +655,12 @@ export function currentOverflowCheck(input: OverflowCheckInput): OverflowCheck |
       scalePct: input.scalePct,
       rotationDeg: input.board.rotationDeg,
       aspect: input.board.aspect,
+    });
+  }
+  if (input.matebox) {
+    return evaluateMateBoxOverflow(input.matebox.spec, {
+      scalePct: input.scalePct,
+      aspect: input.matebox.aspect,
     });
   }
   if (input.thermo) {

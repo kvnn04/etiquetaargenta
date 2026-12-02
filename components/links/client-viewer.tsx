@@ -38,6 +38,7 @@ import { canonicalSiteOrigin } from '@/lib/http/origin';
 import {
   isBoardProduct,
   isBoxProduct,
+  isMateBoxProduct,
   isMateThermoGeometry,
   isQuencherGeometry,
   isThermoProduct,
@@ -46,6 +47,13 @@ import {
 import { normalizeThermoConfig, thermoColorName, thermoFinishLabel } from '@/lib/thermo';
 import { boxBodyColor, boxColorName, boxTintLabel } from '@/lib/box';
 import { boardWoodName, normalizeBoardConfig, formatBoardBurnLabel } from '@/lib/board';
+import {
+  formatMateBoxBurnLabel,
+  mateBoxColorName,
+  mateBoxHandleColorName,
+  mateBoxModeLabel,
+  normalizeMateBoxConfig,
+} from '@/lib/matebox';
 import type { PublicLinkView, PublicVariantView } from '@/lib/links/view-shape';
 import { isLinkVariantId, type LinkVariantId } from '@/lib/links/payload';
 import { approvalCode, canonicalLinkUrl, whatsappApprovalHref } from '@/lib/links/states';
@@ -702,11 +710,13 @@ export default function ClientViewer({
   const isThermo = isThermoProduct(product);
   const isBox = isBoxProduct(product);
   const isBoard = isBoardProduct(product);
+  const isMateBox = isMateBoxProduct(product);
   const isMateThermo = isThermo && isMateThermoGeometry(product.thermo.geometry);
   const isQuencher = isThermo && isQuencherGeometry(product.thermo.geometry);
   const thermoConfig = normalizeThermoConfig(view.mate.thermo);
   const boxConfig = view.mate.box;
   const boardConfig = normalizeBoardConfig(view.mate.board);
+  const mateboxConfig = normalizeMateBoxConfig(view.mate.matebox);
   const modelo = formatModeloCard(view.mate.modelId);
   const virola = formatVirolaCard(view.mate.metal, view.mate.virolaColor);
   const cuerpo = formatCuerpoCard(view.mate.cupMaterial, view.mate.cupColor);
@@ -720,6 +730,19 @@ export default function ClientViewer({
   const boardAcabado = isBoard
     ? `${boardWoodName(boardConfig.wood)} · Quemado ${formatBoardBurnLabel(boardConfig.burnIntensity)}`
     : '';
+  const mateboxMedidas = isMateBox ? product.matebox.dimensionsLabel : '';
+  const mateboxModo = isMateBox
+    ? `${mateBoxModeLabel(mateboxConfig.mode)} · ${formatMateBoxBurnLabel(mateboxConfig.burnIntensity)}`
+    : '';
+  const mateboxBoxName = mateBoxColorName(mateboxConfig.boxColor);
+  const mateboxHandleName = mateBoxHandleColorName(mateboxConfig.handleColor);
+  const mateboxAcabado = isMateBox
+    ? `${
+        mateboxBoxName === 'Color Libre' ? mateboxConfig.boxColor : mateboxBoxName
+      } · Manija ${
+        mateboxHandleName === 'Color Libre' ? mateboxConfig.handleColor : mateboxHandleName
+      }`
+    : '';
   /* R7: el acordeón NO expone escala/rotación/margen; el termo cambia virola
    * por sus medidas fijas y su acabado propio. Los mates térmicos no declaran
    * capacidad: imprimen alto y diámetro, y suman su material. */
@@ -728,8 +751,15 @@ export default function ClientViewer({
         formatMmCard(product.thermo.totalHeightMm) ?? '—'
       } de alto · Ø ${formatMmCard(product.thermo.radiusMm * 2) ?? '—'} de cuerpo`
     : '';
-  const summaryRows = isBoard
+  const summaryRows = isMateBox
     ? [
+        { title: 'Modelo', body: modelo.etiqueta },
+        { title: 'Medidas', body: mateboxMedidas },
+        { title: 'Modo', body: mateboxModo },
+        { title: 'Acabado', body: mateboxAcabado },
+      ]
+    : isBoard
+      ? [
         { title: 'Modelo', body: modelo.etiqueta },
         { title: 'Medidas', body: boardMedidas },
         { title: 'Superficie de Grabado', body: `${product.board.innerWidthMm} × ${product.board.innerDepthMm} mm` },
@@ -803,7 +833,11 @@ export default function ClientViewer({
         />
         {hint && (
           <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-300 backdrop-blur">
-            {isBoard ? 'Arrastrá para explorar la tabla' : 'Arrastrá para girar 360°'}
+            {isMateBox
+              ? 'Arrastrá para explorar la caja'
+              : isBoard
+                ? 'Arrastrá para explorar la tabla'
+                : 'Arrastrá para girar 360°'}
           </div>
         )}
         {!canvasOf(activeVariant) && (

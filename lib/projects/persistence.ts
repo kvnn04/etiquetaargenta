@@ -16,6 +16,7 @@ import {
   DEFAULT_MATE_MODEL,
   isBoardProduct,
   isBoxProduct,
+  isMateBoxProduct,
   isThermoProduct,
   resolveProduct,
   type MateModelId,
@@ -45,6 +46,11 @@ import {
   normalizeBoardConfig,
   normalizeBoardScaleFor,
 } from '@/lib/board';
+import {
+  DEFAULT_MATEBOX_CONFIG,
+  normalizeMateBoxConfig,
+  normalizeMateBoxScaleFor,
+} from '@/lib/matebox';
 import { normalizeVariantRows } from '@/lib/links/payload';
 
 const DRAFT_KEY = 'mocap:project-draft';
@@ -114,6 +120,7 @@ export function defaultSnapshot(): EditorStateSnapshot {
     thermo: { ...DEFAULT_THERMO_CONFIG },
     box: { ...DEFAULT_BOX_CONFIG },
     board: { ...DEFAULT_BOARD_CONFIG },
+    matebox: { ...DEFAULT_MATEBOX_CONFIG },
     // pos 10A: sin linkDraft en el jsonb ⇒ sin filas de variantes (borrador vacío)
     linkDraft: [],
   };
@@ -179,11 +186,16 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
   const product = resolveProduct(model);
   const rawDesign = (raw as Record<string, unknown>).design;
   const design = normalizeDesignState(rawDesign);
-  if (isThermoProduct(product) || isBoxProduct(product) || isBoardProduct(product)) {
+  if (
+    isThermoProduct(product) ||
+    isBoxProduct(product) ||
+    isBoardProduct(product) ||
+    isMateBoxProduct(product)
+  ) {
     /* OJO: `normalizeDesignState` clampa al rango del MATE [70,110]; leer la
      * escala CRUDA para no convertir el 45 % del termo/tabla, el 72 % de la
-     * botella o el 85 % de la caja al 70 % al recargar. Ausente/basura ⇒
-     * default. */
+     * botella, el 85 % de la caja o el 50 % de la caja bolsa al 70 % al
+     * recargar. Ausente/basura ⇒ default. */
     const rawScale =
       rawDesign !== null && typeof rawDesign === 'object' && !Array.isArray(rawDesign)
         ? (rawDesign as { scale?: unknown }).scale
@@ -194,6 +206,8 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
       design.scale = normalizeBoxScaleFor(product.box, rawScale);
     } else if (isBoardProduct(product)) {
       design.scale = normalizeBoardScaleFor(product.board, rawScale);
+    } else if (isMateBoxProduct(product)) {
+      design.scale = normalizeMateBoxScaleFor(product.matebox, rawScale);
     }
   }
 
@@ -203,6 +217,8 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
   const box = normalizeBoxConfig((raw as Record<string, unknown>).box);
   // Tabla: madera, posición del grabado y quemado (las otras familias lo ignoran).
   const board = normalizeBoardConfig((raw as Record<string, unknown>).board);
+  // Caja bolsa mate: colores, modo, posición e intensidad (las otras lo ignoran).
+  const matebox = normalizeMateBoxConfig((raw as Record<string, unknown>).matebox);
 
   // Pos 10A: linkDraft (variantes del Enlace) — tolerante: ≤3 filas A–C,
   // ids únicos, labels ≤40 con truncado, escala/rotación canónicas.
@@ -212,12 +228,15 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
       ? 'board'
       : isBoxProduct(product)
         ? 'box'
-        : isThermoProduct(product)
-          ? 'thermo'
-          : 'mate',
+        : isMateBoxProduct(product)
+          ? 'matebox'
+          : isThermoProduct(product)
+            ? 'thermo'
+            : 'mate',
     isThermoProduct(product) ? product.thermo : null,
     isBoxProduct(product) ? product.box : null,
     isBoardProduct(product) ? product.board : null,
+    isMateBoxProduct(product) ? product.matebox : null,
   );
 
   return {
@@ -234,6 +253,7 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
     thermo,
     box,
     board,
+    matebox,
     linkDraft, // pos 10A
   };
 }

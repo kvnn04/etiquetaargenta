@@ -33,6 +33,7 @@ describe('catálogo R1 (registro central)', () => {
       'botella-deportiva-500ml',
       'caja-presentacion-matera',
       'tabla-asado',
+      'caja-bolsa-mate-15x15x15',
     ]);
     expect(CATALOG.every((p) => !p.pro)).toBe(true); // ambos demos FREE
   });
@@ -110,6 +111,14 @@ describe('R8 — fallback a camionero', () => {
       virolaColor: null,
       box: { color: null, tint: 'auto' },
       board: { wood: 'algarrobo', posX: 0, posY: 0, burnIntensity: 85 },
+      matebox: {
+        boxColor: '#C29B6E',
+        handleColor: '#1A1A1A',
+        mode: 'laser',
+        posX: 0,
+        posY: 0,
+        burnIntensity: 85,
+      },
       recentColors: { body: [], virola: [] },
       design: { rotation: 0, scale: 100, mirror: false }, // pos 6+7 (R8: sin design ⇒ defaults)
       linkDraft: [], // pos 10A (R8: sin borrador ⇒ sin variantes)
