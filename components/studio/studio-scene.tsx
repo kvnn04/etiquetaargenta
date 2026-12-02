@@ -96,9 +96,11 @@ import {
 } from '@/three/visual-skeleton';
 import {
   buildBodyGeometry,
+  buildMateInnerCavityGeometry,
   buildVirolaTopGeometry,
   buildVirolaOuterWallGeometry,
   buildVirolaInnerWallGeometry,
+  mateHasWoodInterior,
 } from '@/three/lathe-builder';
 import {
   CAMERA_FOV_DEG,
@@ -141,10 +143,28 @@ function MateBodyMesh() {
   const bodyPreset = useEditorStore((s) => s.bodyPreset);
   const bodyColor = useEditorStore((s) => s.bodyColor);
 
-  const geometry = useMemo(() => {
-    const product = resolveMateModel(mateModel);
-    return cached(`body:${product.id}:${intDiameter}`, () => buildBodyGeometry(product, intDiameter), bodyCache);
-  }, [mateModel, intDiameter]);
+  const product = useMemo(() => resolveMateModel(mateModel), [mateModel]);
+  const geometry = useMemo(
+    () =>
+      cached(
+        `body:${product.id}:${intDiameter}`,
+        () => buildBodyGeometry(product, intDiameter),
+        bodyCache,
+      ),
+    [product, intDiameter],
+  );
+  /* Camionero: interior de madera con el mismo material del cuerpo. */
+  const cavity = useMemo(
+    () =>
+      mateHasWoodInterior(product)
+        ? cached(
+            `cavity:${product.id}:${intDiameter}`,
+            () => buildMateInnerCavityGeometry(product.shape, intDiameter),
+            bodyCache,
+          )
+        : null,
+    [product, intDiameter],
+  );
 
   const material = useMemo(() => {
     const pbr = resolveBodyPbr(bodyPreset, bodyColor);
@@ -159,7 +179,14 @@ function MateBodyMesh() {
     });
   }, [bodyPreset, bodyColor]);
 
-  return <mesh geometry={geometry} material={material} castShadow={false} receiveShadow={false} />;
+  return (
+    <group>
+      <mesh geometry={geometry} material={material} castShadow={false} receiveShadow={false} />
+      {cavity && (
+        <mesh geometry={cavity} material={material} castShadow={false} receiveShadow={false} />
+      )}
+    </group>
+  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -207,14 +234,19 @@ function VirolaGroup() {
     [extDiameter, topY, skirtBottomY],
   );
 
+  /* El Camionero muestra el interior de madera desde el anillo: su virola no
+   * lleva la pared interior metálica. */
+  const showInnerWall = !mateHasWoodInterior(product);
   const innerWallGeometry = useMemo(
     () =>
-      cached(
-        `virolaInner:${intDiameter}:${topY}:${innerBottomY}`,
-        () => buildVirolaInnerWallGeometry(intDiameter, topY, innerBottomY),
-        virolaCache,
-      ),
-    [intDiameter, topY, innerBottomY],
+      showInnerWall
+        ? cached(
+            `virolaInner:${intDiameter}:${topY}:${innerBottomY}`,
+            () => buildVirolaInnerWallGeometry(intDiameter, topY, innerBottomY),
+            virolaCache,
+          )
+        : null,
+    [showInnerWall, intDiameter, topY, innerBottomY],
   );
 
   // R1/R2: material PBR único para las 3 mallas — cobertura integral de virola
@@ -234,8 +266,9 @@ function VirolaGroup() {
       <mesh geometry={topGeometry} material={virolaMaterial} position={[0, topY, 0]} castShadow receiveShadow />
       {/* 2. Faldón exterior: acabado metálico liso sin diseño ni guías */}
       <mesh geometry={outerWallGeometry} material={virolaMaterial} castShadow receiveShadow />
-      {/* 3. Pared interior: bajada hacia la boca */}
-      <mesh geometry={innerWallGeometry} material={virolaMaterial} />
+      {/* 3. Pared interior: bajada hacia la boca (el Camionero la reemplaza
+       * por el interior de madera del cuerpo). */}
+      {innerWallGeometry && <mesh geometry={innerWallGeometry} material={virolaMaterial} />}
     </group>
   );
 }

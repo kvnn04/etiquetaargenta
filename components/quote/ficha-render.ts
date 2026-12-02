@@ -97,9 +97,11 @@ import {
 } from '@/lib/thermo';
 import {
   buildBodyGeometry,
+  buildMateInnerCavityGeometry,
   buildVirolaTopGeometry,
   buildVirolaOuterWallGeometry,
   buildVirolaInnerWallGeometry,
+  mateHasWoodInterior,
 } from '@/three/lathe-builder';
 import {
   buildThermoBaseDiscGeometry,
@@ -329,6 +331,13 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   group.add(new THREE.Mesh(bodyGeo, bodyMat));
   disposables.push(bodyGeo, bodyMat);
 
+  /* Camionero: interior de madera con el mismo material del cuerpo. */
+  if (mateHasWoodInterior(product)) {
+    const cavityGeo = buildMateInnerCavityGeometry(product.shape, intDiameter);
+    group.add(new THREE.Mesh(cavityGeo, bodyMat));
+    disposables.push(cavityGeo);
+  }
+
   // Virola 3 mallas (corona + faldón + pared interior) — material único (R2 pos 5)
   const virolaPbr = resolveVirolaPbr(input.metalPreset as MetalPresetId, input.virolaColor);
   const virolaMat = new THREE.MeshStandardMaterial({
@@ -339,13 +348,18 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   });
   const geoTop = buildVirolaTopGeometry(intDiameter, extDiameter);
   const geoOuter = buildVirolaOuterWallGeometry(extDiameter, topY, skirtBottomY);
-  const geoInner = buildVirolaInnerWallGeometry(intDiameter, topY, innerBottomY);
   const topMesh = new THREE.Mesh(geoTop, virolaMat);
   topMesh.position.set(0, topY, 0);
   group.add(topMesh);
   group.add(new THREE.Mesh(geoOuter, virolaMat));
-  group.add(new THREE.Mesh(geoInner, virolaMat));
-  disposables.push(geoTop, geoOuter, geoInner, virolaMat);
+  disposables.push(geoTop, geoOuter, virolaMat);
+  /* El Camionero muestra el interior de madera desde el anillo: su virola no
+   * lleva la pared interior metálica. */
+  if (!mateHasWoodInterior(product)) {
+    const geoInner = buildVirolaInnerWallGeometry(intDiameter, topY, innerBottomY);
+    group.add(new THREE.Mesh(geoInner, virolaMat));
+    disposables.push(geoInner);
+  }
 
   // Grabado HD (compositor ÚNICO a 2048² — re-proyección R8) sobre la corona,
   // con mapa de relieve derivado del mismo canvas (marca láser mate).

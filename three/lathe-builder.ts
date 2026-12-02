@@ -160,6 +160,62 @@ export function buildVirolaInnerWallGeometry(
   return new LatheGeometry(profile, segments, LATHE_SEAM_PHI_START);
 }
 
+/* -------------------------------------------------------------------------- */
+/* Interior de madera del Mate Camionero                                      */
+/* -------------------------------------------------------------------------- */
+
+/** Profundidad útil del interior del Camionero (mm desde la boca). */
+export const CAMIONERO_INNER_DEPTH_MM = 90;
+
+/** Hoy solo el Camionero muestra el interior de madera a la vista. */
+export function mateHasWoodInterior(product: MateProduct): boolean {
+  return product.id === 'camionero';
+}
+
+/**
+ * INTERIOR HUECO DE MADERA — pared cilíndrica que arranca en el borde interno
+ * del anillo de la virola y baja hasta un fondo redondeado a 90 mm de la boca.
+ * El perfil va de arriba hacia abajo para que las normales miren HACIA ADENTRO:
+ * así la malla usa el MISMO material del cuerpo (color y veta) sin duplicarlo.
+ */
+export function buildMateInnerCavityGeometry(
+  shape: MateShape,
+  intDiameterMm: number,
+  depthMm = CAMIONERO_INNER_DEPTH_MM,
+): LatheGeometry {
+  const r = intDiameterMm / 2;
+  const topY = shape.totalHeightMm + shape.sealOverlapMm;
+  const floorY = Math.max(0, topY - depthMm);
+  // Radio del fondo redondeado: 1/4 del radio de la boca, sin comerse el piso.
+  const filletR = Math.min(r * 0.25, (topY - floorY) * 0.4);
+  const wallBottomY = floorY + filletR;
+  const pts: Vector2[] = [new Vector2(r, topY)];
+
+  // Pared interior recta desde el anillo hasta el inicio del fondo.
+  const wallSteps = 24;
+  for (let i = 1; i <= wallSteps; i++) {
+    const t = i / wallSteps;
+    pts.push(new Vector2(r, topY + (wallBottomY - topY) * t));
+  }
+
+  // Fondo redondeado (cuarto de círculo) hasta el piso.
+  const filletCx = r - filletR;
+  const filletSteps = 16;
+  for (let i = 1; i <= filletSteps; i++) {
+    const angle = (i / filletSteps) * (Math.PI / 2);
+    pts.push(
+      new Vector2(
+        filletCx + filletR * Math.cos(angle),
+        wallBottomY - filletR * Math.sin(angle),
+      ),
+    );
+  }
+
+  // Piso plano hasta el centro.
+  pts.push(new Vector2(0, floorY));
+  return new LatheGeometry(pts, LATHE_SEGMENTS, LATHE_SEAM_PHI_START);
+}
+
 /**
  * @deprecated Posición 4: Reemplazada por la anatomía de 3 mallas (buildVirolaTopGeometry,
  * buildVirolaOuterWallGeometry, buildVirolaInnerWallGeometry). Se conserva por compatibilidad.
