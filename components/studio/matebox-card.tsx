@@ -1,7 +1,7 @@
 'use client';
 
 /* ============================================================================
- * MATERIALES Y ACABADO DE LA CAJA BOLSA MATE 15×15×15
+ * MATERIALES Y ACABADO DE LA CAJA BOLSA MATE
  * ----------------------------------------------------------------------------
  * El producto tiene estado propio (`matebox`): modo de aplicación, color del
  * cartón, color de la manija, posición del diseño e intensidad. La paleta y los
@@ -11,6 +11,7 @@
 
 import { useEffect, useState } from 'react';
 import { Crosshair, Flame, Palette, RotateCcw, Sticker } from 'lucide-react';
+import { isMateBoxProduct, resolveProduct } from '@/lib/catalog';
 import { normalizeHex } from '@/lib/color';
 import {
   MATEBOX_BOX_COLORS,
@@ -111,11 +112,15 @@ function CustomColor({
 
 export default function MateBoxCard() {
   const matebox = useEditorStore((s) => s.matebox);
+  const mateModel = useEditorStore((s) => s.mateModel);
   const setMateBoxMode = useEditorStore((s) => s.setMateBoxMode);
   const setMateBoxBoxColor = useEditorStore((s) => s.setMateBoxBoxColor);
   const setMateBoxHandleColor = useEditorStore((s) => s.setMateBoxHandleColor);
   const setMateBoxPosition = useEditorStore((s) => s.setMateBoxPosition);
   const setMateBoxBurn = useEditorStore((s) => s.setMateBoxBurn);
+
+  const product = resolveProduct(mateModel);
+  const spec = isMateBoxProduct(product) ? product.matebox : null;
 
   const boxHex = mateBoxBodyColor(matebox);
   const handleHex = mateBoxHandleColor(matebox);
@@ -321,8 +326,9 @@ export default function MateBoxCard() {
           </label>
         </div>
         <p className="text-[9px] leading-relaxed text-stone-600">
-          Mové el diseño con estos sliders X/Y. El área útil es de 134 × 134 mm, con 8 mm de margen
-          en los cuatro bordes.
+          Mové el diseño con estos sliders X/Y. El área útil es de {spec?.printWidthMm ?? 134} ×{' '}
+          {spec?.printHeightMm ?? 134} mm, con {spec?.printMarginMm ?? 8} mm de margen en los cuatro
+          bordes.
         </p>
       </section>
     </div>

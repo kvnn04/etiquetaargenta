@@ -1,8 +1,8 @@
 /* ============================================================================
  * COMPOSITOR DE LA CARA FRONTAL DE LA CAJA BOLSA MATE
  * ----------------------------------------------------------------------------
- * El canvas tiene la proporción exacta de la cara (150 : 150). El diseño se
- * coloca con `mateBoxPlacementMm` (100 % = área útil de 134 × 134 mm) y se
+ * El canvas tiene la proporción exacta de la cara frontal. El diseño se coloca
+ * con `mateBoxPlacementMm` (100 % = área útil printWidth × printHeight) y se
  * procesa con el pipeline del prototipo:
  *
  *   · Grabado Láser: el arte se tiñe con el color de quemado del cartón
@@ -252,9 +252,9 @@ export function composeMateBoxPrintCanvas(
     normalizeMateBoxPosition(options.posY),
   );
 
-  // El canvas cubre la CARA COMPLETA (150 × 150 mm): el área útil de 134 mm
-  // queda centrada con 8 mm de margen. La conversión mm→px vive en
-  // mateBoxDrawRectPx (misma fuente que los tests).
+  // El canvas cubre la CARA COMPLETA: el área útil queda centrada con el
+  // margen del spec. La conversión mm→px vive en mateBoxDrawRectPx (misma
+  // fuente que los tests).
   const { x: drawX, y: drawY, width: drawW, height: drawH } = mateBoxDrawRectPx(
     canvas.width,
     canvas.height,

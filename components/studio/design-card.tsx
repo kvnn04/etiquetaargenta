@@ -397,7 +397,7 @@ export default function DesignCard() {
         canvas,
         name: file.name,
         kind: designKindOf(file),
-        // La caja bolsa congela su base al ancho del área frontal (134 mm);
+        // La caja bolsa congela su base al ancho del área frontal del spec;
         // la caja clásica a la tapa (264 mm); la tabla, al área interior.
         baseSideMm: mateboxSpec
           ? mateboxSpec.printWidthMm
@@ -646,7 +646,7 @@ export default function DesignCard() {
         {!designAsset && !fileError && (
           <p className="text-[10px] leading-relaxed text-stone-600">
             {mateboxSpec
-              ? 'Sin diseño: la cara frontal sale lisa. SVG, PNG o WebP con trazado; al cargar se ajusta al área frontal de 134 × 134 mm. El modo, los colores y la posición se ajustan en Materiales.'
+              ? `Sin diseño: la cara frontal sale lisa. SVG, PNG o WebP con trazado; al cargar se ajusta al área frontal de ${mateboxSpec.printWidthMm} × ${mateboxSpec.printHeightMm} mm. El modo, los colores y la posición se ajustan en Materiales.`
               : boardSpec
                 ? 'Sin diseño: la tabla sale lisa. SVG o PNG con trazado; al cargar se ajusta al área interior de 492 × 272 mm (2.5 % de margen). La posición se ajusta con los sliders X/Y del menú.'
                 : boxSpec
@@ -960,9 +960,10 @@ export default function DesignCard() {
         <p className="text-[10px] leading-relaxed text-stone-600">
           {mateboxSpec ? (
             <>
-              El <span className="text-stone-400">100%</span> es el área frontal completa de 134 ×
-              134 mm (8 mm de margen en los cuatro bordes). El diseño se mueve con los sliders X/Y
-              de Materiales. La escala va de {mateboxSpec.minScalePct}% a{' '}
+              El <span className="text-stone-400">100%</span> es el área frontal completa de{' '}
+              {mateboxSpec.printWidthMm} × {mateboxSpec.printHeightMm} mm (
+              {mateboxSpec.printMarginMm} mm de margen en los cuatro bordes). El diseño se mueve
+              con los sliders X/Y de Materiales. La escala va de {mateboxSpec.minScalePct}% a{' '}
               {mateboxSpec.maxScalePct}%.
             </>
           ) : boardSpec ? (

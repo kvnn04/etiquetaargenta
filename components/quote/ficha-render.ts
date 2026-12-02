@@ -70,12 +70,12 @@ import { boardWoodById, normalizeBoardConfig } from '@/lib/board';
 import {
   mateBoxBodyColor,
   mateBoxHandleColor,
+  mateBoxLayout,
   normalizeMateBoxConfig,
 } from '@/lib/matebox';
 import {
   mateBoxFabricTexture,
   mateBoxHandleGeometry,
-  mateBoxLayout,
   mateboxFrontViewPoseMm,
 } from '@/three/matebox-builder';
 import { boxLayout, boxTopViewPoseMm } from '@/three/box-builder';
@@ -896,41 +896,61 @@ function renderMateBoxView(
   });
   disposables.push(sideTex, frontTex, bumpTex, fabricTex, sideMat, frontMat, slotMat, handleMat);
 
-  const half = spec.heightMm / 2;
+  const half = spec.widthMm / 2;
   const bodyGeo = new THREE.BoxGeometry(spec.widthMm, spec.heightMm, spec.depthMm);
   const body = new THREE.Mesh(bodyGeo, materials);
   body.position.set(0, layout.bodyCenterYMm, 0);
   group.add(body);
   disposables.push(bodyGeo);
 
-  const flapGeo = new THREE.BoxGeometry(2.4, spec.heightMm - 1, spec.depthMm - 1.5);
-  for (const x of [-half - 0.8, half + 0.8]) {
+  const flapGeo = new THREE.BoxGeometry(
+    layout.flapThicknessMm,
+    layout.flapHeightMm,
+    layout.flapDepthMm,
+  );
+  for (const x of [-half - layout.flapGapMm, half + layout.flapGapMm]) {
     const flap = new THREE.Mesh(flapGeo, sideMat);
     flap.position.set(x, layout.bodyCenterYMm, 0);
     group.add(flap);
   }
   disposables.push(flapGeo);
 
-  const lidGeo = new THREE.BoxGeometry(spec.widthMm + 2.5, 1.8, spec.depthMm + 0.8);
+  const lidGeo = new THREE.BoxGeometry(
+    spec.widthMm + 2 * layout.lidOverhangXMm,
+    layout.lidThicknessMm,
+    spec.depthMm + 2 * layout.lidOverhangZMm,
+  );
   const lid = new THREE.Mesh(lidGeo, sideMat);
   lid.position.set(0, layout.lidCenterYMm, 0);
   group.add(lid);
   disposables.push(lidGeo);
 
-  const slotY = spec.heightMm + 1.2;
-  const slotGeo = new THREE.BoxGeometry(4.2, 0.8, 23);
-  for (const x of [-41, 41]) {
+  const slotGeo = new THREE.BoxGeometry(
+    layout.slotWidthMm,
+    layout.slotHeightMm,
+    layout.slotDepthMm,
+  );
+  for (const x of [-layout.slotOffsetXMm, layout.slotOffsetXMm]) {
     const slot = new THREE.Mesh(slotGeo, slotMat);
-    slot.position.set(x, slotY, 0);
+    slot.position.set(x, layout.slotYMm, 0);
     group.add(slot);
   }
-  const notchGeo = new THREE.CylinderGeometry(6.5, 6.5, 0.7, 24);
+  const notchGeo = new THREE.CylinderGeometry(
+    layout.notchRadiusMm,
+    layout.notchRadiusMm,
+    layout.notchHeightMm,
+    24,
+  );
   const notch = new THREE.Mesh(notchGeo, slotMat);
-  notch.position.set(0, slotY - 0.05, 0);
+  notch.position.set(0, layout.slotYMm - layout.notchDropMm, 0);
   group.add(notch);
-  const bridgeGeo = new THREE.BoxGeometry(80, 0.6, 4.5);
+  const bridgeGeo = new THREE.BoxGeometry(
+    layout.bridgeWidthMm,
+    layout.bridgeHeightMm,
+    layout.bridgeDepthMm,
+  );
   const bridge = new THREE.Mesh(bridgeGeo, slotMat);
-  bridge.position.set(0, slotY - 0.1, 0);
+  bridge.position.set(0, layout.slotYMm - layout.bridgeDropMm, 0);
   group.add(bridge);
   disposables.push(slotGeo, notchGeo, bridgeGeo);
 

@@ -1,14 +1,13 @@
 'use client';
 
 /* ============================================================================
- * PRODUCTO CAJA BOLSA MATE 15×15×15 EN 3D — compartido por editor y visor
+ * PRODUCTO CAJA BOLSA MATE EN 3D — compartido por editor y visor
  * ----------------------------------------------------------------------------
- * Recibe TODO por props (sin store). Cubo de cartón con solapas, tapa con
+ * Recibe TODO por props (sin store). Caja de cartón con solapas, tapa con
  * ranuras troqueladas y manija de tela. El diseño se compone sobre la cara
  * frontal (+Z) con el pipeline Grabado Láser / Sticker Color del prototipo.
  *
- * La posición del diseño se ajusta desde la tarjeta (sliders X/Y) y también
- * arrastrando sobre la cara frontal (lo resuelve `studio-scene`).
+ * La posición del diseño se ajusta desde la tarjeta con sliders X/Y.
  * ============================================================================ */
 
 import { useEffect, useMemo, useRef } from 'react';
@@ -22,10 +21,10 @@ import {
   MATEBOX_TEXTURE_SIZE,
   type MateBoxPrintOptions,
 } from '@/lib/compose-matebox-print';
+import { mateBoxLayout } from '@/lib/matebox';
 import {
   mateBoxFabricTexture,
   mateBoxHandleGeometry,
-  mateBoxLayout,
 } from '@/three/matebox-builder';
 
 /** Tono de las ranuras troqueladas (prototipo 0x1e1610). */
@@ -236,41 +235,64 @@ export default function MateBoxProductView({
     ],
   );
 
-  const half = spec.heightMm / 2;
-  const slotY = spec.heightMm + 1.2;
+  const half = spec.widthMm / 2;
 
   return (
     <group>
-      {/* Cubo principal: la cara +Z (índice 4) lleva el diseño. */}
+      {/* Cuerpo principal: la cara +Z (índice 4) lleva el diseño. */}
       <mesh position={[0, layout.bodyCenterYMm, 0]} material={materials} castShadow receiveShadow>
         <boxGeometry args={[spec.widthMm, spec.heightMm, spec.depthMm]} />
       </mesh>
 
       {/* Solapas laterales del prototipo. */}
-      <mesh position={[-half - 0.8, layout.bodyCenterYMm, 0]} material={sideMaterial} castShadow receiveShadow>
-        <boxGeometry args={[2.4, spec.heightMm - 1, spec.depthMm - 1.5]} />
+      <mesh
+        position={[-half - layout.flapGapMm, layout.bodyCenterYMm, 0]}
+        material={sideMaterial}
+        castShadow
+        receiveShadow
+      >
+        <boxGeometry args={[layout.flapThicknessMm, layout.flapHeightMm, layout.flapDepthMm]} />
       </mesh>
-      <mesh position={[half + 0.8, layout.bodyCenterYMm, 0]} material={sideMaterial} castShadow receiveShadow>
-        <boxGeometry args={[2.4, spec.heightMm - 1, spec.depthMm - 1.5]} />
+      <mesh
+        position={[half + layout.flapGapMm, layout.bodyCenterYMm, 0]}
+        material={sideMaterial}
+        castShadow
+        receiveShadow
+      >
+        <boxGeometry args={[layout.flapThicknessMm, layout.flapHeightMm, layout.flapDepthMm]} />
       </mesh>
 
       {/* Tapa superior con vuelo mínimo. */}
       <mesh position={[0, layout.lidCenterYMm, 0]} material={sideMaterial} castShadow receiveShadow>
-        <boxGeometry args={[spec.widthMm + 2.5, 1.8, spec.depthMm + 0.8]} />
+        <boxGeometry
+          args={[
+            spec.widthMm + 2 * layout.lidOverhangXMm,
+            layout.lidThicknessMm,
+            spec.depthMm + 2 * layout.lidOverhangZMm,
+          ]}
+        />
       </mesh>
 
       {/* Troquel: dos ranuras, muesca central y puente. */}
-      <mesh position={[-41, slotY, 0]} material={slotMaterial}>
-        <boxGeometry args={[4.2, 0.8, 23]} />
+      <mesh position={[-layout.slotOffsetXMm, layout.slotYMm, 0]} material={slotMaterial}>
+        <boxGeometry args={[layout.slotWidthMm, layout.slotHeightMm, layout.slotDepthMm]} />
       </mesh>
-      <mesh position={[41, slotY, 0]} material={slotMaterial}>
-        <boxGeometry args={[4.2, 0.8, 23]} />
+      <mesh position={[layout.slotOffsetXMm, layout.slotYMm, 0]} material={slotMaterial}>
+        <boxGeometry args={[layout.slotWidthMm, layout.slotHeightMm, layout.slotDepthMm]} />
       </mesh>
-      <mesh position={[0, slotY - 0.05, 0]} material={slotMaterial}>
-        <cylinderGeometry args={[6.5, 6.5, 0.7, 24]} />
+      <mesh
+        position={[0, layout.slotYMm - layout.notchDropMm, 0]}
+        material={slotMaterial}
+      >
+        <cylinderGeometry
+          args={[layout.notchRadiusMm, layout.notchRadiusMm, layout.notchHeightMm, 24]}
+        />
       </mesh>
-      <mesh position={[0, slotY - 0.1, 0]} material={slotMaterial}>
-        <boxGeometry args={[80, 0.6, 4.5]} />
+      <mesh
+        position={[0, layout.slotYMm - layout.bridgeDropMm, 0]}
+        material={slotMaterial}
+      >
+        <boxGeometry args={[layout.bridgeWidthMm, layout.bridgeHeightMm, layout.bridgeDepthMm]} />
       </mesh>
 
       {/* Manija de tela. */}

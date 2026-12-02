@@ -11,6 +11,8 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  MATEBOX_21_MODEL_ID,
+  MATEBOX_21_SPEC,
   MATEBOX_MODEL_ID,
   MATEBOX_SPEC,
   getCatalogProduct,
@@ -31,9 +33,11 @@ import {
   mateBoxDesignSizeMm,
   mateBoxDrawRectPx,
   mateBoxHandleColorName,
+  mateBoxLayout,
   mateBoxModeLabel,
   mateBoxPlacementMm,
   mateBoxSurface,
+  mateBoxVisualTopMm,
   evaluateMateBoxOverflow,
   normalizeMateBoxBurn,
   normalizeMateBoxConfig,
@@ -53,7 +57,6 @@ import {
 } from '@/lib/links/payload';
 import { buildPublicView } from '@/lib/links/view-shape';
 import { defaultSnapshot, normalizeState } from '@/lib/projects/persistence';
-import { MATEBOX_VISUAL_TOP_MM, mateBoxLayout } from '@/three/matebox-builder';
 
 const MATEBOX = resolveProduct(MATEBOX_MODEL_ID);
 
@@ -94,6 +97,123 @@ describe('catálogo — Caja Bolsa Mate 15×15×15 · FREE', () => {
       etiqueta: 'Caja Bolsa Mate 15×15×15',
       modelId: MATEBOX_MODEL_ID,
     });
+  });
+});
+
+describe('catálogo — Caja Bolsa Mate 21×21×12 · FREE', () => {
+  const BOX_21 = resolveProduct(MATEBOX_21_MODEL_ID);
+
+  it('se suma como producto matebox FREE de la categoría cajas', () => {
+    expect(BOX_21.id).toBe(MATEBOX_21_MODEL_ID);
+    expect(BOX_21.family).toBe('matebox');
+    expect(BOX_21.category).toBe('cajas');
+    expect(BOX_21.pro).toBe(false);
+    expect(isMateBoxProduct(BOX_21)).toBe(true);
+    expect(getCatalogProduct(MATEBOX_21_MODEL_ID)).toBe(BOX_21);
+    expect(resolveMateBoxProduct(MATEBOX_21_MODEL_ID)).toBe(BOX_21);
+    // El fallback histórico sigue siendo la caja de 15 cm.
+    expect(resolveMateBoxProduct('desconocido').id).toBe(MATEBOX_MODEL_ID);
+  });
+
+  it('mide 210 × 120 × 210 mm con área útil 194 × 194 y 8 mm de margen', () => {
+    const spec = MATEBOX_21_SPEC;
+    expect([spec.widthMm, spec.depthMm, spec.heightMm]).toEqual([210, 120, 210]);
+    expect([spec.printWidthMm, spec.printHeightMm]).toEqual([194, 194]);
+    expect(spec.printMarginMm).toBe(8);
+    expect(spec.defaultScalePct).toBe(50);
+    expect([spec.minScalePct, spec.maxScalePct]).toEqual([12, 100]);
+    expect(spec.dimensionsLabel).toBe('210 × 210 × 120 mm');
+  });
+
+  it('la ficha imprime el nombre comercial completo', () => {
+    expect(formatModeloCard(MATEBOX_21_MODEL_ID)).toEqual({
+      etiqueta: 'Caja Bolsa Mate 21×21×12',
+      modelId: MATEBOX_21_MODEL_ID,
+    });
+  });
+
+  it('100 % = 194 × 194 mm y 50 % = 97 × 97 mm', () => {
+    const surface = mateBoxSurface(MATEBOX_21_SPEC);
+    expect([surface.widthMm, surface.heightMm]).toEqual([194, 194]);
+    expect(surface.aspect).toBe(1);
+
+    const full = mateBoxDesignSizeMm(MATEBOX_21_SPEC, 1, 100);
+    expect(full.widthMm).toBeCloseTo(194, 5);
+    expect(full.heightMm).toBeCloseTo(194, 5);
+
+    const half = mateBoxDesignSizeMm(MATEBOX_21_SPEC, 1, 50);
+    expect(half.widthMm).toBeCloseTo(97, 5);
+    expect(half.heightMm).toBeCloseTo(97, 5);
+  });
+
+  it('la posición X/Y se limita al espacio libre de 194 × 194 mm', () => {
+    const corner = mateBoxPlacementMm(MATEBOX_21_SPEC, 1, 50, 100, 100);
+    expect(corner.maxOffsetXMm).toBeCloseTo(48.5, 5);
+    expect(corner.maxOffsetYMm).toBeCloseTo(48.5, 5);
+    expect(corner.centerXMm).toBeCloseTo(48.5, 5);
+    expect(corner.centerYMm).toBeCloseTo(48.5, 5);
+
+    const full = mateBoxPlacementMm(MATEBOX_21_SPEC, 1, 100, 100, -100);
+    expect(full.maxOffsetXMm).toBe(0);
+    expect(full.maxOffsetYMm).toBe(0);
+  });
+
+  it('la manija escala 1,4× y llega a los 296,8 mm', () => {
+    const layout = mateBoxLayout(MATEBOX_21_SPEC);
+    expect(layout.detailScale).toBeCloseTo(1.4, 10);
+    expect(layout.handleHalfWidthMm).toBeCloseTo(14.7, 10);
+    const ys = layout.handlePoints.map((p) => p[1]);
+    expect(Math.min(...ys)).toBeCloseTo(207.2, 5);
+    expect(Math.max(...ys)).toBeCloseTo(296.8, 5);
+    expect(Math.max(...ys)).toBeCloseTo(mateBoxVisualTopMm(MATEBOX_21_SPEC), 10);
+  });
+
+  it('la textura frontal mapea 194 mm sobre la cara de 210 mm (8 mm de margen)', () => {
+    const face = 1024;
+    const full = mateBoxPlacementMm(MATEBOX_21_SPEC, 1, 100, 0, 0);
+    const fullRect = mateBoxDrawRectPx(face, face, MATEBOX_21_SPEC, full);
+    expect(fullRect.width).toBeCloseTo((194 / 210) * face, 5);
+    expect(fullRect.x).toBeCloseTo((8 / 210) * face, 5);
+
+    const half = mateBoxPlacementMm(MATEBOX_21_SPEC, 1, 50, 0, 0);
+    const halfRect = mateBoxDrawRectPx(face, face, MATEBOX_21_SPEC, half);
+    expect(halfRect.width).toBeCloseTo((97 / 210) * face, 5);
+    expect(halfRect.x).toBeCloseTo((face - halfRect.width) / 2, 5);
+  });
+
+  it('la ficha usa las medidas y la superficie de la caja de 21 cm', () => {
+    const snap = captureFichaSnapshot({
+      state: {
+        mateModel: MATEBOX_21_MODEL_ID,
+        extDiameter: null,
+        intDiameter: null,
+        bodyPreset: 'algarrobo',
+        metalPreset: 'alpaca',
+        bodyColor: null,
+        virolaColor: null,
+        design: { rotation: 0, scale: 50, mirror: false },
+        matebox: { ...DEFAULT_MATEBOX_CONFIG },
+      },
+      designAssetPresent: true,
+      designAspect: 1,
+      hasProject: true,
+      overflow: evaluateMateBoxOverflow(MATEBOX_21_SPEC, { scalePct: 50, aspect: 1 }),
+      inkDegraded: false,
+      brand: brand(),
+      nowMs: 1_700_000_000_000,
+    });
+
+    expect(snap.family).toBe('matebox');
+    expect(snap.matebox?.medidasEtiqueta).toBe('210 × 210 × 120 mm');
+    expect(snap.matebox?.superficieEtiqueta).toBe('194.0 × 194.0 mm');
+    expect(snap.escalaEtiqueta).toBe('50%');
+    expect(snap.margenEstado).toBe('safe');
+  });
+
+  it('el link normaliza la escala con el spec de 21 cm', () => {
+    expect(scaleFractionFromPct(50, 'matebox', null, null, null, MATEBOX_21_SPEC)).toBe(0.5);
+    expect(normalizeMateBoxScaleFor(MATEBOX_21_SPEC, 5)).toBe(12);
+    expect(normalizeMateBoxScaleFor(MATEBOX_21_SPEC, 120)).toBe(100);
   });
 });
 
@@ -155,7 +275,7 @@ describe('escala, superficie y posición del diseño', () => {
     // 150 mm de cubo + 62 mm de arco; la base de la manija queda 2 mm bajo la tapa.
     expect(Math.min(...ys)).toBe(148);
     expect(Math.max(...ys)).toBe(212);
-    expect(Math.max(...ys)).toBe(MATEBOX_VISUAL_TOP_MM);
+    expect(Math.max(...ys)).toBe(mateBoxVisualTopMm(MATEBOX_SPEC));
     // Nunca dentro del cuerpo: el arranque está sobre la cara superior.
     expect(Math.min(...ys)).toBeGreaterThan(MATEBOX_SPEC.heightMm - 3);
   });
@@ -470,6 +590,17 @@ describe('persistencia de la caja bolsa', () => {
   it('un proyecto viejo sin bloque matebox recibe los defaults y escala 50', () => {
     const state = normalizeState({ mateModel: MATEBOX_MODEL_ID });
     expect(state.matebox).toEqual(DEFAULT_MATEBOX_CONFIG);
+    expect(state.design.scale).toBe(50);
+  });
+
+  it('la caja de 21 cm persiste su modelo y normaliza la escala con su spec', () => {
+    const state = normalizeState({
+      mateModel: MATEBOX_21_MODEL_ID,
+      design: { scale: 50, rotation: 0, mirror: true },
+    });
+    expect(state.mateModel).toBe(MATEBOX_21_MODEL_ID);
+    expect(state.matebox).toEqual(DEFAULT_MATEBOX_CONFIG);
+    // La escala de la caja bolsa (12–100 %) no cae al rango del mate [70,110].
     expect(state.design.scale).toBe(50);
   });
 });

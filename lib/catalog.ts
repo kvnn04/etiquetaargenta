@@ -17,7 +17,9 @@
  * alto total, como su prototipo `mate_acero_inoxidable_3d.html`).
  * ============================================================================ */
 
-export const CATALOG_VERSION = 10;
+import { mateBoxDetailScale, mateBoxLayout, mateBoxVisualTopMm } from '@/lib/matebox';
+
+export const CATALOG_VERSION = 11;
 
 export type ProductFamily = 'mate' | 'thermo' | 'box' | 'board' | 'matebox';
 
@@ -215,9 +217,9 @@ export interface BoardSpec {
 }
 
 /**
- * Contrato geométrico de la Caja Bolsa Mate 15×15×15, en mm desde la base
- * apoyada en Y=0. El cubo es de 150 mm y el diseño vive ÚNICAMENTE en la cara
- * frontal (134 × 134 mm útiles, margen uniforme de 8 mm por lado).
+ * Contrato geométrico de la Caja Bolsa Mate, en mm desde la base apoyada en
+ * Y=0. El diseño vive ÚNICAMENTE en la cara frontal (printWidthMm ×
+ * printHeightMm, con un margen uniforme de printMarginMm por lado).
  */
 export interface MateBoxSpec {
   widthMm: number;
@@ -226,7 +228,7 @@ export interface MateBoxSpec {
   /** Área imprimible de la cara frontal (sin el margen de seguridad). */
   printWidthMm: number;
   printHeightMm: number;
-  /** Margen uniforme del área útil: (150 − 134) / 2 = 8 mm. */
+  /** Margen uniforme del área útil: (widthMm − printWidthMm) / 2. */
   printMarginMm: number;
   defaultScalePct: number;
   minScalePct: number;
@@ -886,7 +888,7 @@ export const BOARD_SPEC: BoardSpec = {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Caja Bolsa Mate 15×15×15                                                   */
+/* Caja Bolsa Mate                                                            */
 /* -------------------------------------------------------------------------- */
 
 /**
@@ -911,6 +913,33 @@ export const MATEBOX_SPEC: MateBoxSpec = {
   minScalePct: 12,
   maxScalePct: 100,
   dimensionsLabel: '150 × 150 × 150 mm',
+};
+
+/**
+ * Caja alta 21 × 21 × 12 cm (ancho × alto × profundidad): frente cuadrado de
+ * 210 × 210 mm, 120 mm de profundidad y el mismo margen uniforme de 8 mm.
+ */
+const MATEBOX_21_UNIT = {
+  width: 21,
+  depth: 12,
+  height: 21,
+} as const;
+
+const MATEBOX_21_MARGIN_MM = 8;
+
+export const MATEBOX_21_SPEC: MateBoxSpec = {
+  widthMm: MATEBOX_21_UNIT.width * MATEBOX_MM_PER_UNIT,
+  depthMm: MATEBOX_21_UNIT.depth * MATEBOX_MM_PER_UNIT,
+  heightMm: MATEBOX_21_UNIT.height * MATEBOX_MM_PER_UNIT,
+  printWidthMm:
+    MATEBOX_21_UNIT.width * MATEBOX_MM_PER_UNIT - 2 * MATEBOX_21_MARGIN_MM,
+  printHeightMm:
+    MATEBOX_21_UNIT.height * MATEBOX_MM_PER_UNIT - 2 * MATEBOX_21_MARGIN_MM,
+  printMarginMm: MATEBOX_21_MARGIN_MM,
+  defaultScalePct: 50,
+  minScalePct: 12,
+  maxScalePct: 100,
+  dimensionsLabel: '210 × 210 × 120 mm',
 };
 
 const RAW_CATALOG: MateCatalog = {
@@ -1023,6 +1052,15 @@ const RAW_CATALOG: MateCatalog = {
       family: 'matebox',
       category: 'cajas',
       matebox: MATEBOX_SPEC,
+    },
+    {
+      id: 'caja-bolsa-mate-21x21x12',
+      label: 'Caja Bolsa Mate 21×21×12',
+      description: 'Caja alta de cartón, manija de tela y grabado o sticker al frente',
+      pro: false,
+      family: 'matebox',
+      category: 'cajas',
+      matebox: MATEBOX_21_SPEC,
     },
   ],
 };
@@ -1256,6 +1294,7 @@ export const QUENCHER_MODEL_ID = 'vaso-quencher-40oz';
 export const BOX_MODEL_ID = 'caja-presentacion-matera';
 export const BOARD_MODEL_ID = 'tabla-asado';
 export const MATEBOX_MODEL_ID = 'caja-bolsa-mate-15x15x15';
+export const MATEBOX_21_MODEL_ID = 'caja-bolsa-mate-21x21x12';
 
 /**
  * Resuelve cualquier producto del catálogo. Un id de termo devuelve el termo;
@@ -1654,7 +1693,7 @@ function boardSilhouette(product: BoardProduct, width: number, height: number, p
   return { path, viewBox: `0 0 ${width} ${height}`, usedWidthPx: drawW };
 }
 
-/** Caja bolsa vista de frente: cubo, solapas, tapa y manija de tela. */
+/** Caja bolsa vista de frente: cuerpo, solapas, tapa y manija de tela. */
 function mateboxSilhouette(
   product: MateBoxProduct,
   width: number,
@@ -1662,12 +1701,12 @@ function mateboxSilhouette(
   pad: number,
 ): Silhouette {
   const b = product.matebox;
+  const layout = mateBoxLayout(b);
+  const k = mateBoxDetailScale(b);
   const usableW = width - pad * 2;
   const usableH = height - pad * 2;
-  // Manija del prototipo: arco hasta 62 mm sobre la cara superior.
-  const handleRiseMm = 62;
-  const visualTopMm = b.heightMm + handleRiseMm;
-  const visualWidthMm = b.widthMm + 2 * 3;
+  const visualTopMm = mateBoxVisualTopMm(b);
+  const visualWidthMm = b.widthMm + 2 * 3 * k;
   const scale = Math.min(usableW / visualWidthMm, usableH / visualTopMm);
   const cx = width / 2;
   const baseY = height - pad;
@@ -1675,39 +1714,40 @@ function mateboxSilhouette(
   const yPx = (y: number) => baseY - y * scale;
 
   const half = b.widthMm / 2;
-  const lidHalf = half + 1.25;
-  const flapHalf = half + 2.4;
-  const lidTop = b.heightMm + 1.8;
-  const attach = 41;
-  const top = b.heightMm + handleRiseMm;
+  const lidHalf = half + layout.lidOverhangXMm;
+  const flapHalf = half + layout.flapThicknessMm;
+  const lidTop = layout.lidTopYMm;
+  const attach = Math.abs(layout.handlePoints[0]![0]);
+  const shoulder = Math.abs(layout.handlePoints[2]![0]);
+  const top = visualTopMm;
 
   const body = [
     `M ${xPx(-flapHalf).toFixed(2)},${yPx(0).toFixed(2)}`,
     `L ${xPx(flapHalf).toFixed(2)},${yPx(0).toFixed(2)}`,
-    `L ${xPx(flapHalf).toFixed(2)},${yPx(b.heightMm - 3).toFixed(2)}`,
+    `L ${xPx(flapHalf).toFixed(2)},${yPx(b.heightMm - 3 * k).toFixed(2)}`,
     `L ${xPx(lidHalf).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
     `L ${xPx(lidHalf).toFixed(2)},${yPx(lidTop).toFixed(2)}`,
     `L ${xPx(-lidHalf).toFixed(2)},${yPx(lidTop).toFixed(2)}`,
     `L ${xPx(-lidHalf).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
-    `L ${xPx(-flapHalf).toFixed(2)},${yPx(b.heightMm - 3).toFixed(2)}`,
+    `L ${xPx(-flapHalf).toFixed(2)},${yPx(b.heightMm - 3 * k).toFixed(2)}`,
     'Z',
   ].join(' ');
 
   const handle = [
     `M ${xPx(-attach).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
-    `C ${xPx(-attach - 2).toFixed(2)},${yPx(b.heightMm + 34).toFixed(2)}`,
-    `${xPx(-24).toFixed(2)},${yPx(top).toFixed(2)}`,
+    `C ${xPx(-attach - 2 * k).toFixed(2)},${yPx(b.heightMm + 34 * k).toFixed(2)}`,
+    `${xPx(-shoulder).toFixed(2)},${yPx(top).toFixed(2)}`,
     `${xPx(0).toFixed(2)},${yPx(top).toFixed(2)}`,
-    `C ${xPx(24).toFixed(2)},${yPx(top).toFixed(2)}`,
-    `${xPx(attach + 2).toFixed(2)},${yPx(b.heightMm + 34).toFixed(2)}`,
+    `C ${xPx(shoulder).toFixed(2)},${yPx(top).toFixed(2)}`,
+    `${xPx(attach + 2 * k).toFixed(2)},${yPx(b.heightMm + 34 * k).toFixed(2)}`,
     `${xPx(attach).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
-    `L ${xPx(attach - 3).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
-    `C ${xPx(attach - 4).toFixed(2)},${yPx(b.heightMm + 30).toFixed(2)}`,
-    `${xPx(21).toFixed(2)},${yPx(top - 4).toFixed(2)}`,
-    `${xPx(0).toFixed(2)},${yPx(top - 4).toFixed(2)}`,
-    `C ${xPx(-21).toFixed(2)},${yPx(top - 4).toFixed(2)}`,
-    `${xPx(-attach + 4).toFixed(2)},${yPx(b.heightMm + 30).toFixed(2)}`,
-    `${xPx(-attach + 3).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
+    `L ${xPx(attach - 3 * k).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
+    `C ${xPx(attach - 4 * k).toFixed(2)},${yPx(b.heightMm + 30 * k).toFixed(2)}`,
+    `${xPx(21 * k).toFixed(2)},${yPx(top - 4 * k).toFixed(2)}`,
+    `${xPx(0).toFixed(2)},${yPx(top - 4 * k).toFixed(2)}`,
+    `C ${xPx(-21 * k).toFixed(2)},${yPx(top - 4 * k).toFixed(2)}`,
+    `${xPx(-attach + 4 * k).toFixed(2)},${yPx(b.heightMm + 30 * k).toFixed(2)}`,
+    `${xPx(-attach + 3 * k).toFixed(2)},${yPx(b.heightMm).toFixed(2)}`,
     'Z',
   ].join(' ');
 

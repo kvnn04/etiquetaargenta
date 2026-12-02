@@ -628,7 +628,7 @@ export interface OverflowCheckInput {
    */
   board?: { spec: BoardSpec; rotationDeg: number; aspect: number } | null;
   /**
-   * Caja bolsa: si viene, el chequeo es la cara frontal plana (134 × 134 mm)
+   * Caja bolsa: si viene, el chequeo es la cara frontal plana del spec
    * con la escala del diseño; no hay rotación 2D.
    */
   matebox?: { spec: MateBoxSpec; aspect: number } | null;

@@ -1,15 +1,17 @@
 /* ============================================================================
- * GEOMETRÍA DE LA CAJA BOLSA MATE 15×15×15
+ * GEOMETRÍA DE LA CAJA BOLSA MATE
  * ----------------------------------------------------------------------------
- * Cubo de cartón de 150 mm con solapas laterales, tapa con ranuras troqueladas
- * y manija de tela. El diseño vive SOLO en la cara frontal (+Z).
+ * Caja de cartón con solapas laterales, tapa con ranuras troqueladas y manija
+ * de tela. El diseño vive SOLO en la cara frontal (+Z).
  *
- * Medidas del prototipo `caja_mate_15x15x15_3d.html` (1 unidad = 10 mm) con la
- * base apoyada en Y=0: el cubo se centra en Y=75 y la manija alcanza 212 mm.
+ * Las medidas del prototipo `caja_mate_15x15x15_3d.html` (1 unidad = 10 mm) se
+ * escalan con el ancho de cada spec: la caja de 21 cm conserva las proporciones
+ * de manija, solapas y troquel. La base queda apoyada en Y=0.
  * ============================================================================ */
 
 import * as THREE from 'three';
 import type { MateBoxSpec } from '@/lib/catalog';
+import { mateBoxLayout, mateBoxVisualTopMm, type MateBoxLayout } from '@/lib/matebox';
 import {
   CAMERA_FOV_DEG,
   TOP_VIEW_FIT_MARGIN,
@@ -22,47 +24,7 @@ export const MATEBOX_MM_PER_UNIT = 10;
 /** Dirección 3/4 del editor/visor (prototipo 22,16,26 relativo al cubo). */
 export const MATEBOX_CAMERA_OFFSET_MM: readonly [number, number, number] = [220, 150, 260];
 
-/** Altura máxima visual: cubo 150 + arco de manija 62 mm. */
-export const MATEBOX_VISUAL_TOP_MM = 212;
-
-export interface MateBoxLayout {
-  /** Centro del cubo (base Y=0). */
-  bodyCenterYMm: number;
-  /** Centro de la tapa superior. */
-  lidCenterYMm: number;
-  /** Cara superior de la tapa. */
-  lidTopYMm: number;
-  /** Plano del diseño sobre la cara frontal. */
-  printZMm: number;
-  /** Manija: puntos de la curva en coordenadas de mundo (base Y=0). */
-  handlePoints: ReadonlyArray<readonly [number, number, number]>;
-  /** Media anchura de la cinta de tela y media profundidad. */
-  handleHalfWidthMm: number;
-  handleHalfThicknessMm: number;
-}
-
-export function mateBoxLayout(spec: MateBoxSpec): MateBoxLayout {
-  const half = spec.heightMm / 2;
-  return {
-    bodyCenterYMm: half,
-    lidCenterYMm: spec.heightMm + 0.5,
-    lidTopYMm: spec.heightMm + 1.4,
-    printZMm: spec.depthMm / 2 + 0.06,
-    handlePoints: [
-      // El prototipo centra el cubo en el origen: sus Y (7.3–13.7 u) se
-      // convierten a la base apoyada en Y=0 sumando el centro del cuerpo.
-      [-41, spec.heightMm - 2, 0],
-      [-42, spec.heightMm + 24, 3.5],
-      [-24, spec.heightMm + 54, 9.5],
-      [0, spec.heightMm + 62, 11.5],
-      [24, spec.heightMm + 54, 9.5],
-      [42, spec.heightMm + 24, 3.5],
-      [41, spec.heightMm - 2, 0],
-    ],
-    handleHalfWidthMm: 10.5,
-    handleHalfThicknessMm: 0.9,
-  };
-}
+export type { MateBoxLayout };
 
 export interface MateBoxFramingMm {
   centerYMm: number;
@@ -70,9 +32,10 @@ export interface MateBoxFramingMm {
   sphereRadiusMm: number;
 }
 
-/** Encuadre 3/4 del editor/visor: cubo, solapas y manija completa. */
+/** Encuadre 3/4 del editor/visor: cuerpo, solapas y manija completa. */
 export function mateboxFramingMm(spec: MateBoxSpec): MateBoxFramingMm {
-  const centerYMm = MATEBOX_VISUAL_TOP_MM / 2;
+  const visualTopMm = mateBoxVisualTopMm(spec);
+  const centerYMm = visualTopMm / 2;
   const maxRadiusMm = Math.hypot(spec.widthMm / 2 + 3, spec.depthMm / 2 + 3);
   return {
     centerYMm,
@@ -90,8 +53,9 @@ export function mateboxFrontViewPoseMm(
   aspect: number,
   fovDeg = CAMERA_FOV_DEG,
 ): { target: [number, number, number]; position: [number, number, number]; distance: number } {
-  const targetY = MATEBOX_VISUAL_TOP_MM / 2;
-  const radius = Math.hypot(spec.widthMm / 2 + 3, MATEBOX_VISUAL_TOP_MM / 2);
+  const visualTopMm = mateBoxVisualTopMm(spec);
+  const targetY = visualTopMm / 2;
+  const radius = Math.hypot(spec.widthMm / 2 + 3, visualTopMm / 2);
   const distance = fitCameraDistanceMm(radius, aspect, fovDeg, TOP_VIEW_FIT_MARGIN);
   return {
     target: [0, targetY, 0],

@@ -1,10 +1,10 @@
 /* ============================================================================
- * CAJA BOLSA MATE 15×15×15 — estado, paletas, superficie y colocación
+ * CAJA BOLSA MATE — estado, paletas, geometría, superficie y colocación
  * ----------------------------------------------------------------------------
- * El producto es un cubo de cartón de 150 mm con manija de tela y solapas. A
- * diferencia de la caja de presentación (estampado en la tapa), acá el diseño
- * vive SOLO en la cara frontal: un área útil de 134 × 134 mm con 8 mm de
- * margen uniforme en los cuatro bordes.
+ * El producto es una caja de cartón con manija de tela y solapas. A diferencia
+ * de la caja de presentación (estampado en la tapa), acá el diseño vive SOLO en
+ * la cara frontal: un área útil de printWidth × printHeight con margen uniforme
+ * en los cuatro bordes.
  *
  * Este módulo concentra:
  *   · el estado persistible propio (`matebox`) con los dos modos comerciales
@@ -242,6 +242,106 @@ export function mateBoxBurnColor(boxHex: string): MateBoxBurnColor {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Geometría compartida (editor, ficha, visor y silueta)                      */
+/* -------------------------------------------------------------------------- */
+
+/** Ancho del prototipo original: los detalles se escalan con el ancho real. */
+export const MATEBOX_PROTOTYPE_WIDTH_MM = 150;
+
+/** Arco de la manija del prototipo sobre la cara superior (mm). */
+export const MATEBOX_HANDLE_RISE_MM = 62;
+
+export interface MateBoxLayout {
+  /** Centro del cuerpo (base Y=0). */
+  bodyCenterYMm: number;
+  /** Centro de la tapa superior. */
+  lidCenterYMm: number;
+  /** Cara superior de la tapa. */
+  lidTopYMm: number;
+  /** Plano del diseño sobre la cara frontal. */
+  printZMm: number;
+  /** Manija: puntos de la curva en coordenadas de mundo (base Y=0). */
+  handlePoints: ReadonlyArray<readonly [number, number, number]>;
+  handleHalfWidthMm: number;
+  handleHalfThicknessMm: number;
+  /** Factor de los detalles del prototipo (1 = caja de 150 mm). */
+  detailScale: number;
+  flapGapMm: number;
+  flapThicknessMm: number;
+  flapHeightMm: number;
+  flapDepthMm: number;
+  lidThicknessMm: number;
+  /** Vuelo de la tapa sobre cada lateral / frente-fondo. */
+  lidOverhangXMm: number;
+  lidOverhangZMm: number;
+  slotOffsetXMm: number;
+  slotYMm: number;
+  slotWidthMm: number;
+  slotHeightMm: number;
+  slotDepthMm: number;
+  notchRadiusMm: number;
+  notchHeightMm: number;
+  bridgeWidthMm: number;
+  bridgeHeightMm: number;
+  bridgeDepthMm: number;
+  notchDropMm: number;
+  bridgeDropMm: number;
+}
+
+/** Factor de detalles: la caja de 21 cm conserva las proporciones del prototipo. */
+export function mateBoxDetailScale(spec: MateBoxSpec): number {
+  return spec.widthMm / MATEBOX_PROTOTYPE_WIDTH_MM;
+}
+
+/** Altura visual máxima: cuerpo + arco de manija. */
+export function mateBoxVisualTopMm(spec: MateBoxSpec): number {
+  return spec.heightMm + MATEBOX_HANDLE_RISE_MM * mateBoxDetailScale(spec);
+}
+
+export function mateBoxLayout(spec: MateBoxSpec): MateBoxLayout {
+  const k = mateBoxDetailScale(spec);
+  const lidThicknessMm = 1.8 * k;
+  const lidCenterYMm = spec.heightMm + 0.5 * k;
+  return {
+    detailScale: k,
+    bodyCenterYMm: spec.heightMm / 2,
+    lidCenterYMm,
+    lidTopYMm: lidCenterYMm + lidThicknessMm / 2,
+    printZMm: spec.depthMm / 2 + 0.06,
+    handlePoints: [
+      [-41 * k, spec.heightMm - 2 * k, 0],
+      [-42 * k, spec.heightMm + 24 * k, 3.5 * k],
+      [-24 * k, spec.heightMm + 54 * k, 9.5 * k],
+      [0, spec.heightMm + 62 * k, 11.5 * k],
+      [24 * k, spec.heightMm + 54 * k, 9.5 * k],
+      [42 * k, spec.heightMm + 24 * k, 3.5 * k],
+      [41 * k, spec.heightMm - 2 * k, 0],
+    ],
+    handleHalfWidthMm: 10.5 * k,
+    handleHalfThicknessMm: 0.9 * k,
+    flapGapMm: 0.8 * k,
+    flapThicknessMm: 2.4 * k,
+    flapHeightMm: spec.heightMm - 1 * k,
+    flapDepthMm: spec.depthMm - 1.5 * k,
+    lidThicknessMm,
+    lidOverhangXMm: 1.25 * k,
+    lidOverhangZMm: 0.4 * k,
+    slotOffsetXMm: 41 * k,
+    slotYMm: spec.heightMm + 1.2 * k,
+    slotWidthMm: 4.2 * k,
+    slotHeightMm: 0.8 * k,
+    slotDepthMm: 23 * k,
+    notchRadiusMm: 6.5 * k,
+    notchHeightMm: 0.7 * k,
+    bridgeWidthMm: 80 * k,
+    bridgeHeightMm: 0.6 * k,
+    bridgeDepthMm: 4.5 * k,
+    notchDropMm: 0.05 * k,
+    bridgeDropMm: 0.1 * k,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
 /* Superficie y colocación                                                    */
 /* -------------------------------------------------------------------------- */
 
@@ -251,7 +351,7 @@ export interface MateBoxSurface {
   aspect: number;
 }
 
-/** Área útil de la cara frontal: 134 × 134 mm. */
+/** Área útil de la cara frontal (spec.printWidthMm × spec.printHeightMm). */
 export function mateBoxSurface(spec: MateBoxSpec): MateBoxSurface {
   return {
     widthMm: spec.printWidthMm,
@@ -272,7 +372,7 @@ export interface MateBoxPlacement {
 
 /**
  * Colocación canónica del prototipo:
- *   · el diseño se inscribe (contain) en el área útil 134 × 134;
+ *   · el diseño se inscribe (contain) en el área útil printWidth × printHeight;
  *   · la escala 12–100 % multiplica ese fit (100 % = área completa);
  *   · posX/posY normalizados -100..100 se limitan al espacio libre real.
  */
@@ -324,10 +424,10 @@ export interface MateBoxDrawRectPx {
 }
 
 /**
- * Colocación en píxeles sobre un canvas que cubre la CARA COMPLETA (150 × 150
- * mm), no solo el área útil. A 100 % el dibujo mide 134/150 del canvas y deja
- * exactamente 8 mm de margen por lado. Es la única conversión mm→px del
- * compositor, compartida por editor, ficha y tests.
+ * Colocación en píxeles sobre un canvas que cubre la CARA COMPLETA, no solo el
+ * área útil. A 100 % el dibujo deja exactamente printMarginMm de margen por
+ * lado. Es la única conversión mm→px del compositor, compartida por editor,
+ * ficha y tests.
  */
 export function mateBoxDrawRectPx(
   faceWidthPx: number,

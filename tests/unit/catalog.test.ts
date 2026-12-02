@@ -34,6 +34,7 @@ describe('catálogo R1 (registro central)', () => {
       'caja-presentacion-matera',
       'tabla-asado',
       'caja-bolsa-mate-15x15x15',
+      'caja-bolsa-mate-21x21x12',
     ]);
     expect(CATALOG.every((p) => !p.pro)).toBe(true); // ambos demos FREE
   });
