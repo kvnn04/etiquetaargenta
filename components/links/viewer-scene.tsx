@@ -43,6 +43,7 @@ import ThermoProductView from '@/components/thermo/thermo-product';
 import BoxProductView from '@/components/box/box-product';
 import BoardProductView from '@/components/board/board-product';
 import MateBoxProductView from '@/components/matebox/matebox-product';
+import ImperialProductView from '@/components/imperial/imperial-product';
 import { BOX_CAMERA_OFFSET_MM, boxFramingMm } from '@/three/box-builder';
 import { BOARD_CAMERA_OFFSET_MM, boardFramingMm } from '@/three/board-builder';
 import { MATEBOX_CAMERA_OFFSET_MM, mateboxFramingMm } from '@/three/matebox-builder';
@@ -209,6 +210,37 @@ function ViewerVirola({ view }: { view: PublicLinkView }) {
       <mesh geometry={outerWallGeometry} material={virolaMaterial} castShadow receiveShadow />
       {innerWallGeometry && <mesh geometry={innerWallGeometry} material={virolaMaterial} />}
     </group>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Imperial del visor: mismas piezas del prototipo que el editor, con el PBR  */
+/* congelado en el payload del link (sin store ni sesión).                    */
+/* -------------------------------------------------------------------------- */
+
+function ViewerImperial({ view }: { view: PublicLinkView }) {
+  const product = useMemo(() => resolveMateModel(view.mate.modelId), [view.mate.modelId]);
+  const bodyPbr = useMemo(
+    () => resolveBodyPbr(view.mate.cupMaterial, view.mate.cupColor),
+    [view.mate.cupMaterial, view.mate.cupColor],
+  );
+  const metalPbr = useMemo(
+    () => resolveVirolaPbr(view.mate.metal, view.mate.virolaColor),
+    [view.mate.metal, view.mate.virolaColor],
+  );
+
+  return (
+    <ImperialProductView
+      product={product}
+      intDiameterMm={view.mate.intDiameter}
+      extDiameterMm={view.mate.extDiameter}
+      bodyColor={bodyPbr.color}
+      bodyRoughness={bodyPbr.roughness}
+      bodyMetalness={bodyPbr.metalness}
+      metalColor={metalPbr.color}
+      metalRoughness={metalPbr.roughness}
+      metalMetalness={metalPbr.metalness}
+    />
   );
 }
 
@@ -613,8 +645,14 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
           />
         ) : (
           <>
-            <ViewerBody view={view} />
-            <ViewerVirola view={view} />
+            {mateProduct?.id === 'imperial' ? (
+              <ViewerImperial view={view} />
+            ) : (
+              <>
+                <ViewerBody view={view} />
+                <ViewerVirola view={view} />
+              </>
+            )}
             <ViewerEngraving view={view} layers={fadeLayer ? [layer, fadeLayer] : [layer]} />
           </>
         )}

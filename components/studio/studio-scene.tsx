@@ -44,6 +44,7 @@ import {
   type BoardProduct,
   type BoxProduct,
   type MateBoxProduct,
+  type MateProduct,
   type ThermoProduct,
 } from '@/lib/catalog';
 import { useEditorStore } from '@/lib/store/editor';
@@ -59,6 +60,7 @@ import ThermoProductView from '@/components/thermo/thermo-product';
 import BoxProductView from '@/components/box/box-product';
 import BoardProductView from '@/components/board/board-product';
 import MateBoxProductView from '@/components/matebox/matebox-product';
+import ImperialProductView from '@/components/imperial/imperial-product';
 import {
   BOARD_CAMERA_OFFSET_MM,
   boardFramingMm,
@@ -186,6 +188,43 @@ function MateBodyMesh() {
         <mesh geometry={cavity} material={material} castShadow={false} receiveShadow={false} />
       )}
     </group>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Imperial: piezas del prototipo (cuero, banda, virola, calabaza y base).    */
+/* Conserva los mismos presets/HEX y el grabado sobre la corona plana.         */
+/* -------------------------------------------------------------------------- */
+
+function ImperialStudioProduct({ product }: { product: MateProduct }) {
+  const intDiameter = useEditorStore((s) => s.intDiameter);
+  const extDiameter = useEditorStore((s) => s.extDiameter);
+  const bodyPreset = useEditorStore((s) => s.bodyPreset);
+  const bodyColor = useEditorStore((s) => s.bodyColor);
+  const metalPreset = useEditorStore((s) => s.metalPreset);
+  const virolaColor = useEditorStore((s) => s.virolaColor);
+
+  const bodyPbr = useMemo(
+    () => resolveBodyPbr(bodyPreset, bodyColor),
+    [bodyPreset, bodyColor],
+  );
+  const metalPbr = useMemo(
+    () => resolveVirolaPbr(metalPreset, virolaColor),
+    [metalPreset, virolaColor],
+  );
+
+  return (
+    <ImperialProductView
+      product={product}
+      intDiameterMm={intDiameter}
+      extDiameterMm={extDiameter}
+      bodyColor={bodyPbr.color}
+      bodyRoughness={bodyPbr.roughness}
+      bodyMetalness={bodyPbr.metalness}
+      metalColor={metalPbr.color}
+      metalRoughness={metalPbr.roughness}
+      metalMetalness={metalPbr.metalness}
+    />
   );
 }
 
@@ -1106,6 +1145,10 @@ export default function StudioScene({
   const box = isBoxProduct(catalogProduct) ? catalogProduct : null;
   const board = isBoardProduct(catalogProduct) ? catalogProduct : null;
   const matebox = isMateBoxProduct(catalogProduct) ? catalogProduct : null;
+  const mateProduct = useMemo(
+    () => (thermo || box || board || matebox ? null : resolveMateModel(mateModel)),
+    [thermo, box, board, matebox, mateModel],
+  );
   /* Mientras se mueve el grabado del termo con el dedo, la cámara no orbita:
    * el diseño sigue al puntero y no al revés. La tabla y la caja bolsa no
    * arrastran: su posición se ajusta solo con los sliders del menú. */
@@ -1181,8 +1224,14 @@ export default function StudioScene({
           />
         ) : (
           <>
-            <MateBodyMesh />
-            <VirolaGroup />
+            {mateProduct?.id === 'imperial' ? (
+              <ImperialStudioProduct product={mateProduct} />
+            ) : (
+              <>
+                <MateBodyMesh />
+                <VirolaGroup />
+              </>
+            )}
             <DesignEngravingLayer />
             <GuidesLayer />
           </>

@@ -104,6 +104,13 @@ import {
   mateHasWoodInterior,
 } from '@/three/lathe-builder';
 import {
+  buildImperialGeometries,
+  createImperialGourdMaterial,
+  createImperialLeatherMaterial,
+  createImperialMetalMaterial,
+  createImperialStitchMaterial,
+} from '@/three/imperial-builder';
+import {
   buildThermoBaseDiscGeometry,
   buildThermoBaseGeometry,
   buildThermoBodyGeometry,
@@ -316,49 +323,87 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
 
   const disposables: Array<{ dispose(): void }> = [];
 
-  // Cuerpo (lathe del catálogo, material PBR pos 5)
-  const bodyGeo = buildBodyGeometry(product, intDiameter);
-  const bodyPbr = resolveBodyPbr(input.bodyPreset as BodyPresetId, input.bodyColor);
-  const grain = woodGrainTexture();
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(bodyPbr.color),
-    roughness: bodyPbr.roughness,
-    metalness: bodyPbr.metalness,
-    map: grain ?? undefined,
-    bumpMap: grain ?? undefined,
-    bumpScale: 0.25,
-  });
-  group.add(new THREE.Mesh(bodyGeo, bodyMat));
-  disposables.push(bodyGeo, bodyMat);
-
-  /* Camionero: interior de madera con el mismo material del cuerpo. */
-  if (mateHasWoodInterior(product)) {
-    const cavityGeo = buildMateInnerCavityGeometry(product.shape, intDiameter);
-    group.add(new THREE.Mesh(cavityGeo, bodyMat));
-    disposables.push(cavityGeo);
-  }
-
-  // Virola 3 mallas (corona + faldón + pared interior) — material único (R2 pos 5)
-  const virolaPbr = resolveVirolaPbr(input.metalPreset as MetalPresetId, input.virolaColor);
-  const virolaMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(virolaPbr.color),
-    metalness: virolaPbr.metalness,
-    roughness: virolaPbr.roughness,
-    side: THREE.DoubleSide,
-  });
+  /* Corona anular plana: la usan el grabado HD y (en los mates de torno) la
+   * tapa metálica de la virola. En el Imperial la corona ya vive en su propia
+   * malla de virola, pero el grabado sigue proyectándose sobre esta geometría. */
   const geoTop = buildVirolaTopGeometry(intDiameter, extDiameter);
-  const geoOuter = buildVirolaOuterWallGeometry(extDiameter, topY, skirtBottomY);
-  const topMesh = new THREE.Mesh(geoTop, virolaMat);
-  topMesh.position.set(0, topY, 0);
-  group.add(topMesh);
-  group.add(new THREE.Mesh(geoOuter, virolaMat));
-  disposables.push(geoTop, geoOuter, virolaMat);
-  /* El Camionero muestra el interior de madera desde el anillo: su virola no
-   * lleva la pared interior metálica. */
-  if (!mateHasWoodInterior(product)) {
-    const geoInner = buildVirolaInnerWallGeometry(intDiameter, topY, innerBottomY);
-    group.add(new THREE.Mesh(geoInner, virolaMat));
-    disposables.push(geoInner);
+  disposables.push(geoTop);
+
+  const bodyPbr = resolveBodyPbr(input.bodyPreset as BodyPresetId, input.bodyColor);
+  const virolaPbr = resolveVirolaPbr(input.metalPreset as MetalPresetId, input.virolaColor);
+
+  if (product.id === 'imperial') {
+    /* Imperial: 7 mallas del prototipo (cuerpo, calabaza, virola, banda, base,
+     * disco y costuras) con los mismos presets/HEX del editor. */
+    const imperial = buildImperialGeometries(product, intDiameter, extDiameter);
+    const leatherMat = createImperialLeatherMaterial(bodyPbr);
+    const metalMat = createImperialMetalMaterial(virolaPbr);
+    const gourdMat = createImperialGourdMaterial();
+    const stitchMat = createImperialStitchMaterial();
+
+    group.add(new THREE.Mesh(imperial.body, leatherMat));
+    group.add(new THREE.Mesh(imperial.gourd, gourdMat));
+    group.add(new THREE.Mesh(imperial.base, leatherMat));
+    group.add(new THREE.Mesh(imperial.hub, leatherMat));
+    group.add(new THREE.Mesh(imperial.stitches, stitchMat));
+    group.add(new THREE.Mesh(imperial.virola, metalMat));
+    group.add(new THREE.Mesh(imperial.band, metalMat));
+
+    disposables.push(
+      imperial.body,
+      imperial.gourd,
+      imperial.virola,
+      imperial.band,
+      imperial.base,
+      imperial.hub,
+      imperial.stitches,
+      leatherMat,
+      metalMat,
+      gourdMat,
+      stitchMat,
+    );
+  } else {
+    // Cuerpo (lathe del catálogo, material PBR pos 5)
+    const bodyGeo = buildBodyGeometry(product, intDiameter);
+    const grain = woodGrainTexture();
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(bodyPbr.color),
+      roughness: bodyPbr.roughness,
+      metalness: bodyPbr.metalness,
+      map: grain ?? undefined,
+      bumpMap: grain ?? undefined,
+      bumpScale: 0.25,
+    });
+    group.add(new THREE.Mesh(bodyGeo, bodyMat));
+    disposables.push(bodyGeo, bodyMat);
+
+    /* Camionero: interior de madera con el mismo material del cuerpo. */
+    if (mateHasWoodInterior(product)) {
+      const cavityGeo = buildMateInnerCavityGeometry(product.shape, intDiameter);
+      group.add(new THREE.Mesh(cavityGeo, bodyMat));
+      disposables.push(cavityGeo);
+    }
+
+    // Virola 3 mallas (corona + faldón + pared interior) — material único (R2 pos 5)
+    const virolaMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(virolaPbr.color),
+      metalness: virolaPbr.metalness,
+      roughness: virolaPbr.roughness,
+      side: THREE.DoubleSide,
+    });
+    const geoOuter = buildVirolaOuterWallGeometry(extDiameter, topY, skirtBottomY);
+    const topMesh = new THREE.Mesh(geoTop, virolaMat);
+    topMesh.position.set(0, topY, 0);
+    group.add(topMesh);
+    group.add(new THREE.Mesh(geoOuter, virolaMat));
+    disposables.push(geoOuter, virolaMat);
+    /* El Camionero muestra el interior de madera desde el anillo: su virola no
+     * lleva la pared interior metálica. */
+    if (!mateHasWoodInterior(product)) {
+      const geoInner = buildVirolaInnerWallGeometry(intDiameter, topY, innerBottomY);
+      group.add(new THREE.Mesh(geoInner, virolaMat));
+      disposables.push(geoInner);
+    }
   }
 
   // Grabado HD (compositor ÚNICO a 2048² — re-proyección R8) sobre la corona,
