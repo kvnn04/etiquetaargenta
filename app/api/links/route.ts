@@ -33,6 +33,7 @@ import {
 } from '@/lib/links/payload';
 import { generateUniqueLinkId } from '@/lib/links/identity';
 import { canonicalLinkUrl, LINK_TTL_MS, whatsappShareHref, whatsappShareText } from '@/lib/links/states';
+import { canonicalSiteOrigin } from '@/lib/http/origin';
 import { toPublicLinkResponse, type LinkResponseRow } from '@/lib/links/responses';
 
 /* ============================================================================
@@ -433,7 +434,9 @@ export async function POST(request: NextRequest) {
     JSON.stringify({ user: user.id, plan, artifact: 'link', linkId, at: new Date(nowMs).toISOString() }),
   );
 
-  const url = canonicalLinkUrl(insert.data.link_id, origin);
+  /* El link se comparte fuera del editor: si hay dominio canónico configurado
+   * (NEXT_PUBLIC_SITE_URL), ese gana sobre el origin del dev server (:3000). */
+  const url = canonicalLinkUrl(insert.data.link_id, canonicalSiteOrigin(origin));
   return NextResponse.json({
     ok: true as const,
     linkId: insert.data.link_id,

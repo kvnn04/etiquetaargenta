@@ -77,7 +77,8 @@ export function editionBadgeText(state: LinkEditionState, lastVariant: string | 
 
 /**
  * URL canónica de la versión: `{origin}{PUBLIC_LINK_PATH}/{linkId}` (R2).
- * El server la resuelve con el origin del request (dev: :3000 / prod: dominio).
+ * El server la resuelve con el origin canónico (`NEXT_PUBLIC_SITE_URL` si está
+ * configurado; si no, el origin del request: dev :3000 / prod dominio).
  */
 export function canonicalLinkUrl(linkId: string, origin: string): string {
   const id = canonicalizeLinkId(linkId) ?? '';

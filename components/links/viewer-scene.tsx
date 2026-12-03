@@ -56,6 +56,11 @@ import {
   mateHasWoodInterior,
 } from '@/three/lathe-builder';
 import {
+  buildCamioneroBodyGeometry,
+  buildCamioneroVirolaRimGeometry,
+  camioneroDimensions,
+} from '@/three/camionero-builder';
+import {
   VIROLA_SKIRT_HEIGHT_MM,
   VIROLA_INNER_DROP_MM,
   VIROLA_COVER_BELOW_SEAM_MM,
@@ -107,14 +112,28 @@ export interface ViewerEngravingLayer {
 
 function ViewerBody({ view }: { view: PublicLinkView }) {
   const product = useMemo(() => resolveMateModel(view.mate.modelId), [view.mate.modelId]);
+  /* Camionero: el cuerpo escala con D_ext y la madera reemplaza la banda. */
+  const camioneroDims = useMemo(
+    () =>
+      product.id === 'camionero'
+        ? camioneroDimensions(product, view.mate.intDiameter, view.mate.extDiameter)
+        : null,
+    [product, view.mate.intDiameter, view.mate.extDiameter],
+  );
   const geometry = useMemo(
     () =>
-      cached(
-        `body:${product.id}:${view.mate.intDiameter}`,
-        () => buildBodyGeometry(product, view.mate.intDiameter),
-        bodyCache,
-      ),
-    [product, view.mate.intDiameter],
+      camioneroDims
+        ? cached(
+            `camioneroBody:${product.id}:${view.mate.intDiameter}:${view.mate.extDiameter}`,
+            () => buildCamioneroBodyGeometry(product, camioneroDims),
+            bodyCache,
+          )
+        : cached(
+            `body:${product.id}:${view.mate.intDiameter}`,
+            () => buildBodyGeometry(product, view.mate.intDiameter),
+            bodyCache,
+          ),
+    [product, camioneroDims, view.mate.intDiameter, view.mate.extDiameter],
   );
   /* Camionero: interior de madera con el mismo material del cuerpo. */
   const cavity = useMemo(
@@ -161,6 +180,16 @@ function ViewerVirola({ view }: { view: PublicLinkView }) {
   const skirtBottomY = totalHeightMm - VIROLA_SKIRT_HEIGHT_MM + VIROLA_COVER_BELOW_SEAM_MM;
   const innerBottomY = topY - VIROLA_INNER_DROP_MM;
 
+  /* Camionero: sin banda; el cuerpo de madera llega al borde de la virola y
+   * el metal se reduce a un aro corto con solapa inferior. */
+  const camioneroDims = useMemo(
+    () =>
+      product.id === 'camionero'
+        ? camioneroDimensions(product, intDiameter, extDiameter)
+        : null,
+    [product, intDiameter, extDiameter],
+  );
+
   const topGeometry = useMemo(
     () =>
       cached(
@@ -172,12 +201,18 @@ function ViewerVirola({ view }: { view: PublicLinkView }) {
   );
   const outerWallGeometry = useMemo(
     () =>
-      cached(
-        `virolaOuter:${extDiameter}:${topY}:${skirtBottomY}`,
-        () => buildVirolaOuterWallGeometry(extDiameter, topY, skirtBottomY),
-        virolaCache,
-      ),
-    [extDiameter, topY, skirtBottomY],
+      camioneroDims
+        ? cached(
+            `camioneroRim:${product.id}:${intDiameter}:${extDiameter}:${topY}`,
+            () => buildCamioneroVirolaRimGeometry(camioneroDims),
+            virolaCache,
+          )
+        : cached(
+            `virolaOuter:${extDiameter}:${topY}:${skirtBottomY}`,
+            () => buildVirolaOuterWallGeometry(extDiameter, topY, skirtBottomY),
+            virolaCache,
+          ),
+    [product.id, camioneroDims, extDiameter, topY, skirtBottomY],
   );
   /* El Camionero muestra el interior de madera desde el anillo: su virola no
    * lleva la pared interior metálica. */

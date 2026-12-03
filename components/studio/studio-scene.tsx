@@ -105,6 +105,11 @@ import {
   mateHasWoodInterior,
 } from '@/three/lathe-builder';
 import {
+  buildCamioneroBodyGeometry,
+  buildCamioneroVirolaRimGeometry,
+  camioneroDimensions,
+} from '@/three/camionero-builder';
+import {
   CAMERA_FOV_DEG,
   CAMERA_OFFSET_MM,
   CAMERA_TARGET_Y_MM,
@@ -142,18 +147,34 @@ function cached(key: string, make: () => THREE.BufferGeometry, cache: GeometryCa
 function MateBodyMesh() {
   const mateModel = useEditorStore((s) => s.mateModel);
   const intDiameter = useEditorStore((s) => s.intDiameter);
+  const extDiameter = useEditorStore((s) => s.extDiameter);
   const bodyPreset = useEditorStore((s) => s.bodyPreset);
   const bodyColor = useEditorStore((s) => s.bodyColor);
 
   const product = useMemo(() => resolveMateModel(mateModel), [mateModel]);
+  /* Camionero: el cuerpo escala con D_ext y la madera reemplaza la banda
+   * metálica; el resto de los mates conserva el torno del catálogo. */
+  const camioneroDims = useMemo(
+    () =>
+      product.id === 'camionero'
+        ? camioneroDimensions(product, intDiameter, extDiameter)
+        : null,
+    [product, intDiameter, extDiameter],
+  );
   const geometry = useMemo(
     () =>
-      cached(
-        `body:${product.id}:${intDiameter}`,
-        () => buildBodyGeometry(product, intDiameter),
-        bodyCache,
-      ),
-    [product, intDiameter],
+      camioneroDims
+        ? cached(
+            `camioneroBody:${product.id}:${intDiameter}:${extDiameter}`,
+            () => buildCamioneroBodyGeometry(product, camioneroDims),
+            bodyCache,
+          )
+        : cached(
+            `body:${product.id}:${intDiameter}`,
+            () => buildBodyGeometry(product, intDiameter),
+            bodyCache,
+          ),
+    [product, camioneroDims, intDiameter, extDiameter],
   );
   /* Camionero: interior de madera con el mismo material del cuerpo. */
   const cavity = useMemo(
@@ -229,10 +250,11 @@ function ImperialStudioProduct({ product }: { product: MateProduct }) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Grupo Virola (3 mallas, spec §3-R1 / prototipo v1):                        */
+/* Grupo Virola (spec §3-R1 / prototipo v1):                                  */
 /*  1. Corona superior anular plana: donde se graba y van las guías.          */
-/*  2. Faldón exterior: acabado metálico liso que cubre el labio anti-fuga.   */
-/*  3. Pared interior: bajada hacia la boca del mate.                         */
+/*  2. Faldón exterior genérico…                                              */
+/*     · Camionero: aro metálico corto (5 mm) sin banda, apoyado en la madera. */
+/*  3. Pared interior: bajada hacia la boca (el Camionero usa madera).        */
 /* -------------------------------------------------------------------------- */
 
 function VirolaGroup() {
@@ -253,6 +275,16 @@ function VirolaGroup() {
   // Pared interior desciende hacia el hueco de la boca
   const innerBottomY = topY - VIROLA_INNER_DROP_MM;
 
+  /* Camionero: sin banda; el cuerpo de madera llega al borde de la virola y
+   * el metal se reduce a un aro corto con solapa inferior. */
+  const camioneroDims = useMemo(
+    () =>
+      product.id === 'camionero'
+        ? camioneroDimensions(product, intDiameter, extDiameter)
+        : null,
+    [product, intDiameter, extDiameter],
+  );
+
   const topGeometry = useMemo(
     () =>
       cached(
@@ -265,12 +297,18 @@ function VirolaGroup() {
 
   const outerWallGeometry = useMemo(
     () =>
-      cached(
-        `virolaOuter:${extDiameter}:${topY}:${skirtBottomY}`,
-        () => buildVirolaOuterWallGeometry(extDiameter, topY, skirtBottomY),
-        virolaCache,
-      ),
-    [extDiameter, topY, skirtBottomY],
+      camioneroDims
+        ? cached(
+            `camioneroRim:${product.id}:${intDiameter}:${extDiameter}:${topY}`,
+            () => buildCamioneroVirolaRimGeometry(camioneroDims),
+            virolaCache,
+          )
+        : cached(
+            `virolaOuter:${extDiameter}:${topY}:${skirtBottomY}`,
+            () => buildVirolaOuterWallGeometry(extDiameter, topY, skirtBottomY),
+            virolaCache,
+          ),
+    [product.id, camioneroDims, extDiameter, topY, skirtBottomY],
   );
 
   /* El Camionero muestra el interior de madera desde el anillo: su virola no
@@ -303,7 +341,8 @@ function VirolaGroup() {
     <group>
       {/* 1. Corona superior plana: única que recibe grabado y guías */}
       <mesh geometry={topGeometry} material={virolaMaterial} position={[0, topY, 0]} castShadow receiveShadow />
-      {/* 2. Faldón exterior: acabado metálico liso sin diseño ni guías */}
+      {/* 2. Pared exterior: faldón genérico o aro corto del Camionero, sin
+       * diseño ni guías. */}
       <mesh geometry={outerWallGeometry} material={virolaMaterial} castShadow receiveShadow />
       {/* 3. Pared interior: bajada hacia la boca (el Camionero la reemplaza
        * por el interior de madera del cuerpo). */}

@@ -104,6 +104,11 @@ import {
   mateHasWoodInterior,
 } from '@/three/lathe-builder';
 import {
+  buildCamioneroBodyGeometry,
+  buildCamioneroVirolaRimGeometry,
+  camioneroDimensions,
+} from '@/three/camionero-builder';
+import {
   buildImperialGeometries,
   createImperialGourdMaterial,
   createImperialLeatherMaterial,
@@ -363,8 +368,16 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
       stitchMat,
     );
   } else {
-    // Cuerpo (lathe del catálogo, material PBR pos 5)
-    const bodyGeo = buildBodyGeometry(product, intDiameter);
+    const camioneroDims =
+      product.id === 'camionero'
+        ? camioneroDimensions(product, intDiameter, extDiameter)
+        : null;
+
+    // Cuerpo: el Camionero escala con D_ext y la madera llega a la virola;
+    // el resto conserva el torno del catálogo (material PBR pos 5).
+    const bodyGeo = camioneroDims
+      ? buildCamioneroBodyGeometry(product, camioneroDims)
+      : buildBodyGeometry(product, intDiameter);
     const grain = woodGrainTexture();
     const bodyMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(bodyPbr.color),
@@ -384,19 +397,28 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
       disposables.push(cavityGeo);
     }
 
-    // Virola 3 mallas (corona + faldón + pared interior) — material único (R2 pos 5)
+    // Virola: corona compartida + pared exterior (faldón o aro corto) — material
+    // único (R2 pos 5).
     const virolaMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(virolaPbr.color),
       metalness: virolaPbr.metalness,
       roughness: virolaPbr.roughness,
       side: THREE.DoubleSide,
     });
-    const geoOuter = buildVirolaOuterWallGeometry(extDiameter, topY, skirtBottomY);
     const topMesh = new THREE.Mesh(geoTop, virolaMat);
     topMesh.position.set(0, topY, 0);
     group.add(topMesh);
-    group.add(new THREE.Mesh(geoOuter, virolaMat));
-    disposables.push(geoOuter, virolaMat);
+    if (camioneroDims) {
+      // Sin banda: aro metálico corto apoyado sobre el hombro de madera.
+      const geoRim = buildCamioneroVirolaRimGeometry(camioneroDims);
+      group.add(new THREE.Mesh(geoRim, virolaMat));
+      disposables.push(geoRim);
+    } else {
+      const geoOuter = buildVirolaOuterWallGeometry(extDiameter, topY, skirtBottomY);
+      group.add(new THREE.Mesh(geoOuter, virolaMat));
+      disposables.push(geoOuter);
+    }
+    disposables.push(virolaMat);
     /* El Camionero muestra el interior de madera desde el anillo: su virola no
      * lleva la pared interior metálica. */
     if (!mateHasWoodInterior(product)) {

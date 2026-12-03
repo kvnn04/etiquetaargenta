@@ -287,6 +287,11 @@ export default function LinkModal({
         },
         ...(prev ?? []),
       ]);
+    } catch (err) {
+      // Un TypeError "Failed to fetch" acá es red/servidor, no validación:
+      // sin este catch la promesa rechazada escapaba del modal sin mensaje.
+      console.error('[link publish]', err);
+      setError('No se pudo conectar con el servidor. Verificá que esté corriendo y reintentá.');
     } finally {
       setBusy(false);
     }

@@ -14,6 +14,7 @@
 import type { MateProduct, ThermoSpec } from '@/lib/catalog';
 import { THERMO_MM_PER_UNIT, hasFixedFrontGeometry } from '@/lib/catalog';
 import { imperialDimensions, imperialMaxRadiusMm } from './imperial-builder';
+import { camioneroDimensions, camioneroMaxRadiusMm } from './camionero-builder';
 
 export const CAMERA_FOV_DEG = 34;
 
@@ -64,17 +65,21 @@ export function productFramingMm(
   intDiameterMm: number,
   extDiameterMm: number,
 ): ProductFramingMm {
-  /* El Imperial tiene panza y base propias: encuadra con su radio real, no con
-   * el perfil del torno del catálogo. */
+  /* El Imperial y el Camionero tienen cuerpos propios: encuadran con su radio
+   * real, no con el perfil del torno del catálogo. */
   const maxRadiusMm =
     product.id === 'imperial'
       ? imperialMaxRadiusMm(
           imperialDimensions(product, intDiameterMm, extDiameterMm),
         )
-      : Math.max(
-          extDiameterMm / 2, // la virola crece sólo hacia fuera (R1: Dext ≥ Dint+8)
-          ...product.shape.points.map((p) => Math.max(0, p.x) * (intDiameterMm / 2)),
-        );
+      : product.id === 'camionero'
+        ? camioneroMaxRadiusMm(
+            camioneroDimensions(product, intDiameterMm, extDiameterMm),
+          )
+        : Math.max(
+            extDiameterMm / 2, // la virola crece sólo hacia fuera (R1: Dext ≥ Dint+8)
+            ...product.shape.points.map((p) => Math.max(0, p.x) * (intDiameterMm / 2)),
+          );
   const heightTopMm = product.shape.totalHeightMm + product.shape.sealOverlapMm;
   // Se mide contra el punto de mira para cubrir también el pequeño desfase
   // entre el centro geométrico del producto y el centro visual de cámara.
