@@ -1663,7 +1663,16 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
     emb.height = input.renderCanvas.height;
     const ectx = emb.getContext('2d');
     if (ectx) {
-      ectx.drawImage(input.renderCanvas, 0, 0);
+      /* Camionero e Imperial: la foto del render queda boca abajo en la ficha
+       * (el grabado se imprime mirando desde el otro lado). Media vuelta SOLO
+       * en la placa de la ficha; el render base y el visor quedan intactos. */
+      if (s.productId === 'imperial' || s.productId === 'camionero') {
+        ectx.translate(emb.width / 2, emb.height / 2);
+        ectx.rotate(Math.PI);
+        ectx.drawImage(input.renderCanvas, -emb.width / 2, -emb.height / 2);
+      } else {
+        ectx.drawImage(input.renderCanvas, 0, 0);
+      }
       const jpeg = await new Promise<HTMLImageElement | null>((resolve) => {
         const img = new Image();
         img.onload = () => resolve(img);
