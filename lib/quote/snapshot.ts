@@ -195,7 +195,7 @@ export interface FichaSnapshot {
   hasProject: boolean;
   /** §6/R8: ¿hay archivo de diseño en el slot de sesión? (placeholders Grabado). */
   hasDesign: boolean;
-  /** Tarjeta Modelo (R2/R8: `Mate Imperial` / `Termo Matero Media Manija 1L`). */
+  /** Tarjeta Modelo (R2/R8: `Mate Imperial` / `Termo Matero Media Manija`). */
   modeloEtiqueta: string;
   /** Id canónico del modelo (seguro para el nombre de archivo §5). */
   productId: string;

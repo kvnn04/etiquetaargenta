@@ -10,6 +10,7 @@
 
 import type { BoxSpec } from '@/lib/catalog';
 import {
+  CAMERA_FIT_MARGIN,
   CAMERA_FOV_DEG,
   TOP_VIEW_FIT_MARGIN,
   TOP_VIEW_OFFSET_MM,
@@ -51,7 +52,8 @@ export function boxLayout(spec: BoxSpec): BoxLayout {
     skirtCenterYMm: lidTopYMm - spec.lidWallMm - skirtHeightMm / 2,
     skirtHeightMm,
     lidTopYMm,
-    printYMm: lidTopYMm + 0.015,
+    /* Mismo aire que la tabla: evita z-fighting en la ficha/Foto HD. */
+    printYMm: lidTopYMm + 0.5,
   };
 }
 
@@ -73,8 +75,9 @@ export function boxFramingMm(spec: BoxSpec): BoxFramingMm {
 }
 
 /**
- * Pose cenital de la ficha/Foto HD y de la vista "Ver estampado": cámara sobre
- * la tapa, con la misma inclinación ≈15° del resto de las fichas.
+ * Pose cenital de la vista "Ver estampado" del editor: cámara sobre la tapa,
+ * con la misma inclinación ≈15° del resto de las vistas de grabado. La ficha
+ * usa `boxProductViewPoseMm` (3/4, caja parada).
  */
 export function boxTopViewPoseMm(
   spec: BoxSpec,
@@ -95,6 +98,36 @@ export function boxTopViewPoseMm(
     position: [
       (ox / len) * distance,
       targetY + (oy / len) * distance,
+      (oz / len) * distance,
+    ],
+    distance,
+  };
+}
+
+/**
+ * Pose 3/4 de la ficha/Foto HD: la caja queda apoyada sobre su base y la
+ * cámara mira el frente y la tapa, con la misma dirección del editor/visor.
+ * El encuadre usa la esfera envolvente completa (cuerpo + tapa).
+ */
+export function boxProductViewPoseMm(
+  spec: BoxSpec,
+  aspect: number,
+  fovDeg = CAMERA_FOV_DEG,
+): { target: [number, number, number]; position: [number, number, number]; distance: number } {
+  const framing = boxFramingMm(spec);
+  const distance = fitCameraDistanceMm(
+    framing.sphereRadiusMm,
+    aspect,
+    fovDeg,
+    CAMERA_FIT_MARGIN,
+  );
+  const [ox, oy, oz] = BOX_CAMERA_OFFSET_MM;
+  const len = Math.hypot(ox, oy, oz) || 1;
+  return {
+    target: [0, framing.centerYMm, 0],
+    position: [
+      (ox / len) * distance,
+      framing.centerYMm + (oy / len) * distance,
       (oz / len) * distance,
     ],
     distance,

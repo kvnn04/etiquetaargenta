@@ -359,7 +359,7 @@ describe('termo — la ficha etiqueta lo que realmente se dibuja', () => {
       }),
     );
     expect(snap.family).toBe('thermo');
-    expect(snap.modeloEtiqueta).toBe('Botella Térmica Bowling 500 ml');
+    expect(snap.modeloEtiqueta).toBe('Botella Térmica Bowling');
     expect(snap.thermo?.capacidadEtiqueta).toBe('500 ml');
     expect(snap.thermo?.altoEtiqueta).toBe(formatMmCard(bottle.totalHeightMm));
     expect(snap.thermo?.diametroEtiqueta).toBe(formatMmCard(bottle.radiusMm * 2));
@@ -385,7 +385,7 @@ describe('termo — la ficha etiqueta lo que realmente se dibuja', () => {
       }),
     );
     expect(snap.family).toBe('thermo');
-    expect(snap.modeloEtiqueta).toBe('Botella Deportiva con Pico y Mosquetón 500 ml');
+    expect(snap.modeloEtiqueta).toBe('Botella Deportiva con Pico y Mosquetón');
     expect(snap.thermo?.capacidadEtiqueta).toBe('500 ml');
     expect(snap.thermo?.altoEtiqueta).toBe(formatMmCard(sport.totalHeightMm));
     expect(snap.thermo?.diametroEtiqueta).toBe(formatMmCard(sport.radiusMm * 2));

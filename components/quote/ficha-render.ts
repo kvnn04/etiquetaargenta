@@ -78,7 +78,7 @@ import {
   mateBoxHandleGeometry,
   mateboxFrontViewPoseMm,
 } from '@/three/matebox-builder';
-import { boxLayout, boxTopViewPoseMm } from '@/three/box-builder';
+import { boxLayout, boxProductViewPoseMm } from '@/three/box-builder';
 import {
   boardBaseGeometry,
   boardFrameGeometry,
@@ -574,10 +574,13 @@ function renderBoardView(input: MateViewInput, product: BoardProduct): HTMLCanva
   ];
   disposables.push(innerTex, frameTex, ...innerMats, ...frameMats, ...baseMats);
 
-  const addEdges = (geometry: THREE.BufferGeometry, color: string): void => {
+  /* Las aristas se cuelgan del mesh para heredar su rotación/posición. Si se
+   * agregan sueltas al grupo, la geometría queda en XY y sus líneas flotan
+   * sobre el grabado (el bug de las "líneas horizontales" de la ficha). */
+  const addEdges = (mesh: THREE.Mesh, geometry: THREE.BufferGeometry, color: string): void => {
     const edges = new THREE.EdgesGeometry(geometry, 20);
     const material = new THREE.LineBasicMaterial({ color });
-    group.add(new THREE.LineSegments(edges, material));
+    mesh.add(new THREE.LineSegments(edges, material));
     disposables.push(edges, material);
   };
 
@@ -585,7 +588,7 @@ function renderBoardView(input: MateViewInput, product: BoardProduct): HTMLCanva
   const base = new THREE.Mesh(baseGeo, baseMats);
   base.rotation.x = -Math.PI / 2;
   group.add(base);
-  addEdges(baseGeo, '#2A1A0E');
+  addEdges(base, baseGeo, '#2A1A0E');
   disposables.push(baseGeo);
 
   const frameGeo = boardFrameGeometry(spec);
@@ -593,7 +596,7 @@ function renderBoardView(input: MateViewInput, product: BoardProduct): HTMLCanva
   frame.rotation.x = -Math.PI / 2;
   frame.position.y = layout.baseHeightMm;
   group.add(frame);
-  addEdges(frameGeo, '#2A1A0E');
+  addEdges(frame, frameGeo, '#2A1A0E');
   disposables.push(frameGeo);
 
   const innerGeo = boardInnerGeometry(spec);
@@ -601,7 +604,7 @@ function renderBoardView(input: MateViewInput, product: BoardProduct): HTMLCanva
   inner.rotation.x = -Math.PI / 2;
   inner.position.y = layout.baseHeightMm;
   group.add(inner);
-  addEdges(innerGeo, '#2A1A0E');
+  addEdges(inner, innerGeo, '#2A1A0E');
   disposables.push(innerGeo);
 
   if (input.designAsset) {
@@ -634,6 +637,7 @@ function renderBoardView(input: MateViewInput, product: BoardProduct): HTMLCanva
       metalness: 0,
       polygonOffset: true,
       polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
     });
     const printGeo = new THREE.PlaneGeometry(spec.innerWidthMm - 0.5, spec.innerDepthMm - 0.5);
     const printMesh = new THREE.Mesh(printGeo, printMat);
@@ -676,8 +680,9 @@ function renderBoardView(input: MateViewInput, product: BoardProduct): HTMLCanva
 /* -------------------------------------------------------------------------- */
 
 /**
- * Vista cenital de la tapa con el estampado plano re-proyectado a 2048 px de
- * ancho. Misma caja cerrada del editor/visor, mismas luces y sin guías.
+ * Vista 3/4 de la caja parada sobre su base, con el estampado plano
+ * re-proyectado a 2048 px de ancho. Misma caja cerrada del editor/visor,
+ * mismas luces y sin guías.
  */
 function renderBoxView(input: MateViewInput, product: BoxProduct): HTMLCanvasElement | null {
   const spec = product.box;
@@ -701,7 +706,7 @@ function renderBoxView(input: MateViewInput, product: BoxProduct): HTMLCanvasEle
     1,
     4000,
   );
-  const pose = boxTopViewPoseMm(spec, input.widthCss / input.heightCss);
+  const pose = boxProductViewPoseMm(spec, input.widthCss / input.heightCss);
   camera.position.set(...pose.position);
   camera.lookAt(new THREE.Vector3(...pose.target));
 
@@ -735,10 +740,11 @@ function renderBoxView(input: MateViewInput, product: BoxProduct): HTMLCanvasEle
   });
   disposables.push(carton);
 
-  const addEdges = (geometry: THREE.BufferGeometry, color: string): void => {
+  /* Aristas como hijas del mesh: heredan la posición de cada pieza. */
+  const addEdges = (mesh: THREE.Mesh, geometry: THREE.BufferGeometry, color: string): void => {
     const edges = new THREE.EdgesGeometry(geometry, 20);
     const material = new THREE.LineBasicMaterial({ color });
-    group.add(new THREE.LineSegments(edges, material));
+    mesh.add(new THREE.LineSegments(edges, material));
     disposables.push(edges, material);
   };
 
@@ -746,14 +752,14 @@ function renderBoxView(input: MateViewInput, product: BoxProduct): HTMLCanvasEle
   const body = new THREE.Mesh(bodyGeo, carton);
   body.position.set(0, layout.bodyCenterYMm, 0);
   group.add(body);
-  addEdges(bodyGeo, '#2D2D30');
+  addEdges(body, bodyGeo, '#2D2D30');
   disposables.push(bodyGeo);
 
   const lidGeo = new THREE.BoxGeometry(spec.lidWidthMm, spec.lidWallMm, spec.lidDepthMm);
   const lid = new THREE.Mesh(lidGeo, carton);
   lid.position.set(0, layout.lidPlateCenterYMm, 0);
   group.add(lid);
-  addEdges(lidGeo, '#3F3F46');
+  addEdges(lid, lidGeo, '#3F3F46');
   disposables.push(lidGeo);
 
   const skirtH = layout.skirtHeightMm;
@@ -772,7 +778,7 @@ function renderBoxView(input: MateViewInput, product: BoxProduct): HTMLCanvasEle
       const mesh = new THREE.Mesh(geo, carton);
       mesh.position.set(x, y, z);
       group.add(mesh);
-      addEdges(geo, '#3F3F46');
+      addEdges(mesh, geo, '#3F3F46');
       disposables.push(geo);
     }
   }
@@ -805,7 +811,8 @@ function renderBoxView(input: MateViewInput, product: BoxProduct): HTMLCanvasEle
       roughness: 1,
       metalness: 0,
       polygonOffset: true,
-      polygonOffsetFactor: -1,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
     });
     const printGeo = new THREE.PlaneGeometry(spec.printWidthMm - 0.5, spec.printHeightMm - 0.5);
     const printMesh = new THREE.Mesh(printGeo, printMat);
@@ -1546,21 +1553,22 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   const isBox = s.family === 'box' && s.box !== null;
   const isBoard = s.family === 'board' && s.board !== null;
   const isMateBox = s.family === 'matebox' && s.matebox !== null;
+  /* Imperial y Camionero: la ficha no muestra la tarjeta Margen. */
+  const hideMargen = s.productId === 'imperial' || s.productId === 'camionero';
   const prodValues: Array<string | null> = isMateBox
     ? [
         s.matebox!.medidasEtiqueta,
         s.matebox!.superficieEtiqueta,
         `${s.matebox!.modoEtiqueta} · ${s.matebox!.intensidadEtiqueta}`,
       ]
-    : isBoard
-      ? [s.board!.medidasEtiqueta, s.board!.superficieEtiqueta, s.board!.canaletaEtiqueta]
-      : isBox
-        ? [s.box!.medidasEtiqueta, s.box!.superficieEtiqueta, s.box!.tapaEtiqueta]
-        : isThermo
-          ? [s.thermo!.capacidadEtiqueta, s.thermo!.altoEtiqueta, s.thermo!.diametroEtiqueta]
-          : [fmtMm(s.extDiameterMm), fmtMm(s.intDiameterMm), fmtMm(s.bandaMm)];
+    : isBoard || isBox || isThermo
+      ? []
+      : [fmtMm(s.extDiameterMm), fmtMm(s.intDiameterMm), fmtMm(s.bandaMm)];
   const prodCH =
-    CARD_PAD * 2 + CARD_TITLE + TITLE_GAP + CARD_LINE * rowValueLines(prodValues, prodCardW, 2);
+    CARD_PAD * 2 +
+    CARD_TITLE +
+    TITLE_GAP +
+    CARD_LINE * rowValueLines([s.modeloEtiqueta, ...prodValues], prodCardW, 2);
 
   const gEmpty = s.grabadoSinDiseno;
   const grabValues: Array<string | null> = [
@@ -1572,7 +1580,9 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
         : isThermo
           ? (s.thermo?.posicionEtiqueta ?? '—')
           : s.rotacionEtiqueta,
-    gEmpty ? 'Sin diseño cargado' : (s.margenEtiqueta ?? '—'),
+    ...(hideMargen
+      ? []
+      : [gEmpty ? 'Sin diseño cargado' : (s.margenEtiqueta ?? '—')]),
   ];
   const grabCH =
     CARD_PAD * 2 + CARD_TITLE + TITLE_GAP + CARD_LINE * rowValueLines(grabValues, grabCardW, 3);
@@ -1814,6 +1824,8 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   const py = cursor + 14;
   cursor = py + prodCH;
   let cx = PAD;
+  /* Caja, tabla y termos: la ficha muestra solo el Modelo; las medidas
+   * técnicas quedan fuera y los huecos de la grilla se conservan. */
   const prodCards: Array<[string, string | null]> = isMateBox
     ? [
         ['Modelo', s.modeloEtiqueta],
@@ -1821,27 +1833,8 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
         ['Superficie Frontal', prodValues[1] ?? null],
         ['Modo', prodValues[2] ?? null],
       ]
-    : isBoard
-      ? [
-        ['Modelo', s.modeloEtiqueta],
-        ['Medidas', prodValues[0] ?? null],
-        ['Superficie de Grabado', prodValues[1] ?? null],
-        ['Canaleta Antiderrame', prodValues[2] ?? null],
-      ]
-    : isBox
-      ? [
-          ['Modelo', s.modeloEtiqueta],
-          ['Medidas', prodValues[0] ?? null],
-          ['Superficie de Tapa', prodValues[1] ?? null],
-          ['Tapa', prodValues[2] ?? null],
-        ]
-      : isThermo
-      ? [
-          ['Modelo', s.modeloEtiqueta],
-          [s.thermo!.capacidadTitulo, prodValues[0] ?? null],
-          ['Altura Total', prodValues[1] ?? null],
-          ['Diámetro del Cuerpo', prodValues[2] ?? null],
-        ]
+    : isBoard || isBox || isThermo
+      ? [['Modelo', s.modeloEtiqueta]]
       : [
           ['Modelo', s.modeloEtiqueta],
           ['Diámetro Exterior', prodValues[0] ?? null],
@@ -1888,8 +1881,10 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
             : s.rotacionEtiqueta,
       'plain',
     ],
-    ['Margen', gEmpty ? 'Sin diseño cargado' : s.margenEtiqueta, margenState],
   ];
+  if (!hideMargen) {
+    grabCards.push(['Margen', gEmpty ? 'Sin diseño cargado' : s.margenEtiqueta, margenState]);
+  }
   for (const [t, v, st] of grabCards) {
     sectionCard(
       cx,

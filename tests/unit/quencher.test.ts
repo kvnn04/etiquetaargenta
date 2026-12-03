@@ -88,7 +88,7 @@ describe('Quencher — catálogo y medidas del prototipo', () => {
   it('vive en vasos como variante thermo independiente', () => {
     expect(product.family).toBe('thermo');
     expect(product.category).toBe('vasos');
-    expect(product.label).toBe('Vaso Térmico Quencher 40 oz');
+    expect(product.label).toBe('Vaso Térmico Quencher');
     expect(product.description).toContain('manija');
     expect(spec.geometry).toBe('quencher');
     expect(isQuencherGeometry(spec.geometry)).toBe(true);
@@ -382,7 +382,7 @@ describe('Quencher — ficha y enlace', () => {
       nowMs: Date.UTC(2026, 10, 5, 18, 0, 0),
     });
     expect(snap.family).toBe('thermo');
-    expect(snap.modeloEtiqueta).toBe('Vaso Térmico Quencher 40 oz');
+    expect(snap.modeloEtiqueta).toBe('Vaso Térmico Quencher');
     expect(snap.thermo?.capacidadTitulo).toBe('Capacidad');
     expect(snap.thermo?.capacidadEtiqueta).toBe('1.2 L');
     expect(snap.thermo?.altoEtiqueta).toBe('241.0 mm');

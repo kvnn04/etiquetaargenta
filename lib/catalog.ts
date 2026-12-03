@@ -41,8 +41,8 @@ export interface ProductCategory {
 export const PRODUCT_CATEGORIES: readonly ProductCategory[] = [
   { id: 'mates', label: 'Mates', description: 'Camionero, Imperial y mates térmicos' },
   { id: 'termos', label: 'Termos', description: 'Acero, manija lateral y grabado' },
-  { id: 'vasos', label: 'Vasos térmicos', description: 'Quencher 40 oz y vasos con manija' },
-  { id: 'botellas', label: 'Botellas', description: 'Bowling y Deportiva 500 ml' },
+  { id: 'vasos', label: 'Vasos térmicos', description: 'Quencher y vasos con manija' },
+  { id: 'botellas', label: 'Botellas', description: 'Bowling y Deportiva' },
   { id: 'tablas', label: 'Tablas de asado', description: 'Madera maciza con grabado láser' },
   { id: 'cajas', label: 'Cajas de presentación', description: 'Caja matera con tapa estampada' },
 ];
@@ -363,7 +363,7 @@ const IMPERIAL_SHAPE: MateShape = {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Termo Matero Media Manija 1 L                                              */
+/* Termo Matero Media Manija                                                 */
 /* -------------------------------------------------------------------------- */
 
 /** Escala del prototipo HTML: 1 unidad = 36 mm. */
@@ -415,7 +415,7 @@ const THERMO_SPEC: ThermoSpec = {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Termo Matero System 1 L                                                    */
+/* Termo Matero System                                                       */
 /* -------------------------------------------------------------------------- */
 
 /** Misma escala del prototipo `termo_system_1L_3d.html`: 1 unidad = 36 mm. */
@@ -471,7 +471,7 @@ const THERMO_SYSTEM_SPEC: ThermoSpec = {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Botella Térmica Bowling 500 ml                                             */
+/* Botella Térmica Bowling                                                   */
 /* -------------------------------------------------------------------------- */
 
 /** Misma escala del prototipo `3d_botella_bowling.html`: 1 unidad = 36 mm. */
@@ -523,7 +523,7 @@ const BOTTLE_SPEC: ThermoSpec = {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Botella Deportiva con Pico y Mosquetón 500 ml                              */
+/* Botella Deportiva con Pico y Mosquetón                                    */
 /* -------------------------------------------------------------------------- */
 
 /**
@@ -730,7 +730,7 @@ const ACERO_SPEC: ThermoSpec = {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Vaso Térmico Quencher 40 oz                                                */
+/* Vaso Térmico Quencher                                                      */
 /* -------------------------------------------------------------------------- */
 
 /**
@@ -983,7 +983,7 @@ const RAW_CATALOG: MateCatalog = {
     },
     {
       id: 'termo-media-manija-1l',
-      label: 'Termo Matero Media Manija 1L',
+      label: 'Termo Matero Media Manija',
       description: 'Cuerpo pintado, acero y grabado lateral',
       pro: false,
       family: 'thermo',
@@ -992,7 +992,7 @@ const RAW_CATALOG: MateCatalog = {
     },
     {
       id: 'termo-system-1l',
-      label: 'Termo Matero System 1L',
+      label: 'Termo Matero System',
       description: 'Cuerpo alto, tapa-vaso y manija táctica',
       pro: false,
       family: 'thermo',
@@ -1001,7 +1001,7 @@ const RAW_CATALOG: MateCatalog = {
     },
     {
       id: 'vaso-quencher-40oz',
-      label: 'Vaso Térmico Quencher 40 oz',
+      label: 'Vaso Térmico Quencher',
       description: 'Cuerpo alto, manija lateral y tapa acrílica con sorbete',
       pro: false,
       family: 'thermo',
@@ -1010,7 +1010,7 @@ const RAW_CATALOG: MateCatalog = {
     },
     {
       id: 'botella-bowling-500ml',
-      label: 'Botella Térmica Bowling 500 ml',
+      label: 'Botella Térmica Bowling',
       description: 'Hombro bowling, aro de silicona y tapa de acero',
       pro: false,
       family: 'thermo',
@@ -1019,7 +1019,7 @@ const RAW_CATALOG: MateCatalog = {
     },
     {
       id: 'botella-deportiva-500ml',
-      label: 'Botella Deportiva con Pico y Mosquetón 500 ml',
+      label: 'Botella Deportiva con Pico y Mosquetón',
       description: 'Cintura deportiva, tapa negra, pico rebatible y mosquetón',
       pro: false,
       family: 'thermo',

@@ -462,6 +462,9 @@ export default function QuoteModal({
   if (!open) return null;
 
   const freeLocked = plan === 'free';
+  /* Imperial y Camionero: la ficha no muestra la tarjeta Margen. */
+  const hideMargen =
+    snapshot?.productId === 'imperial' || snapshot?.productId === 'camionero';
   const obsCanonical = observaciones.replace(/\s+/g, ' ').trim();
   const obsSinCapturar = snapshot ? obsCanonical !== snapshot.observaciones : false;
   const showConfirm = snapshot?.overflow?.status === 'overflow' && confirmKind !== null;
@@ -591,37 +594,7 @@ export default function QuoteModal({
                       value={`${snapshot.matebox.modoEtiqueta} · ${snapshot.matebox.intensidadEtiqueta}`}
                     />
                   </>
-                ) : snapshot.family === 'board' && snapshot.board ? (
-                  <>
-                    <FichaCard title="Medidas" value={snapshot.board.medidasEtiqueta} />
-                    <FichaCard
-                      title="Superficie de Grabado"
-                      value={snapshot.board.superficieEtiqueta}
-                    />
-                    <FichaCard
-                      title="Canaleta Antiderrame"
-                      value={snapshot.board.canaletaEtiqueta}
-                    />
-                  </>
-                ) : snapshot.family === 'box' && snapshot.box ? (
-                  <>
-                    <FichaCard title="Medidas" value={snapshot.box.medidasEtiqueta} />
-                    <FichaCard
-                      title="Superficie de Tapa"
-                      value={snapshot.box.superficieEtiqueta}
-                    />
-                    <FichaCard title="Tapa" value={snapshot.box.tapaEtiqueta} />
-                  </>
-                ) : snapshot.family === 'thermo' && snapshot.thermo ? (
-                  <>
-                    <FichaCard
-                      title={snapshot.thermo.capacidadTitulo}
-                      value={snapshot.thermo.capacidadEtiqueta}
-                    />
-                    <FichaCard title="Altura Total" value={snapshot.thermo.altoEtiqueta} />
-                    <FichaCard title="Diámetro del Cuerpo" value={snapshot.thermo.diametroEtiqueta} />
-                  </>
-                ) : (
+                ) : snapshot.family === 'mate' ? (
                   <>
                     <FichaCard
                       title="Diámetro Exterior"
@@ -633,7 +606,7 @@ export default function QuoteModal({
                     />
                     <FichaCard title="Ancho de Banda" value={dash(formatMmCard(snapshot.bandaMm))} />
                   </>
-                )}
+                ) : null}
               </div>
 
               <SectionLabel>
@@ -668,16 +641,17 @@ export default function QuoteModal({
                     }
                   />
                 )}
-                {snapshot.grabadoSinDiseno ? (
-                  <FichaCard title="Margen" value="Sin diseño cargado" />
-                ) : (
-                  <FichaCard
-                    title="Margen"
-                    value={dash(snapshot.margenEtiqueta)}
-                    state={snapshot.margenEstado}
-                    caption={snapshot.margenAproximado ? 'Detección aproximada' : null}
-                  />
-                )}
+                {!hideMargen &&
+                  (snapshot.grabadoSinDiseno ? (
+                    <FichaCard title="Margen" value="Sin diseño cargado" />
+                  ) : (
+                    <FichaCard
+                      title="Margen"
+                      value={dash(snapshot.margenEtiqueta)}
+                      state={snapshot.margenEstado}
+                      caption={snapshot.margenAproximado ? 'Detección aproximada' : null}
+                    />
+                  ))}
               </div>
 
               <SectionLabel>Acabados</SectionLabel>

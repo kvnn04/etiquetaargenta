@@ -56,7 +56,7 @@ describe('botella Deportiva — catálogo y medidas del prototipo', () => {
   it('vive en la categoría botellas como variante thermo', () => {
     expect(product.family).toBe('thermo');
     expect(product.category).toBe('botellas');
-    expect(product.label).toBe('Botella Deportiva con Pico y Mosquetón 500 ml');
+    expect(product.label).toBe('Botella Deportiva con Pico y Mosquetón');
     expect(spec.geometry).toBe('sport');
     expect(spec.capacityLabel).toBe('500 ml');
     expect(isBottleGeometry(spec.geometry)).toBe(true);

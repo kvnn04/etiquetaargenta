@@ -41,7 +41,9 @@ export function boardLayout(spec: BoardSpec): BoardLayout {
     baseHeightMm,
     topYMm: spec.thicknessMm,
     grooveFloorYMm: baseHeightMm,
-    printYMm: spec.thicknessMm + 0.04,
+    /* 0.5 mm: la ficha usa una cámara lejana y el depth buffer no resuelve
+     * 0.04 mm; sin este aire el grabado se entrevera con la madera. */
+    printYMm: spec.thicknessMm + 0.5,
   };
 }
 

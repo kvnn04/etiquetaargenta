@@ -204,6 +204,7 @@ export default function BoardProductView({
         metalness: 0,
         polygonOffset: true,
         polygonOffsetFactor: -2,
+        polygonOffsetUnits: -4,
       }),
     [texture],
   );

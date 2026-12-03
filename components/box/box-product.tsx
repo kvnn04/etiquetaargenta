@@ -119,7 +119,8 @@ export default function BoxProductView({
         roughness: 1,
         metalness: 0,
         polygonOffset: true,
-        polygonOffsetFactor: -1,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -4,
       }),
     [texture],
   );
