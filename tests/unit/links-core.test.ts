@@ -3,7 +3,7 @@
  * spec_ficha_comercial_interactiva_shareable_link.md):
  * R2 (linkId 6 chars [a-z0-9] + URL canónica `/v/`), R4 (payload
  * schemaVersion 2: fracción 0–1.10 / grados módulo 360 / labels ≤40),
- * R5 (vigencia 30 días + por-vencer ≤5 días) y R8 (mensaje wa.me pre-armado).
+ * R5 (vigencia 48 h + por-vencer ≤6 h) y R8 (mensaje wa.me pre-armado).
  * Módulos PUROS: el `rand` y el `isTaken` se inyectan (sin DB, sin envs).
  * ============================================================================ */
 
@@ -32,12 +32,15 @@ import {
 } from '@/lib/links/payload';
 import {
   LINK_TTL_DAYS,
+  LINK_TTL_HOURS,
   LINK_TTL_MS,
-  LINK_WARN_DAYS,
+  LINK_WARN_HOURS,
   canonicalLinkUrl,
   editionBadgeText,
   linkDaysLeft,
   linkEditionState,
+  linkHoursLeft,
+  linkTimeLeftLabel,
   whatsappShareHref,
   whatsappShareText,
 } from '@/lib/links/states';
@@ -262,25 +265,36 @@ describe('R4 — buildLinkPayload: schemaVersion 2 congelado al publicar', () =>
   });
 });
 
-describe('R5 — vigencia: 30 días exactos con umbral por-venir de 5', () => {
-  it('constantes EXACTAS de la spec', () => {
-    expect(LINK_TTL_DAYS).toBe(30);
-    expect(LINK_TTL_MS).toBe(30 * 86_400_000);
-    expect(LINK_WARN_DAYS).toBe(5);
+describe('R5 — vigencia: 48 h exactas con umbral por-venir de 6 h', () => {
+  it('constantes EXACTAS de la regla PRO', () => {
+    expect(LINK_TTL_HOURS).toBe(48);
+    expect(LINK_TTL_DAYS).toBe(2);
+    expect(LINK_TTL_MS).toBe(48 * 3_600_000);
+    expect(LINK_WARN_HOURS).toBe(6);
   });
 
-  it('daysLeft techo (0 al vencer)', () => {
-    expect(linkDaysLeft(T0 + LINK_TTL_MS, T0)).toBe(30);
+  it('daysLeft/hoursLeft techo (0 al vencer)', () => {
+    expect(linkDaysLeft(T0 + LINK_TTL_MS, T0)).toBe(2);
     expect(linkDaysLeft(T0, T0)).toBe(0);
     expect(linkDaysLeft(T0 - 1, T0)).toBe(0); // vencido no muestra negativos
     expect(linkDaysLeft(T0 + 1.5 * 86_400_000, T0)).toBe(2);
+    expect(linkHoursLeft(T0 + LINK_TTL_MS, T0)).toBe(48);
+    expect(linkHoursLeft(T0 + 90 * 60_000, T0)).toBe(2);
+    expect(linkHoursLeft(T0 - 1, T0)).toBe(0);
+  });
+
+  it('timeLeftLabel: horas durante la vigencia, «vencido» al pasar', () => {
+    expect(linkTimeLeftLabel(T0 + LINK_TTL_MS, T0)).toBe('48 h');
+    expect(linkTimeLeftLabel(T0 + 2 * 3_600_000, T0)).toBe('2 h');
+    expect(linkTimeLeftLabel(T0 + 50 * 3_600_000, T0)).toBe('3 d'); // legado de 30 días
+    expect(linkTimeLeftLabel(T0, T0)).toBe('vencido');
   });
 
   it('estados del editor: prioridad aprobado > vencido > por_vencer > vigente', () => {
     expect(linkEditionState({ expiresAtMs: T0 + LINK_TTL_MS, approved: false }, T0)).toBe('vigente');
-    // Umbral ≤ 5 días inclusive (R5: "≤ 5 días")
-    expect(linkEditionState({ expiresAtMs: T0 + 5 * 86_400_000, approved: false }, T0)).toBe('por_vencer');
-    expect(linkEditionState({ expiresAtMs: T0 + 5 * 86_400_000 + 1, approved: false }, T0)).toBe('vigente');
+    // Umbral ≤ 6 horas inclusive
+    expect(linkEditionState({ expiresAtMs: T0 + 6 * 3_600_000, approved: false }, T0)).toBe('por_vencer');
+    expect(linkEditionState({ expiresAtMs: T0 + 6 * 3_600_000 + 1, approved: false }, T0)).toBe('vigente');
     expect(linkEditionState({ expiresAtMs: T0, approved: false }, T0)).toBe('vencido');
     expect(linkEditionState({ expiresAtMs: T0 - 1, approved: false }, T0)).toBe('vencido');
     // La aprobación gana el badge aunque la vigencia se haya pasado (el propio
@@ -303,9 +317,9 @@ describe('R2/R8 — URL canónica + cierre por WhatsApp', () => {
     expect(canonicalLinkUrl('3a8f9b', 'https://simulador.com/')).toBe('https://simulador.com/v/3a8f9b');
   });
 
-  it('texto pre-armado EXACTO de la spec §4 con el link inserido', () => {
+  it('texto pre-armado EXACTO de la spec §4 + aviso de 48 h', () => {
     expect(whatsappShareText('https://simulador.com/v/3a8f9b')).toBe(
-      '¡Hola! Te comparto la propuesta interactiva en 3D para tu mate personalizado: https://simulador.com/v/3a8f9b. Podés girarlo y elegir tu opción favorita.',
+      '¡Hola! Te comparto la propuesta interactiva en 3D para tu mate personalizado: https://simulador.com/v/3a8f9b. Podés girarlo y elegir tu opción favorita. El enlace estará vigente 48 horas.',
     );
   });
 

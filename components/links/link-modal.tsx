@@ -19,10 +19,11 @@ import { canonicalSiteOrigin } from '@/lib/http/origin';
 import {
   canonicalLinkUrl,
   editionBadgeText,
-  linkDaysLeft,
   linkEditionState,
+  linkTimeLeftLabel,
   type LinkEditionState,
 } from '@/lib/links/states';
+import { ACTIVE_LINKS_LIMIT } from '@/lib/links/retention';
 import { encodeLinkTexture, encodeOriginalFromCanvas, LINK_TEXTURE_MAX_BYTES } from '@/lib/links/asset-encode';
 import { buildPublishVariant } from '@/lib/links/payload';
 import {
@@ -73,6 +74,9 @@ export interface PublishResult {
   message: string;
   /** `wa.me/?text=…` sin destinatario: WhatsApp abre el selector de contactos. */
   whatsappHref: string;
+  /** Tope PRO: links activos después de este publish. */
+  activeCount?: number;
+  activeLimit?: number;
 }
 
 /** CTA EXACTOS del confirm de desborde al PUBLICAR (adaptación de la voz
@@ -107,12 +111,16 @@ export default function LinkModal({
   const [versions, setVersions] = useState<LinkVersionRow[] | null>(null);
   const [versionsLoading, setVersionsLoading] = useState(false);
   const [blocker, setBlocker] = useState<string | null>(null);
+  /* Tope PRO: 15 links activos (vigentes que esperan respuesta del cliente). */
+  const [activeCount, setActiveCount] = useState<number | null>(null);
+  const [activeLimit, setActiveLimit] = useState<number>(ACTIVE_LINKS_LIMIT);
   const activeFamily = resolveProduct(useEditorStore((s) => s.mateModel)).family;
   /** Errores de publish/copiar/eliminar DENTRO del modal (la shell queda detrás). */
   const [error, setError] = useState<string | null>(null);
   /** Confirmación inline antes de borrar una versión (sin window.confirm). */
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const activeLimitReached = activeCount !== null && activeCount >= activeLimit;
 
   /* Al abrir: reset + listado de versiones (R1 panel del editor). */
   useEffect(() => {
@@ -123,13 +131,26 @@ export default function LinkModal({
     setError(null);
     setConfirmDeleteId(null);
     setDeletingId(null);
+    setActiveCount(null);
     if (!projectId) {
       setBlocker('Guardá el proyecto (un cambio en la escena alcanza) para poder publicar.');
     } else {
       setVersionsLoading(true);
       fetch(`/api/links?projectId=${projectId}`)
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-        .then((data: { versions: LinkVersionRow[] }) => setVersions(data.versions))
+        .then(
+          (data: {
+            versions: LinkVersionRow[];
+            activeCount?: number | null;
+            activeLimit?: number;
+          }) => {
+            setVersions(data.versions);
+            setActiveCount(
+              typeof data.activeCount === 'number' ? data.activeCount : null,
+            );
+            if (typeof data.activeLimit === 'number') setActiveLimit(data.activeLimit);
+          },
+        )
         .catch(() => setVersions(null))
         .finally(() => setVersionsLoading(false));
     }
@@ -143,6 +164,12 @@ export default function LinkModal({
     /* §6: publicar exige el diseño cargado y el mate configurado. */
     if (!projectId) {
       setBlocker('Guardá el proyecto para poder publicar.');
+      return;
+    }
+    if (activeLimitReached) {
+      setBlocker(
+        `Alcanzaste el máximo de ${activeLimit} links activos (${activeCount}/${activeLimit}). Esperá la respuesta del cliente, eliminá un enlace o dejá que venza para liberar un cupo.`,
+      );
       return;
     }
     if (!designAsset) {
@@ -256,12 +283,33 @@ export default function LinkModal({
         setError('La sesión venció: iniciá sesión de nuevo.');
         return;
       }
-      const data = (await response.json().catch(() => null)) as PublishResult | { error?: string; reason?: string } | null;
+      const data = (await response.json().catch(() => null)) as
+        | PublishResult
+        | { error?: string; reason?: string; activeCount?: number; limit?: number }
+        | null;
+      if (data && 'error' in data && data.error === 'PROJECT_ARCHIVED') {
+        setBlocker(
+          'El respaldo editable de este proyecto ya se limpió: no se pueden publicar versiones nuevas. El historial sigue disponible en «Mis enlaces».',
+        );
+        return;
+      }
+      if (data && 'error' in data && data.error === 'ACTIVE_LINKS_LIMIT') {
+        const count = typeof data.activeCount === 'number' ? data.activeCount : activeLimit;
+        const limit = typeof data.limit === 'number' ? data.limit : activeLimit;
+        setActiveCount(count);
+        setActiveLimit(limit);
+        setBlocker(
+          `Alcanzaste el máximo de ${limit} links activos (${count}/${limit}). Esperá la respuesta del cliente, eliminá un enlace o dejá que venza para liberar un cupo.`,
+        );
+        return;
+      }
       if (!response.ok || !data || !('linkId' in data)) {
         setError('No se pudo publicar el enlace (intenta de nuevo).');
         return;
       }
       setResult(data);
+      setActiveCount((current) => data.activeCount ?? (current ?? 0) + 1);
+      if (typeof data.activeLimit === 'number') setActiveLimit(data.activeLimit);
       setCopied(false);
       setError(null);
       /* Refresca el listado con la versión nueva encima (R1). */
@@ -311,6 +359,13 @@ export default function LinkModal({
     if (deletingId) return;
     setDeletingId(linkId);
     setError(null);
+    /* Si el link borrado esperaba respuesta, libera un cupo del tope PRO. */
+    const removed = (versions ?? []).find((v) => v.linkId === linkId);
+    const removedWasActive =
+      removed !== undefined &&
+      removed.decision === null &&
+      removed.approvalsCount === 0 &&
+      Date.parse(removed.expiresAt) > Date.now();
     try {
       const response = await fetch(`/api/links/${linkId}`, { method: 'DELETE' });
       if (response.status === 401) {
@@ -322,6 +377,11 @@ export default function LinkModal({
         return;
       }
       setVersions((prev) => (prev ?? []).filter((v) => v.linkId !== linkId));
+      if (removedWasActive) {
+        setActiveCount((current) =>
+          current === null ? current : Math.max(0, current - 1),
+        );
+      }
       setConfirmDeleteId(null);
       if (result?.linkId === linkId) setResult(null);
     } catch {
@@ -348,8 +408,9 @@ export default function LinkModal({
           <div>
             <h2 className="text-sm font-bold text-stone-100">Enlace Comercial (3D para tu cliente)</h2>
             <p className="mt-1 text-[11px] text-stone-500">
-              Cada publish crea una versión NUEVA congelada 30 días (R1/R5): las versiones previas
-              quedan vivas — lo aprobado por un cliente jamás cambia.
+              Cada publish crea una versión NUEVA vigente 48 horas (R1/R5): las versiones previas
+              quedan intactas — lo aprobado por un cliente jamás cambia. Una observación del
+              cliente NO renueva la vigencia.
             </p>
           </div>
           <button
@@ -396,7 +457,9 @@ export default function LinkModal({
               {result.message}
             </div>
             <p className="text-[10px] text-stone-600">
-              Expira: {formatEsDate(result.expiresAt)} · el badge \"por vencer\" aparece a los 5 días en tu panel.
+              Vigente 48 h · vence {formatEsDate(result.expiresAt)} (
+              {linkTimeLeftLabel(Date.parse(result.expiresAt), Date.now())}). El badge «por
+              vencer» aparece en las últimas 6 horas.
             </p>
             <div className="flex gap-2">
               <Button variant="outline" size="md" onClick={() => setResult(null)}>
@@ -421,6 +484,24 @@ export default function LinkModal({
                   ? 'Se publica el diseño actual con su rotación y escala. Las variantes A/B/C están desactivadas por ahora.'
                   : 'Se publica el diseño actual con su rotación, escala y espejo. Las variantes A/B/C están desactivadas por ahora.'}
             </p>
+            <div
+              className={`flex items-center justify-between rounded-lg border px-2.5 py-2 text-[10px] ${
+                activeLimitReached
+                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                  : 'border-line bg-surface text-stone-400'
+              }`}
+            >
+              <span>Links activos esperando respuesta</span>
+              <span className="font-bold tabular-nums">
+                {activeCount === null ? '—' : activeCount}/{activeLimit}
+              </span>
+            </div>
+            {activeLimitReached && (
+              <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[10px] leading-relaxed text-amber-200">
+                Alcanzaste el máximo de {activeLimit} links activos. Para publicar otro, esperá la
+                respuesta del cliente, eliminá un enlace o dejá que venza alguno.
+              </p>
+            )}
             {blocker && (
               <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[10px] text-amber-200">
                 {blocker}
@@ -430,7 +511,7 @@ export default function LinkModal({
               variant="primary"
               size="md"
               className="w-full justify-center"
-              disabled={busy}
+              disabled={busy || activeLimitReached}
               onClick={() => void handlePublish()}
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
@@ -504,7 +585,7 @@ export default function LinkModal({
                           )}
                           <span className="text-[9px] text-stone-600">
                             vence {formatEsDate(v.expiresAt)} (
-                            {linkDaysLeft(Date.parse(v.expiresAt), Date.now())} d)
+                            {linkTimeLeftLabel(Date.parse(v.expiresAt), Date.now())})
                             {v.approvalsCount > 0 ? ` · ${v.approvalsCount} ✓` : ''}
                           </span>
                           <button

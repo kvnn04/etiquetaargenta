@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import {
   AlertTriangle,
   Box,
@@ -47,12 +48,18 @@ import LegalFooter from '@/components/legal/legal-footer';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import {
   DEV_DRAFT_KEY,
+  defaultSnapshot,
   draftApplies,
   loadLatestProject,
   loadLocalDraft,
   type InitialProject,
 } from '@/lib/projects/persistence';
 import { restoreDesignAsset } from '@/lib/design-raster';
+import {
+  PROJECT_TITLE_MAX,
+  defaultProjectTitle,
+  normalizeProjectTitle,
+} from '@/lib/projects/title';
 import { useProjectPersistence } from '@/lib/projects/use-autosave';
 import { useEditorStore } from '@/lib/store/editor';
 import { Button } from '@/components/ui/button';
@@ -151,6 +158,8 @@ export default function EditorShell({
   initialPaywallOpen = false,
   initialProject = null,
   projectUnavailable = false,
+  projectArchived = false,
+  archivedProjectTitle = null,
 }: {
   userId: string;
   profile: ShellProfile;
@@ -164,6 +173,10 @@ export default function EditorShell({
   initialProject?: InitialProject | null;
   /** `?project=` inválido/ajeno/inexistente: aviso neutro, sin filtrar datos. */
   projectUnavailable?: boolean;
+  /** El respaldo editable ya se limpió: el historial vive en «Mis enlaces». */
+  projectArchived?: boolean;
+  /** Título del proyecto archivado (para el aviso, sin cargar su estado). */
+  archivedProjectTitle?: string | null;
 }) {
   const [price, setPrice] = useState<PriceInfo | null>(null);
   const [priceError, setPriceError] = useState(false);
@@ -235,6 +248,77 @@ export default function EditorShell({
   const projectId = useEditorStore((s) => s.projectId);
   const freeDemo = profile.plan === 'free';
 
+  /* ── Título del proyecto (editable; default «Producto · DD/MM») ───────────
+   * El input es la única fuente de verdad en la shell. El server asigna el
+   * default al insertar el proyecto; si el taller escribió un título antes
+   * del primer guardado, se manda por PATCH apenas existe el projectId. */
+  const [projectTitle, setProjectTitle] = useState(initialProject?.title ?? '');
+  const [titleSaving, setTitleSaving] = useState(false);
+  const [titleError, setTitleError] = useState(false);
+  const titleSavedRef = useRef(initialProject?.title ?? '');
+  const titleTouchedRef = useRef(false);
+  const titleProjectRef = useRef<string | null>(initialProject?.projectId ?? null);
+
+  useEffect(() => {
+    if (!initialProject) return;
+    if (titleProjectRef.current === initialProject.projectId) return;
+    titleProjectRef.current = initialProject.projectId;
+    titleSavedRef.current = initialProject.title;
+    titleTouchedRef.current = false;
+    setProjectTitle(initialProject.title);
+    setTitleError(false);
+  }, [initialProject]);
+
+  useEffect(() => {
+    if (!projectId || titleProjectRef.current === projectId) return;
+    titleProjectRef.current = projectId;
+    if (!titleSavedRef.current) {
+      /* Proyecto recién insertado: el server ya guardó el default. */
+      const fallback = defaultProjectTitle(useEditorStore.getState().mateModel);
+      titleSavedRef.current = fallback;
+      setProjectTitle((current) => current || fallback);
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    if (devBypass || !projectId || !titleTouchedRef.current) return;
+    const normalized = normalizeProjectTitle(projectTitle);
+    if (!normalized || normalized === titleSavedRef.current) return;
+    const targetProjectId = projectId;
+    const timer = setTimeout(() => {
+      setTitleSaving(true);
+      setTitleError(false);
+      void fetch(`/api/projects/${targetProjectId}/title`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: normalized }),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error(String(res.status));
+          titleSavedRef.current = normalized;
+        })
+        .catch(() => setTitleError(true))
+        .finally(() => setTitleSaving(false));
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [projectTitle, projectId, devBypass]);
+
+  function handleTitleBlur(): void {
+    const normalized = normalizeProjectTitle(projectTitle);
+    if (normalized) {
+      setProjectTitle(normalized);
+      return;
+    }
+    /* Vacío: default «Producto · DD/MM» (y PATCH si el proyecto ya existe). */
+    if (!projectId) {
+      titleTouchedRef.current = false;
+      setProjectTitle('');
+      return;
+    }
+    titleTouchedRef.current = true;
+    setProjectTitle(defaultProjectTitle(mateModel));
+  }
+
   /* Restore del proyecto (R1 Happy Path: "restaura su último proyecto
    * guardado… camionero por defecto si no existe estado"). En producción el
    * SERVER ya resolvió el proyecto y validó ownership:
@@ -296,6 +380,17 @@ export default function EditorShell({
       return;
     }
 
+    /* Proyecto archivado: no cargar OTRO proyecto detrás del aviso. El store
+     * puede conservar el proyectoId de una visita anterior (SPA): se limpia
+     * para que un autosave no escriba en un proyecto ajeno al pedido. */
+    if (projectArchived) {
+      const store = useEditorStore.getState();
+      if (store.projectId !== null) {
+        store.restoreState(defaultSnapshot(), null);
+      }
+      return;
+    }
+
     // Fallback (sin proyecto server-side): último proyecto + draft local.
     void (async () => {
       const server = await loadLatestProject(supabase);
@@ -315,7 +410,7 @@ export default function EditorShell({
         store.restoreState(server.state, server.projectId);
       }
     })();
-  }, [initialProject, supabase, devBypass]);
+  }, [initialProject, supabase, devBypass, projectArchived]);
 
   /* Autosave (debounce 2 s, last-write-wins, borrador offline con backoff).
    * DEV ONLY: en bypass guarda solo el borrador local (sin Supabase). */
@@ -549,6 +644,30 @@ export default function EditorShell({
         </div>
       )}
 
+      {projectArchived && !projectId && (
+        <div className="mx-auto mt-4 w-full max-w-6xl px-4">
+          <div
+            role="status"
+            className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-[11px] leading-relaxed text-sky-200"
+          >
+            <p>
+              El respaldo editable de{' '}
+              <span className="font-bold">
+                {archivedProjectTitle ? `«${archivedProjectTitle}»` : 'este proyecto'}
+              </span>{' '}
+              ya se limpió. El registro histórico (título, enlaces, respuestas y ficha de cada
+              versión) sigue disponible en «Mis enlaces»; no se puede volver a editar.
+            </p>
+            <Link
+              href="/enlaces"
+              className="mt-1 inline-block font-bold text-sky-100 underline underline-offset-2"
+            >
+              Ver el historial en Mis enlaces
+            </Link>
+          </div>
+        </div>
+      )}
+
       {designRestoreError && !designAsset && (
         <div className="mx-auto mt-2 w-full max-w-6xl px-4">
           <p
@@ -639,6 +758,44 @@ export default function EditorShell({
               </div>
               <SaveChip dirty={dirty} lastSavedAt={lastSavedAt} />
             </div>
+            <div className="mt-3">
+              <label
+                htmlFor="project-title"
+                className="text-[10px] font-bold uppercase tracking-wider text-stone-500"
+              >
+                Título del proyecto
+              </label>
+              <input
+                id="project-title"
+                type="text"
+                value={projectTitle}
+                maxLength={PROJECT_TITLE_MAX}
+                onChange={(event) => {
+                  titleTouchedRef.current = true;
+                  setProjectTitle(event.target.value);
+                }}
+                onBlur={handleTitleBlur}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') event.currentTarget.blur();
+                }}
+                placeholder="Producto · dd/mm"
+                className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-black/30 px-2.5 text-sm text-cream outline-none placeholder:text-stone-600 focus:border-gold/60"
+              />
+              <p className="mt-1 text-[10px] text-stone-600">
+                {projectId
+                  ? 'Se usa en «Mis enlaces». Si lo dejás vacío, se asigna «Producto · dd/mm».'
+                  : 'Se guarda con el proyecto. Si no escribís uno, se asigna «Producto · dd/mm».'}
+              </p>
+              {titleSaving && (
+                <p className="mt-0.5 text-[10px] text-gold-soft">Guardando título…</p>
+              )}
+              {titleError && (
+                <p className="mt-0.5 text-[10px] text-rose-300">
+                  No pudimos guardar el título. Reintentá al editarlo de nuevo.
+                </p>
+              )}
+            </div>
+
             <div className="mt-3">
               <ProductSelector
                 activeId={mateModel}
@@ -750,7 +907,7 @@ export default function EditorShell({
             <p className="mt-3 text-[10px] leading-relaxed text-stone-600">
               Foto HD y Ficha Técnica YA EXPORTAN (pos 9): el ticket se emite y verifica en el
               servidor antes de adjuntar el archivo. El Enlace Comercial (pos 10A) PUBLICA
-              versiones congeladas 30 días con visor 3D para tu cliente — al publicar, una cuenta
+              versiones congeladas 48 horas con visor 3D para tu cliente — al publicar, una cuenta
               FREE recibe <span className="font-mono">402</span> del server y este mismo Paywall se
               abre (jamás una decisión del cliente).
             </p>
@@ -761,7 +918,7 @@ export default function EditorShell({
       <div className="border-t border-line px-4 py-3" aria-label="Notas de implementación">
         <p className="mx-auto max-w-3xl text-center text-[10px] leading-relaxed text-stone-600">
           Posición 12: páginas legales y derechos del consumidor · Enlace Comercial / Modo Cliente
-          (publish congelado 30 días · variantes A/B/C · visor{' '}
+          (publish congelado 48 horas · variantes A/B/C · visor{' '}
           <span className="font-mono">/v/[linkId]</span>) · Ficha Técnica (snapshot inmutable · PNG
           HD 2160 · PDF A4 · Foto HD). Fuentes: <span className="font-mono">spec_paginas_legales.md</span>,{' '}
           <span className="font-mono">spec_ficha_comercial_interactiva_shareable_link.md</span>,{' '}

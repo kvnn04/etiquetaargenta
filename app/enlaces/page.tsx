@@ -6,6 +6,11 @@ import { formatModeloCard } from '@/lib/quote/snapshot';
 import LinksManager from '@/components/links/links-manager';
 import type { LinkManagementRow } from '@/lib/links/management';
 import {
+  projectBackupDeadlineMs,
+  type LinkRetentionInput,
+} from '@/lib/links/retention';
+import { cleanupExpiredProjectBackups } from '@/lib/projects/cleanup';
+import {
   toPublicLinkResponse,
   type LinkResponseRow,
 } from '@/lib/links/responses';
@@ -32,6 +37,7 @@ interface LinkRow {
 interface ProjectRow {
   id: string;
   title: string;
+  editable_cleared_at: string | null;
 }
 
 interface ApprovalRow {
@@ -56,6 +62,14 @@ export default async function LinksPage() {
   const service = createSupabaseServiceClient();
   let loadError = false;
 
+  /* Retención perezosa: antes de listar, limpia los respaldos editables cuya
+   * ventana terminó (48 h / 15 días / 7 días). Fail-soft: el listado sigue. */
+  try {
+    await cleanupExpiredProjectBackups(service, user.id);
+  } catch (e) {
+    console.error('[enlaces cleanup]:', e instanceof Error ? e.message : e);
+  }
+
   const linksResult = await service
     .from('links')
     .select('link_id, project_id, version, created_at, expires_at, payload')
@@ -74,7 +88,11 @@ export default async function LinksPage() {
 
   const [projectsResult, approvalsResult, responsesResult] = await Promise.all([
     projectIds.length
-      ? service.from('projects').select('id, title').eq('user_id', user.id).in('id', projectIds)
+      ? service
+          .from('projects')
+          .select('id, title, editable_cleared_at')
+          .eq('user_id', user.id)
+          .in('id', projectIds)
       : Promise.resolve({ data: [] as ProjectRow[], error: null }),
     linkIds.length
       ? service
@@ -107,21 +125,66 @@ export default async function LinksPage() {
     loadError = true;
   }
 
+  const projectRows = (projectsResult.data ?? []) as ProjectRow[];
   const projectTitle = new Map<string, string>(
-    ((projectsResult.data ?? []) as ProjectRow[]).map((project) => [project.id, project.title]),
+    projectRows.map((project) => [project.id, project.title]),
+  );
+  const archivedProjects = new Set(
+    projectRows
+      .filter((project) => project.editable_cleared_at !== null)
+      .map((project) => project.id),
   );
 
-  const approvalByLink = new Map<string, { count: number; lastVariant: string | null }>();
+  const approvalByLink = new Map<
+    string,
+    { count: number; lastVariant: string | null; lastApprovedAt: string | null }
+  >();
   for (const approval of (approvalsResult.data ?? []) as ApprovalRow[]) {
-    const acc = approvalByLink.get(approval.link_id) ?? { count: 0, lastVariant: null };
+    const acc = approvalByLink.get(approval.link_id) ?? {
+      count: 0,
+      lastVariant: null,
+      lastApprovedAt: null,
+    };
     acc.count += 1;
-    if (!acc.lastVariant) acc.lastVariant = approval.variant_id;
+    if (!acc.lastVariant) {
+      acc.lastVariant = approval.variant_id;
+      acc.lastApprovedAt = approval.approved_at;
+    }
     approvalByLink.set(approval.link_id, acc);
   }
 
   const responseByLink = new Map<string, LinkResponseRow>();
   for (const response of (responsesResult.data ?? []) as LinkResponseRow[]) {
     if (response.link_id) responseByLink.set(response.link_id, response);
+  }
+
+  /* Respaldo editable del PROYECTO = máximo de sus links (un link aprobado
+   * conserva 15 días; uno pendiente/vencido, 7 desde el vencimiento). */
+  const linksByProject = new Map<string, LinkRetentionInput[]>();
+  for (const link of links) {
+    const response = responseByLink.get(link.link_id);
+    const approvals = approvalByLink.get(link.link_id);
+    const decision =
+      response?.decision === 'approved' || response?.decision === 'rejected'
+        ? response.decision
+        : null;
+    const input: LinkRetentionInput = {
+      expiresAtMs: Date.parse(link.expires_at) || 0,
+      decision,
+      decidedAtMs: response?.decided_at ? Date.parse(response.decided_at) : null,
+      lastApprovedAtMs: approvals?.lastApprovedAt ? Date.parse(approvals.lastApprovedAt) : null,
+      approvalsCount: approvals?.count ?? 0,
+    };
+    const list = linksByProject.get(link.project_id) ?? [];
+    list.push(input);
+    linksByProject.set(link.project_id, list);
+  }
+  const backupUntilByProject = new Map<string, string>();
+  for (const [projectId, projectLinks] of linksByProject) {
+    const deadline = projectBackupDeadlineMs(projectLinks);
+    if (deadline !== null) {
+      backupUntilByProject.set(projectId, new Date(deadline).toISOString());
+    }
   }
 
   const rows: LinkManagementRow[] = links.map((link) => {
@@ -164,6 +227,10 @@ export default async function LinksPage() {
       observedAt: response?.observedAt ?? null,
       mateModel,
       variantLabel,
+      backupUntil: archivedProjects.has(link.project_id)
+        ? null
+        : (backupUntilByProject.get(link.project_id) ?? null),
+      editableArchived: archivedProjects.has(link.project_id),
     };
   });
 

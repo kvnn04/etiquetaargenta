@@ -2,29 +2,32 @@
  * ESTADOS DEL LINK + CIERRE COMERCIAL — posición 10A
  * (spec_ficha_comercial_interactiva_shareable_link.md §3-R5/R6/R8 + §4)
  * ----------------------------------------------------------------------------
- * R5: vigencia 30 días desde `createdAt` (expiresAt calculada). Estados del
- * EDITOR: `vigente` / `por vencer` (≤5 días: badge ámbar + sugerir regenerar)
- * / `vencido` / `aprobado` (badge con la última opción). Al abrir un link
- * vencido: página amable — jamás redirect a otra versión.
+ * R5: vigencia 48 horas (2 días corridos) desde `createdAt` (expiresAt
+ * calculada). Estados del EDITOR: `vigente` / `por vencer` (≤6 horas: badge
+ * ámbar + sugerir regenerar) / `vencido` / `aprobado` (badge con la última
+ * opción). Al abrir un link vencido: página amable — jamás redirect a otra
+ * versión.
  * R6: la aprobación registra `POST /links/{linkId}/decision` ANTES de abrir
  * WhatsApp (la ruta legacy `/approvals` queda como alias, pos 14); badge
  * "APROBADO Opción B" en el editor.
- * R8: mensaje pre-armado EXACTO de la spec §4 con URL-encoding. El SHARE del
- * taller usa `wa.me/?text=` SIN destinatario (selector de contactos): el E.164
- * del Perfil es el número del taller para la APROBACIÓN del cliente, no el
- * destinatario del enlace (usarlo acá mandaba el link al propio taller).
+ * R8: mensaje pre-armado EXACTO de la spec §4 con URL-encoding + aviso de las
+ * 48 h. El SHARE del taller usa `wa.me/?text=` SIN destinatario (selector de
+ * contactos): el E.164 del Perfil es el número del taller para la APROBACIÓN
+ * del cliente, no el destinatario del enlace (usarlo acá mandaba el link al
+ * propio taller).
  * Módulo PURO: el route pasa el request origin para la URL canónica.
  * ============================================================================ */
 
 import { PUBLIC_LINK_PATH, canonicalizeLinkId } from '@/lib/links/identity';
 
-/** Vigencia EXACTA de la spec R5: 30 días corridos. */
-export const LINK_TTL_DAYS = 30;
-export const LINK_TTL_MS = LINK_TTL_DAYS * 86_400_000;
+/** Vigencia EXACTA de la regla PRO: 48 horas (2 días corridos). */
+export const LINK_TTL_HOURS = 48;
+export const LINK_TTL_DAYS = LINK_TTL_HOURS / 24;
+export const LINK_TTL_MS = LINK_TTL_HOURS * 3_600_000;
 
-/** Umbral del badge ámbar (R5: "por vencer (≤ 5 días)"). */
-export const LINK_WARN_DAYS = 5;
-export const LINK_WARN_MS = LINK_WARN_DAYS * 86_400_000;
+/** Umbral del badge ámbar: últimas 6 horas de vigencia. */
+export const LINK_WARN_HOURS = 6;
+export const LINK_WARN_MS = LINK_WARN_HOURS * 3_600_000;
 
 /**
  * Estado del EDITOR para una versión (R5 + R14.10 — prioridad):
@@ -35,6 +38,19 @@ export type LinkEditionState = 'vigente' | 'por_vencer' | 'vencido' | 'aprobado'
 /** daysLeft = techo a días (badge negativo censurado a 0). */
 export function linkDaysLeft(expiresAtMs: number, nowMs: number): number {
   return Math.max(0, Math.ceil((expiresAtMs - nowMs) / 86_400_000));
+}
+
+/** hoursLeft = techo a horas (vencido ⇒ 0). */
+export function linkHoursLeft(expiresAtMs: number, nowMs: number): number {
+  return Math.max(0, Math.ceil((expiresAtMs - nowMs) / 3_600_000));
+}
+
+/** Etiqueta corta de tiempo restante: horas hasta 48 h y días después. */
+export function linkTimeLeftLabel(expiresAtMs: number, nowMs: number): string {
+  if (nowMs >= expiresAtMs) return 'vencido';
+  const hours = linkHoursLeft(expiresAtMs, nowMs);
+  if (hours <= LINK_TTL_HOURS) return `${hours} h`;
+  return `${Math.ceil(hours / 24)} d`;
 }
 
 /**
@@ -87,10 +103,11 @@ export function canonicalLinkUrl(linkId: string, origin: string): string {
 
 /**
  * Texto pre-armado EXACTO de la spec §4 (con el share link interpolado);
- * la misma cadena impresa en el mensaje de WhatsApp y en el modal.
+ * la misma cadena impresa en el mensaje de WhatsApp y en el modal. Incluye el
+ * aviso visible de vigencia de 48 horas.
  */
 export function whatsappShareText(linkUrl: string): string {
-  return `¡Hola! Te comparto la propuesta interactiva en 3D para tu mate personalizado: ${linkUrl}. Podés girarlo y elegir tu opción favorita.`;
+  return `¡Hola! Te comparto la propuesta interactiva en 3D para tu mate personalizado: ${linkUrl}. Podés girarlo y elegir tu opción favorita. El enlace estará vigente 48 horas.`;
 }
 
 /**

@@ -36,6 +36,13 @@ export interface LinkManagementRow {
   mateModel: string | null;
   /** Label de la variante publicada (los links nuevos traen una sola). */
   variantLabel: string | null;
+  /**
+   * Fin del respaldo editable del PROYECTO (máximo entre sus links), en ISO.
+   * `null` si no hay respaldo (proyecto archivado o sin links).
+   */
+  backupUntil?: string | null;
+  /** El respaldo editable ya se limpió; el registro histórico se conserva. */
+  editableArchived?: boolean;
 }
 
 export type LinkManagementFilter =
@@ -74,6 +81,19 @@ export function linkManagementState(
     },
     nowMs,
   );
+}
+
+/**
+ * ¿El link cuenta para el tope PRO de 15 activos? Activo = vigente (o por
+ * vencer) y todavía sin decisión del cliente. Una observación sola NO lo
+ * libera; aprobar o rechazar sí. Misma regla que `lib/links/retention.ts`.
+ */
+export function linkManagementActive(
+  row: Pick<LinkManagementRow, 'expiresAt' | 'decision' | 'approvalsCount'>,
+  nowMs: number,
+): boolean {
+  const state = linkManagementState(row, nowMs);
+  return state === 'vigente' || state === 'por_vencer';
 }
 
 /** ¿La fila entra con la búsqueda y el filtro actuales? */

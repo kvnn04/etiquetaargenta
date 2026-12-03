@@ -33,6 +33,8 @@ import {
 } from '@/lib/links/payload';
 import { generateUniqueLinkId } from '@/lib/links/identity';
 import { canonicalLinkUrl, LINK_TTL_MS, whatsappShareHref, whatsappShareText } from '@/lib/links/states';
+import { ACTIVE_LINKS_LIMIT } from '@/lib/links/retention';
+import { countActiveLinks } from '@/lib/links/active-server';
 import { canonicalSiteOrigin } from '@/lib/http/origin';
 import { toPublicLinkResponse, type LinkResponseRow } from '@/lib/links/responses';
 
@@ -282,6 +284,30 @@ export async function POST(request: NextRequest) {
   if (owned.error || !owned.data) {
     return NextResponse.json({ error: 'PROJECT_NOT_FOUND' }, { status: 404 });
   }
+  /* El respaldo editable se limpió (proyecto archivado): no hay config vigente
+   * para congelar. Se conserva el historial, pero no se publican versiones
+   * nuevas hasta que el taller cree un proyecto con su diseño. */
+  if (owned.data.state === null || typeof owned.data.state !== 'object') {
+    return NextResponse.json({ error: 'PROJECT_ARCHIVED' }, { status: 409 });
+  }
+
+  /* ── Tope PRO: 15 links activos por link (vigentes que esperan respuesta).
+   * El conteo es server-side y fail-closed: si no se puede leer, no se
+   * publica (jamás regalar cupos por un error de DB). ───────────────────── */
+  const active = await countActiveLinks(service, user.id);
+  if (!active) {
+    return NextResponse.json({ error: 'LINKS_UNAVAILABLE' }, { status: 503 });
+  }
+  if (active.count >= ACTIVE_LINKS_LIMIT) {
+    return NextResponse.json(
+      {
+        error: 'ACTIVE_LINKS_LIMIT',
+        limit: ACTIVE_LINKS_LIMIT,
+        activeCount: active.count,
+      },
+      { status: 409 },
+    );
+  }
 
   /* ── Branding del taller → workshop (cada versión congela SU marca, R1) ── */
   const profileRes = await service
@@ -445,6 +471,8 @@ export async function POST(request: NextRequest) {
     url,
     message: whatsappShareText(url),
     whatsappHref: whatsappShareHref(url),
+    activeCount: active.count + 1,
+    activeLimit: ACTIVE_LINKS_LIMIT,
   });
 }
 
@@ -479,6 +507,9 @@ export async function GET(request: NextRequest) {
   if (owned.error || !owned.data) {
     return NextResponse.json({ error: 'PROJECT_NOT_FOUND' }, { status: 404 });
   }
+
+  /* Tope PRO: el modal muestra X/15 y bloquea antes de intentar publicar. */
+  const active = await countActiveLinks(service, user.id);
 
   const rows = await service
     .from('links')
@@ -538,6 +569,8 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     ok: true as const,
+    activeCount: active?.count ?? null,
+    activeLimit: ACTIVE_LINKS_LIMIT,
     versions: (rows.data ?? []).map((r) => {
       const response = toPublicLinkResponse(responseByLink.get(r.link_id));
       return {

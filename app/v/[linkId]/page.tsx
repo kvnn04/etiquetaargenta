@@ -94,8 +94,8 @@ function ExpiredNotice({ view }: { view: PublicLinkView }) {
       </div>
       <h1 className="text-sm font-bold text-stone-100">Esta propuesta finalizó su vigencia</h1>
       <p className="text-xs leading-relaxed text-stone-400">
-        Las propuestas 3D vencen a los 30 días por diseño del taller. Si querés volver a ver tus
-        opciones, pedí a {label} un enlace actualizado.
+        Las propuestas 3D quedan disponibles 48 horas. Si querés volver a ver tus opciones, pedí a{' '}
+        {label} un enlace actualizado.
       </p>
       {digits ? (
         <a
@@ -209,6 +209,7 @@ export default async function PublicLinkPage({
   return (
     <ClientViewer
       view={view}
+      expiresAt={row.data.expires_at}
       initialResponse={initialResponse}
       legacyApproval={legacyApproval}
     />

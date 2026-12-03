@@ -220,7 +220,7 @@ describe('R14.10 — badge del panel: rechazo gana y no se pierde al vencer', ()
       linkEditionState({ expiresAtMs: T0 - 1, approved: false, rejected: false }, T0),
     ).toBe('vencido');
     expect(
-      linkEditionState({ expiresAtMs: T0 + 86_400_000, approved: false, rejected: false }, T0),
+      linkEditionState({ expiresAtMs: T0 + 3 * 3_600_000, approved: false, rejected: false }, T0),
     ).toBe('por_vencer');
     expect(
       linkEditionState({ expiresAtMs: T0 + 30 * 86_400_000, approved: false, rejected: false }, T0),

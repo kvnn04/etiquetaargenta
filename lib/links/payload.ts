@@ -176,7 +176,7 @@ export interface LinkPayload {
   schemaVersion: typeof LINK_SCHEMA_VERSION;
   linkId: string;
   createdAt: string; // ISO
-  expiresAt: string; // ISO (+30 días, R5)
+  expiresAt: string; // ISO (+48 h, R5)
   workshop: LinkWorkshopBlock;
   mateConfig: LinkMateConfigBlock;
   variants: LinkVariantPayload[];

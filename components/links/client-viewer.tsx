@@ -56,7 +56,13 @@ import {
 } from '@/lib/matebox';
 import type { PublicLinkView, PublicVariantView } from '@/lib/links/view-shape';
 import { isLinkVariantId, type LinkVariantId } from '@/lib/links/payload';
-import { approvalCode, canonicalLinkUrl, whatsappApprovalHref } from '@/lib/links/states';
+import {
+  LINK_TTL_HOURS,
+  LINK_WARN_HOURS,
+  approvalCode,
+  canonicalLinkUrl,
+  whatsappApprovalHref,
+} from '@/lib/links/states';
 import {
   EMPTY_LINK_RESPONSE,
   OBSERVATION_MAX,
@@ -282,10 +288,13 @@ function EmailStatus({
 
 export default function ClientViewer({
   view,
+  expiresAt,
   initialResponse,
   legacyApproval,
 }: {
   view: PublicLinkView;
+  /** Vigencia pública (48 h desde el publish); ISO tomado de `links`. */
+  expiresAt: string;
   initialResponse: PublicLinkResponse | null;
   legacyApproval: { variantId: string; approvedAt: string } | null;
 }) {
@@ -296,6 +305,34 @@ export default function ClientViewer({
   );
   const [assets, setAssets] = useState<Map<string, HTMLCanvasElement | null>>(new Map());
   const [loading, setLoading] = useState(uniqueUrls.length > 0);
+  /* Aviso de vigencia: la etiqueta fija (fecha/hora) es determinista para SSR;
+   * las horas restantes se actualizan recién en el cliente (sin hydration drift). */
+  const [hoursLeft, setHoursLeft] = useState<number | null>(null);
+  const expiresLabel = useMemo(() => {
+    const ms = Date.parse(expiresAt);
+    if (!Number.isFinite(ms)) return null;
+    try {
+      return new Intl.DateTimeFormat('es-AR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'America/Argentina/Buenos_Aires',
+      }).format(new Date(ms));
+    } catch {
+      return new Date(ms).toLocaleString('es-AR');
+    }
+  }, [expiresAt]);
+
+  useEffect(() => {
+    const expiresMs = Date.parse(expiresAt);
+    if (!Number.isFinite(expiresMs)) return;
+    const update = () =>
+      setHoursLeft(Math.max(0, Math.ceil((expiresMs - Date.now()) / 3_600_000)));
+    update();
+    const timer = window.setInterval(update, 60_000);
+    return () => window.clearInterval(timer);
+  }, [expiresAt]);
 
   useEffect(() => {
     let alive = true;
@@ -818,6 +855,22 @@ export default function ClientViewer({
           </p>
         </div>
       </header>
+
+      {expiresLabel && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-gold/20 bg-gold/[0.06] px-4 py-1.5 text-[10px] leading-relaxed text-stone-300">
+          <span>Vigencia de la propuesta: hasta el {expiresLabel}.</span>
+          {hoursLeft !== null && hoursLeft <= LINK_WARN_HOURS ? (
+            <span className="font-bold text-amber-300">
+              {hoursLeft <= 0 ? 'Vence en menos de 1 h' : `Vence en ${hoursLeft} h`}
+            </span>
+          ) : (
+            <span className="text-stone-500">
+              Los enlaces nuevos duran {LINK_TTL_HOURS} horas y una observación no renueva la
+              vigencia.
+            </span>
+          )}
+        </div>
+      )}
 
       {/* ── Escena 3D (sin guías/medidas/marca; giro tenue pausable) ────────── */}
       <section className="relative min-h-0 flex-1">

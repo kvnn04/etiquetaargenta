@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   filterAndSortLinks,
+  linkManagementActive,
   linkManagementMatches,
   linkManagementState,
   type LinkManagementRow,
@@ -72,7 +73,7 @@ describe('linkManagementState (prioridad R5/R14.10)', () => {
     ).toBe('aprobado');
   });
 
-  it('sin decisión: vencido, por vencer (≤5 días) o vigente', () => {
+  it('sin decisión: vencido, por vencer (≤6 h) o vigente', () => {
     expect(
       linkManagementState(
         { expiresAt: new Date(NOW - 1).toISOString(), decision: null, approvalsCount: 0 },
@@ -81,7 +82,7 @@ describe('linkManagementState (prioridad R5/R14.10)', () => {
     ).toBe('vencido');
     expect(
       linkManagementState(
-        { expiresAt: new Date(NOW + 3 * DAY).toISOString(), decision: null, approvalsCount: 0 },
+        { expiresAt: new Date(NOW + 3 * 3_600_000).toISOString(), decision: null, approvalsCount: 0 },
         NOW,
       ),
     ).toBe('por_vencer');
@@ -100,6 +101,31 @@ describe('linkManagementState (prioridad R5/R14.10)', () => {
         NOW,
       ),
     ).toBe('vencido');
+  });
+});
+
+describe('linkManagementActive (tope PRO de 15)', () => {
+  it('vigente y por vencer sin decisión cuentan; con decisión o vencido no', () => {
+    expect(linkManagementActive(row(), NOW)).toBe(true);
+    expect(
+      linkManagementActive(
+        row({ expiresAt: new Date(NOW + 3 * 3_600_000).toISOString() }),
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      linkManagementActive(
+        row({ decision: 'approved', lastApprovedVariant: 'A', approvalsCount: 1 }),
+        NOW,
+      ),
+    ).toBe(false);
+    expect(linkManagementActive(row({ decision: 'rejected', approvalsCount: 0 }), NOW)).toBe(
+      false,
+    );
+    expect(linkManagementActive(row({ approvalsCount: 1 }), NOW)).toBe(false);
+    expect(
+      linkManagementActive(row({ expiresAt: new Date(NOW - 1).toISOString() }), NOW),
+    ).toBe(false);
   });
 });
 

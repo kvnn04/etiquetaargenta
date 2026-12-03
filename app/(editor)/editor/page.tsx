@@ -13,6 +13,7 @@ import {
   type InitialProject,
 } from '@/lib/projects/persistence';
 import { loadProjectDesignSource } from '@/lib/projects/design-source';
+import { cleanupExpiredProjectBackups } from '@/lib/projects/cleanup';
 import type { DesignSourceRef } from '@/lib/design';
 
 export const dynamic = 'force-dynamic';
@@ -74,6 +75,15 @@ export default async function EditorPage({
 
   if (!user) redirect('/auth');
 
+  /* Retención perezosa: limpia el respaldo editable de proyectos cuya ventana
+   * (48 h vigente · 15 días aprobado · 7 días rechazado/vencido) ya terminó.
+   * Fail-soft: un error de limpieza jamás bloquea el editor. */
+  try {
+    await cleanupExpiredProjectBackups(createSupabaseServiceClient(), user.id);
+  } catch (e) {
+    console.error('[editor cleanup]:', e instanceof Error ? e.message : e);
+  }
+
   /* DUNNING AL-VUELO (10B, R8): antes de leer users.plan, el estado del ciclo
    * se reconcilia contra subscriptions/MP (ventanas vencidas → downgrade,
    * drift de cancelaciones, realineo del gating). Así el drift no sobrevive a
@@ -134,14 +144,23 @@ export default async function EditorPage({
     );
   }
 
-  let projectRow: { id: string; state: unknown; updated_at: string } | null = null;
+  type ProjectRow = {
+    id: string;
+    state: unknown;
+    updated_at: string;
+    title: string;
+    editable_cleared_at: string | null;
+  };
+  let projectRow: ProjectRow | null = null;
+  let projectArchived = false;
+  let archivedProjectTitle: string | null = null;
   if (projectParam) {
     const requested = await supabase
       .from('projects')
-      .select('id, state, updated_at')
+      .select('id, state, updated_at, title, editable_cleared_at')
       .eq('id', projectParam)
       .eq('user_id', user.id)
-      .maybeSingle<{ id: string; state: unknown; updated_at: string }>();
+      .maybeSingle<ProjectRow>();
     if (requested.error) {
       console.error('[editor project]:', requested.error.message);
     }
@@ -152,15 +171,24 @@ export default async function EditorPage({
           : '/editor?proyecto=no-disponible',
       );
     }
-    projectRow = requested.data;
+    if (requested.data.editable_cleared_at) {
+      /* El respaldo editable ya se limpió: el historial de links queda en
+       * «Mis enlaces», pero este proyecto no se puede reabrir para editar. */
+      projectArchived = true;
+      archivedProjectTitle = requested.data.title;
+    } else {
+      projectRow = requested.data;
+    }
   } else {
     const latest = await supabase
       .from('projects')
-      .select('id, state, updated_at')
+      .select('id, state, updated_at, title, editable_cleared_at')
       .eq('user_id', user.id)
+      .is('editable_cleared_at', null)
+      .not('state', 'is', null)
       .order('updated_at', { ascending: false })
       .limit(1)
-      .maybeSingle<{ id: string; state: unknown; updated_at: string }>();
+      .maybeSingle<ProjectRow>();
     if (latest.error) {
       console.error('[editor latest project]:', latest.error.message);
     }
@@ -185,6 +213,7 @@ export default async function EditorPage({
     initialProject = {
       projectId: projectRow.id,
       updatedAt: projectRow.updated_at,
+      title: projectRow.title,
       state,
       design,
     };
@@ -198,6 +227,8 @@ export default async function EditorPage({
       legalVersions={LEGAL_VERSIONS}
       initialProject={initialProject}
       projectUnavailable={projectUnavailable}
+      projectArchived={projectArchived}
+      archivedProjectTitle={archivedProjectTitle}
     />
   );
 }

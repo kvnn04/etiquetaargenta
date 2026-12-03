@@ -9,6 +9,7 @@ import {
   FolderOpen,
   Link2,
   MessageCircle,
+  Pencil,
   Search,
   Trash2,
   UserRound,
@@ -20,12 +21,19 @@ import { canonicalSiteOrigin } from '@/lib/http/origin';
 import {
   canonicalLinkUrl,
   editionBadgeText,
-  linkDaysLeft,
+  linkTimeLeftLabel,
   whatsappShareHref,
 } from '@/lib/links/states';
 import { formatLinkDate } from '@/lib/links/responses';
 import {
+  backupRemainingLabel,
+  editableWindowLabel,
+  ACTIVE_LINKS_LIMIT,
+} from '@/lib/links/retention';
+import { PROJECT_TITLE_MAX, normalizeProjectTitle } from '@/lib/projects/title';
+import {
   filterAndSortLinks,
+  linkManagementActive,
   linkManagementState,
   type LinkManagementFilter,
   type LinkManagementRow,
@@ -57,7 +65,7 @@ function badgeClass(state: ReturnType<typeof linkManagementState>): string {
   }
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="rounded-xl border border-line bg-panel px-3 py-2.5">
       <p className="text-[9px] font-bold uppercase tracking-wider text-stone-500">{label}</p>
@@ -84,6 +92,15 @@ export default function LinksManager({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /* Título editable inline: un solo proyecto a la vez. */
+  const [editingTitleFor, setEditingTitleFor] = useState<string | null>(null);
+  const [titleDraft, setTitleDraft] = useState('');
+  const [titleSaving, setTitleSaving] = useState(false);
+
+  const activeTotal = useMemo(
+    () => rows.filter((row) => linkManagementActive(row, nowMs)).length,
+    [rows, nowMs],
+  );
 
   const counts = useMemo(() => {
     const base: Record<LinkManagementFilter, number> = {
@@ -153,7 +170,50 @@ export default function LinksManager({
     setFilter('todos');
   }
 
-  const activeCount = counts.vigente + counts.por_vencer;
+  function startTitleEdit(projectId: string, currentTitle: string): void {
+    setEditingTitleFor(projectId);
+    setTitleDraft(currentTitle);
+    setError(null);
+  }
+
+  async function saveTitle(projectId: string): Promise<void> {
+    if (titleSaving) return;
+    const normalized = normalizeProjectTitle(titleDraft);
+    if (!normalized) {
+      setError('El título del proyecto no puede quedar vacío.');
+      return;
+    }
+    setTitleSaving(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/projects/${projectId}/title`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: normalized }),
+      });
+      if (response.status === 401) {
+        setError('Tu sesión venció: volvé a iniciar sesión.');
+        return;
+      }
+      const data = (await response.json().catch(() => null)) as { title?: unknown } | null;
+      if (!response.ok) {
+        setError('No se pudo guardar el título. Intentá de nuevo.');
+        return;
+      }
+      const title =
+        typeof data?.title === 'string' && data.title.trim().length > 0
+          ? data.title
+          : normalized;
+      setRows((current) =>
+        current.map((row) => (row.projectId === projectId ? { ...row, projectTitle: title } : row)),
+      );
+      setEditingTitleFor(null);
+    } catch {
+      setError('No se pudo guardar el título: revisá la conexión.');
+    } finally {
+      setTitleSaving(false);
+    }
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-8 pb-12">
@@ -163,7 +223,9 @@ export default function LinksManager({
             <Link2 className="size-4 text-gold-soft" aria-hidden /> Mis enlaces
           </h1>
           <p className="mt-1 text-[11px] text-stone-500">
-            Buscá, abrí y gestioná todas las versiones que publicaste, sin entrar proyecto por proyecto.
+            Buscá, abrí y gestioná todas las versiones que publicaste, sin entrar proyecto por
+            proyecto. Cada enlace nuevo queda vigente 48 horas y el respaldo editable se conserva
+            según el estado de la respuesta.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -184,7 +246,7 @@ export default function LinksManager({
 
       <div className="grid grid-cols-3 gap-2">
         <Stat label="Enlaces" value={rows.length} />
-        <Stat label="Vigentes" value={activeCount} />
+        <Stat label="Activos (esperando respuesta)" value={`${activeTotal}/${ACTIVE_LINKS_LIMIT}`} />
         <Stat label="Con observación" value={counts.observacion} />
       </div>
 
@@ -325,7 +387,11 @@ export default function LinksManager({
             const state = linkManagementState(row, nowMs);
             const badgeVariant =
               row.decision === 'approved' ? row.decisionVariantId : row.lastApprovedVariant;
-            const daysLeft = linkDaysLeft(Date.parse(row.expiresAt) || 0, nowMs);
+            const timeLeft = linkTimeLeftLabel(Date.parse(row.expiresAt) || 0, nowMs);
+            const backupMs = row.backupUntil ? Date.parse(row.backupUntil) : Number.NaN;
+            const backupLabel = Number.isFinite(backupMs)
+              ? backupRemainingLabel(backupMs, nowMs)
+              : null;
             const linkPath = `/v/${row.linkId}`;
             const projectPath = `/editor?project=${row.projectId}`;
             const observationTitle =
@@ -344,9 +410,55 @@ export default function LinksManager({
                       >
                         {editionBadgeText(state, badgeVariant)}
                       </span>
-                      <span className="truncate text-[11px] font-semibold text-stone-300">
-                        {row.projectTitle}
-                      </span>
+                      {editingTitleFor === row.projectId ? (
+                        <span className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            autoFocus
+                            value={titleDraft}
+                            maxLength={PROJECT_TITLE_MAX}
+                            onChange={(event) => setTitleDraft(event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') void saveTitle(row.projectId);
+                              if (event.key === 'Escape') setEditingTitleFor(null);
+                            }}
+                            aria-label={`Editar título de ${row.projectId}`}
+                            className="h-7 w-56 rounded-md border border-white/15 bg-black/40 px-2 text-[11px] text-cream outline-none focus:border-gold/60"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void saveTitle(row.projectId)}
+                            disabled={titleSaving}
+                            aria-label="Guardar título"
+                            title="Guardar título"
+                            className="rounded-md p-1 text-emerald-300 hover:bg-white/5 disabled:opacity-60"
+                          >
+                            <Check className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingTitleFor(null)}
+                            disabled={titleSaving}
+                            aria-label="Cancelar edición del título"
+                            title="Cancelar"
+                            className="rounded-md p-1 text-stone-500 hover:bg-white/5 hover:text-stone-200 disabled:opacity-60"
+                          >
+                            <X className="size-3.5" />
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => startTitleEdit(row.projectId, row.projectTitle)}
+                          title="Editar título del proyecto"
+                          className="group flex max-w-[18rem] items-center gap-1 text-left"
+                        >
+                          <span className="truncate text-[11px] font-semibold text-stone-300 group-hover:text-cream">
+                            {row.projectTitle}
+                          </span>
+                          <Pencil className="size-3 shrink-0 text-stone-600 group-hover:text-gold-soft" />
+                        </button>
+                      )}
                       <span className="font-mono text-[9px] text-stone-600">
                         #{row.projectId.slice(0, 8)}
                       </span>
@@ -375,8 +487,20 @@ export default function LinksManager({
                     </div>
                     <p className="mt-1 text-[10px] text-stone-600">
                       Creado {formatLinkDate(row.createdAt)} · Vence {formatLinkDate(row.expiresAt)}
-                      {state !== 'vencido' && ` (${daysLeft} d)`}
+                      {state !== 'vencido' && ` (${timeLeft})`}
                     </p>
+                    {row.editableArchived ? (
+                      <p className="mt-0.5 text-[9px] leading-relaxed text-sky-300/80">
+                        Respaldo visual eliminado · se conserva el historial (título, enlaces y
+                        respuestas). El respaldo se limpia al terminar la ventana del estado.
+                      </p>
+                    ) : backupLabel ? (
+                      <p className="mt-0.5 text-[9px] leading-relaxed text-stone-500">
+                        Respaldo visual disponible por {backupLabel} · este enlace:{' '}
+                        {editableWindowLabel(state)}. Descargá la Ficha Técnica (PDF/PNG) desde el
+                        editor antes de que se limpie.
+                      </p>
+                    ) : null}
                     {row.decision && (
                       <p className="mt-0.5 text-[10px] text-stone-500">
                         Decisión: {row.decision === 'approved' ? 'aprobada' : 'rechazada'} ·{' '}

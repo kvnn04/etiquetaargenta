@@ -52,6 +52,7 @@ import {
   normalizeMateBoxScaleFor,
 } from '@/lib/matebox';
 import { normalizeVariantRows } from '@/lib/links/payload';
+import { defaultProjectTitle } from './title';
 
 const DRAFT_KEY = 'mocap:project-draft';
 /** DEV ONLY: draft aislado del bypass — al reactivar el auth no se mezcla
@@ -61,6 +62,7 @@ export const DEV_DRAFT_KEY = 'mocap:project-draft-dev';
 export interface LoadedProject {
   projectId: string | null;
   updatedAt: string | null;
+  title: string;
   state: EditorStateSnapshot;
 }
 
@@ -68,6 +70,7 @@ export interface LoadedProject {
 export interface InitialProject {
   projectId: string;
   updatedAt: string;
+  title: string;
   state: EditorStateSnapshot;
   /** Original persistido en `designs` (URL firmada) o null si no hay. */
   design: DesignSourceRef | null;
@@ -262,7 +265,9 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
 export async function loadLatestProject(supabase: SupabaseClient): Promise<LoadedProject | null> {
   const { data, error } = await supabase
     .from('projects')
-    .select('id, state, updated_at')
+    .select('id, state, updated_at, title')
+    .is('editable_cleared_at', null)
+    .not('state', 'is', null)
     .order('updated_at', { ascending: false })
     .limit(1);
 
@@ -273,7 +278,12 @@ export async function loadLatestProject(supabase: SupabaseClient): Promise<Loade
   }
   const row = data?.[0];
   if (!row) return null;
-  return { projectId: row.id as string, updatedAt: row.updated_at as string, state: normalizeState(row.state) };
+  return {
+    projectId: row.id as string,
+    updatedAt: row.updated_at as string,
+    title: typeof row.title === 'string' ? row.title : 'Proyecto',
+    state: normalizeState(row.state),
+  };
 }
 
 /**
@@ -287,13 +297,22 @@ export async function saveProjectState(
 ): Promise<{ ok: true; id: string; at: string } | { ok: false }> {
   try {
     if (projectId) {
-      const { error } = await supabase.from('projects').update({ state }).eq('id', projectId);
+      /* Un proyecto cuyo respaldo editable ya se limpió no vuelve a la vida
+       * por un autosave tardío de una pestaña abierta. */
+      const { data, error } = await supabase
+        .from('projects')
+        .update({ state })
+        .eq('id', projectId)
+        .is('editable_cleared_at', null)
+        .select('id')
+        .maybeSingle();
       if (error) throw new Error(error.message);
+      if (!data) throw new Error('project editable cleared');
       return { ok: true, id: projectId, at: new Date().toISOString() };
     }
     const { data, error } = await supabase
       .from('projects')
-      .insert({ state })
+      .insert({ state, title: defaultProjectTitle(state.mateModel) })
       .select('id')
       .single();
     if (error) throw new Error(error.message);
