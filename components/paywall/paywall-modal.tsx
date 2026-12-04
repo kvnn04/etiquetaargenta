@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { formatArs } from '@/lib/payments/core';
 import { LEGAL_LINKS } from '@/lib/legal/links';
+import { useDialogFocus } from '@/lib/ui/use-dialog-focus';
 
 /**
  * Modal Paywall (spec_autenticacion_y_modelo_freemium §4 + spec_pagos §4):
@@ -42,9 +43,9 @@ export interface PriceInfo {
 
 const BENEFITS = [
   { icon: ShieldCheck, text: 'Sin marca de agua en tus renders' },
-  { icon: Link2, text: 'Links ilimitados para WhatsApp' },
+  { icon: Link2, text: 'Enlaces ilimitados para WhatsApp' },
   { icon: FileDown, text: 'Fichas en HD (PNG / PDF)' },
-  { icon: BadgeCheck, text: 'Tu logo en la cabecera (white-label)' },
+  { icon: BadgeCheck, text: 'Tu logo en la cabecera de la ficha' },
 ];
 
 type CheckoutPhase = 'idle' | 'starting' | 'redirecting' | 'email' | 'already_active' | 'error';
@@ -53,7 +54,7 @@ const ERROR_BY_CODE: Record<string, string> = {
   PRECIO_NO_DISPONIBLE:
     'El precio del plan no está disponible en este momento — reintentá en un rato.',
   PAGOS_NO_CONFIGURADOS:
-    'La caja de pagos aún no está configurada (faltan las credenciales de Mercado Pago).',
+    'Los pagos no están disponibles en este momento. Reintentá en unos minutos.',
   MP_UNAVAILABLE: 'Mercado Pago no respondió — reintentá en unos minutos.',
   PLAN_INCONSISTENTE:
     'No pudimos validar el plan de pago de tu cuenta. Para no duplicar la suscripción, no iniciamos un cobro nuevo. Reintentá en unos minutos; si sigue, escribinos.',
@@ -84,6 +85,7 @@ export default function PaywallModal({
   /* R13.12: checkbox SIEMPRE vacío y nunca premarcado. */
   const [legalAccepted, setLegalAccepted] = useState(false);
   const router = useRouter();
+  const dialogRef = useDialogFocus<HTMLDivElement>(open, onClose);
 
   /* Reabrir limpio: cada intento de pago arranca desde idle y sin aceptación. */
   useEffect(() => {
@@ -182,7 +184,9 @@ export default function PaywallModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm outline-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -200,15 +204,17 @@ export default function PaywallModal({
           <X className="h-4 w-4" />
         </button>
 
-        <p className="text-[10px] uppercase tracking-[.24em] text-gold-soft">Plan PRO</p>
-        <h2 id="paywall-title" className="mt-1 text-xl font-bold text-cream">
-          ¡Llevá las ventas de tu taller al siguiente nivel!
+        <p className="text-[11px] font-semibold uppercase tracking-[.22em] text-gold-soft">
+          Plan PRO
+        </p>
+        <h2 id="paywall-title" className="mt-1.5 font-display text-3xl leading-tight text-cream">
+          Llevá las ventas de tu taller al siguiente nivel
         </h2>
 
         <ul className="mt-4 space-y-2.5">
           {BENEFITS.map(({ icon: Icon, text }) => (
             <li key={text} className="flex items-center gap-2.5 text-sm text-stone-300">
-              <Icon className="h-4 w-4 shrink-0 text-emerald-400" />
+              <Icon className="h-4 w-4 shrink-0 text-gold-soft" />
               {text}
             </li>
           ))}
@@ -216,14 +222,13 @@ export default function PaywallModal({
 
         <div className="mt-5 rounded-xl border border-gold/25 bg-black/30 p-4 text-center">
           {priceError ? (
-            <p className="text-xs text-amber-300">
-              Precio desde <span className="font-mono">pricing_config</span> no disponible —
-              revisá SUPABASE_SERVICE_ROLE_KEY y la migración 0001.
+            <p className="text-xs leading-relaxed text-amber-300">
+              No pudimos cargar el precio. Cerrá y volvé a intentar en unos minutos.
             </p>
           ) : priceText ? (
             <>
-              <div className="text-2xl font-bold text-cream">{priceText}</div>
-              <div className="text-xs text-stone-500">por mes · ARS</div>
+              <div className="text-3xl font-semibold text-cream">{priceText}</div>
+              <div className="mt-1 text-xs text-stone-400">por mes · ARS</div>
             </>
           ) : (
             <div className="flex items-center justify-center gap-2 text-xs text-stone-500">
@@ -239,13 +244,13 @@ export default function PaywallModal({
               <div>
                 <p className="text-sm font-semibold text-cream">Confirmá tu email para continuar</p>
                 <p className="mt-1 text-xs text-stone-400">
-                  Te manda un token de 24 h al email de tu taller. Confirmalo y volvé acá — el
-                  flujo sigue donde quedó.
+                  Te enviamos un enlace de confirmación al email de tu taller, válido por 24 horas.
+                  Confirmalo y volvé acá: el flujo sigue donde quedó.
                 </p>
               </div>
             </div>
             <Button
-              variant="green"
+              variant="primary"
               size="lg"
               className="mt-4 w-full"
               onClick={resendVerification}
@@ -271,7 +276,7 @@ export default function PaywallModal({
               estado sin recargar todo.
             </p>
             <Button
-              variant="green"
+              variant="primary"
               className="mt-3 w-full"
               onClick={() => {
                 onClose();
@@ -285,7 +290,7 @@ export default function PaywallModal({
           <>
             {/* R13.7/R13.12: aceptación EXPLÍCITA, sin premarcar. La evidencia
                 versionada se guarda server-side antes de crear el cobro. */}
-            <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-black/20 px-3 py-3 text-[11px] leading-relaxed text-stone-300">
+            <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-black/20 px-3.5 py-3 text-xs leading-relaxed text-stone-300">
               <input
                 type="checkbox"
                 checked={legalAccepted}
@@ -309,7 +314,7 @@ export default function PaywallModal({
                 >
                   Términos y Condiciones
                 </Link>{' '}
-                (v{legalVersions.terms}) y la{' '}
+                y la{' '}
                 <Link
                   href={LEGAL_LINKS.privacy}
                   target="_blank"
@@ -318,10 +323,10 @@ export default function PaywallModal({
                 >
                   Política de Privacidad
                 </Link>{' '}
-                (v{legalVersions.privacy}) del Plan PRO.
+                del Plan PRO.
               </span>
             </label>
-            <p id="paywall-legal-detail" className="mt-2 text-center text-[10px] leading-relaxed text-stone-600">
+            <p id="paywall-legal-detail" className="mt-2.5 text-center text-[11px] leading-relaxed text-stone-500">
               Suscripción mensual de renovación automática hasta que pidas la baja. Precio final en
               ARS con impuestos incluidos. Podés arrepentirte dentro de los 10 días corridos y dar de
               baja desde el{' '}
@@ -335,13 +340,13 @@ export default function PaywallModal({
               </Link>
               , sin login.
             </p>
-            <p className="mt-1.5 text-center text-[10px] leading-relaxed text-stone-500">
+            <p className="mt-1.5 text-center text-[11px] leading-relaxed text-stone-500">
               Podés pagar con cualquier cuenta de Mercado Pago, aunque su email sea distinto al
               de tu taller.
             </p>
 
             <Button
-              variant="green"
+              variant="primary"
               size="lg"
               className="mt-3 w-full"
               disabled={!priceText || !legalAccepted || phase === 'starting' || phase === 'redirecting'}
@@ -357,7 +362,7 @@ export default function PaywallModal({
                   <Loader2 className="h-4 w-4 animate-spin" /> Conectando con Mercado Pago…
                 </>
               )}
-              {(phase === 'idle' || phase === 'error') && <>Pagar Suscripción con Mercado Pago</>}
+              {(phase === 'idle' || phase === 'error') && <>Pagar con Mercado Pago</>}
             </Button>
             {phase === 'error' && (
               <p
@@ -367,7 +372,7 @@ export default function PaywallModal({
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {errorMsg}
               </p>
             )}
-            <p className="mt-3 text-center text-[10px] leading-relaxed text-stone-600">
+            <p className="mt-3 text-center text-[11px] leading-relaxed text-stone-500">
               Cobro automático por tarjeta. Cancelable cuando quieras desde el Portal de Mercado
               Pago o desde el Botón de Baja de Servicio.
             </p>

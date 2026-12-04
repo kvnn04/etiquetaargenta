@@ -3,23 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import {
-  AlertTriangle,
-  Box,
-  Camera,
-  Check,
-  FileDown,
-  Link2,
-  Lock,
-} from 'lucide-react';
-import {
-  FREE_CAPABILITIES,
-  PRO_ONLY_CAPABILITIES,
-  CAPABILITY_LABELS,
-  gate,
-  type Capability,
-  type Plan,
-} from '@/lib/permissions';
+import { AlertTriangle, Box, Camera, FileDown, Link2, Lock } from 'lucide-react';
+import { gate, type Capability, type Plan } from '@/lib/permissions';
 import { resolveBranding } from '@/lib/branding';
 import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
@@ -28,6 +13,7 @@ import { boardAssetAspect } from '@/lib/compose-board-print';
 import { mateBoxAssetAspect } from '@/lib/compose-matebox-print';
 import { overflowBannerText, type OverflowCheck } from '@/lib/overflow';
 import { captureFichaSnapshot, currentOverflowCheck } from '@/lib/quote/snapshot';
+import { useDialogFocus } from '@/lib/ui/use-dialog-focus';
 import TopBar from '@/components/editor/top-bar';
 import PaywallModal, { type PriceInfo } from '@/components/paywall/paywall-modal';
 import QuoteModal from '@/components/quote/quote-modal';
@@ -41,9 +27,9 @@ import BoxColorCard from '@/components/studio/box-color-card';
 import BoardWoodCard from '@/components/studio/board-wood-card';
 import MateBoxCard from '@/components/studio/matebox-card';
 import DesignCard from '@/components/studio/design-card';
-import VariantsCard from '@/components/links/variants-card';
 import LinkModal from '@/components/links/link-modal';
 import AutoGiroBar from '@/components/studio/auto-giro-bar';
+import PanelNav from '@/components/editor/panel-nav';
 import LegalFooter from '@/components/legal/legal-footer';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import {
@@ -105,16 +91,10 @@ const GATED_ACTIONS: Array<{
   label: string;
   icon: typeof Camera;
   action: GatedActionKind;
-  future?: string;
 }> = [
-  { cap: 'export.hd', label: 'Foto HD', icon: Camera, action: 'foto' },
-  { cap: 'export.hd', label: 'Ficha Técnica (PNG / PDF)', icon: FileDown, action: 'ficha' },
-  {
-    cap: 'links.generate',
-    label: 'Generar Enlace Comercial',
-    icon: Link2,
-    action: 'link',
-  },
+  { cap: 'export.hd', label: 'Descargar foto HD', icon: Camera, action: 'foto' },
+  { cap: 'export.hd', label: 'Generar ficha técnica', icon: FileDown, action: 'ficha' },
+  { cap: 'links.generate', label: 'Compartir con tu cliente', icon: Link2, action: 'link' },
 ];
 
 /* CTA del confirm de desborde para la Foto HD (R5 spec_escala). El publish del
@@ -141,8 +121,10 @@ function SaveChip({ dirty, lastSavedAt }: { dirty: boolean; lastSavedAt: string 
       : 'Sincronizado';
   return (
     <span
-      className={`shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
-        dirty ? 'border-gold/40 text-gold-soft' : 'border-emerald-500/30 text-emerald-400'
+      className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+        dirty
+          ? 'border-gold/40 bg-gold/[.06] text-gold-soft'
+          : 'border-emerald-500/30 bg-emerald-500/[.06] text-emerald-400'
       }`}
     >
       {label}
@@ -229,6 +211,11 @@ export default function EditorShell({
     overflowResolveRef.current = null;
   }, []);
 
+  const overflowDialogRef = useDialogFocus<HTMLDivElement>(
+    overflowConfirm !== null,
+    () => answerOverflowConfirm(false),
+  );
+
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const mateModel = useEditorStore((s) => s.mateModel);
   const setMateModel = useEditorStore((s) => s.setMateModel);
@@ -247,6 +234,20 @@ export default function EditorShell({
   /* Pos 10A: projectId del store — el modal publica el diseño vigente. */
   const projectId = useEditorStore((s) => s.projectId);
   const freeDemo = profile.plan === 'free';
+
+  /* Índice del panel: solo las secciones que existen para el producto activo. */
+  const panelSections = useMemo(() => {
+    const sections = [{ id: 'panel-producto', label: 'Producto' }];
+    if (!thermo && !box && !board && !matebox) {
+      sections.push({ id: 'panel-medidas', label: 'Medidas' });
+    }
+    sections.push(
+      { id: 'panel-materiales', label: 'Materiales' },
+      { id: 'panel-diseno', label: 'Diseño' },
+      { id: 'panel-exportar', label: 'Exportar' },
+    );
+    return sections;
+  }, [thermo, box, board, matebox]);
 
   /* ── Título del proyecto (editable; default «Producto · DD/MM») ───────────
    * El input es la única fuente de verdad en la shell. El server asigna el
@@ -636,10 +637,9 @@ export default function EditorShell({
         <div className="mx-auto mt-4 w-full max-w-6xl px-4">
           <p
             role="status"
-            className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200"
+            className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-200"
           >
-            El proyecto solicitado no existe o no tenés acceso. Se abrió tu último proyecto
-            disponible.
+            Ese proyecto no está disponible. Abrimos tu último proyecto guardado.
           </p>
         </div>
       )}
@@ -648,22 +648,19 @@ export default function EditorShell({
         <div className="mx-auto mt-4 w-full max-w-6xl px-4">
           <div
             role="status"
-            className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-[11px] leading-relaxed text-sky-200"
+            className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-2.5 text-xs leading-relaxed text-sky-200"
           >
             <p>
-              El respaldo editable de{' '}
-              <span className="font-bold">
-                {archivedProjectTitle ? `«${archivedProjectTitle}»` : 'este proyecto'}
+              <span className="font-semibold">
+                {archivedProjectTitle ? `«${archivedProjectTitle}»` : 'Este proyecto'}
               </span>{' '}
-              ya se limpió. El registro histórico (título, enlaces y respuestas) sigue disponible
-              en «Mis enlaces»; no se puede volver a editar. Los enlaces ya publicados conservan
-              su propia vigencia.
+              ya no se puede editar. El historial de enlaces y respuestas sigue disponible.
             </p>
             <Link
               href="/enlaces"
-              className="mt-1 inline-block font-bold text-sky-100 underline underline-offset-2"
+              className="mt-1.5 inline-block font-semibold text-sky-100 underline underline-offset-2"
             >
-              Ver el historial en Mis enlaces
+              Ver el historial
             </Link>
           </div>
         </div>
@@ -673,15 +670,15 @@ export default function EditorShell({
         <div className="mx-auto mt-2 w-full max-w-6xl px-4">
           <p
             role="status"
-            className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200"
+            className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-200"
           >
-            No pudimos recuperar el diseño guardado de este proyecto. Volvé a cargar el archivo en
-            la pestaña «Diseño» para seguir editando.
+            No pudimos recuperar el diseño guardado. Volvé a cargar el archivo en la sección
+            «Diseño» para seguir editando.
           </p>
         </div>
       )}
 
-      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[1fr_340px]">
+      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 pb-28 lg:grid-cols-[1fr_360px] lg:pb-8">
         {/* Estudio 3D (posiciones 4–7: catálogo + medidas + color + grabado con rotación/
             escala + guías + auto-giro + pulso de desborde) · pos 8 R4: en demo, bloqueo
             DOM del lienzo (contextmenu/arrastre) + watermark cocida (prop watermark). */}
@@ -699,7 +696,7 @@ export default function EditorShell({
             watermark={freeDemo}
             engravingView={engravingView}
           />
-          <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-lg border border-white/10 bg-black/40 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-400 backdrop-blur">
+          <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-lg border border-white/10 bg-black/45 px-2.5 py-1.5 text-[11px] font-semibold text-stone-300 backdrop-blur">
             Estudio 3D
           </div>
           {/* R7: barra flotante de la pestaña Estudio 3D — "Girar 360°"/"Pausar"
@@ -726,45 +723,40 @@ export default function EditorShell({
         </section>
 
         {/* Panel derecho */}
-        <aside className="space-y-4">
+        <aside className="min-w-0 space-y-4">
+          <PanelNav sections={panelSections} />
+
           {!profile.exists && (
-            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-              No existe fila en <span className="font-mono">public.users</span> (¿corrió el trigger{' '}
-              <span className="font-mono">on_auth_user_created</span>?). Se usa plan <b>free</b> como fallback.
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-200">
+              Completá tu perfil para que tus fichas lleven tu marca.{' '}
+              <Link href="/perfil" className="font-semibold underline underline-offset-2">
+                Ir a Perfil
+              </Link>
             </div>
           )}
 
-          {/* PRIMERA tarjeta (§4 spec_tipo_de_mate): Configuración del Producto */}
-          <div className="rounded-xl border border-line bg-panel p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400">
-                  Configuración del Producto
-                </h3>
-                <p className="mt-1 text-[10px] leading-relaxed text-stone-600">
-                  {board
-                    ? 'La tabla conserva madera, quemado, posición del grabado y escala al cambiar de producto.'
-                    : matebox
-                      ? 'La caja bolsa conserva cartón, manija, modo, posición e intensidad al cambiar de producto.'
-                      : box
-                        ? 'La caja conserva color de cartón, tinte y estampado al cambiar de producto.'
-                        : thermo
-                          ? 'El termo, la botella o el mate conservan color, acabado, grabado y posición al cambiar de producto.'
-                          : 'La virola conserva diámetros, guías y grabado al cambiar (R3 de '}
-                  {!thermo && !box && !board && !matebox && (
-                    <span className="font-mono">spec_tipo_de_mate</span>
-                  )}
-                  {!thermo && !box && !board && !matebox && ').'}
+          <section
+            id="panel-producto"
+            className="scroll-mt-32 rounded-xl border border-line bg-panel p-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+                  Producto
+                </p>
+                <h2 className="mt-1 text-base font-semibold text-cream">Elegí el modelo</h2>
+                <p className="mt-1 text-xs leading-relaxed text-stone-400">
+                  El color, el grabado y la escala se conservan al cambiar de producto.
                 </p>
               </div>
-              <SaveChip dirty={dirty} lastSavedAt={lastSavedAt} />
+              <SaveChip dirty={dirty || titleSaving} lastSavedAt={lastSavedAt} />
             </div>
-            <div className="mt-3">
+            <div className="mt-4">
               <label
                 htmlFor="project-title"
-                className="text-[10px] font-bold uppercase tracking-wider text-stone-500"
+                className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-500"
               >
-                Título del proyecto
+                Nombre del proyecto
               </label>
               <input
                 id="project-title"
@@ -780,24 +772,19 @@ export default function EditorShell({
                   if (event.key === 'Enter') event.currentTarget.blur();
                 }}
                 placeholder="Producto · dd/mm"
-                className="mt-1 h-9 w-full rounded-lg border border-white/10 bg-black/30 px-2.5 text-sm text-cream outline-none placeholder:text-stone-600 focus:border-gold/60"
+                className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-cream outline-none transition placeholder:text-stone-500 hover:border-white/20 focus:border-gold/60 focus:ring-2 focus:ring-gold/15"
               />
-              <p className="mt-1 text-[10px] text-stone-600">
-                {projectId
-                  ? 'Se usa en «Mis enlaces». Si lo dejás vacío, se asigna «Producto · dd/mm».'
-                  : 'Se guarda con el proyecto. Si no escribís uno, se asigna «Producto · dd/mm».'}
+              <p className="mt-1.5 text-[11px] text-stone-500">
+                Se usa para ordenar tus proyectos en Mis enlaces.
               </p>
-              {titleSaving && (
-                <p className="mt-0.5 text-[10px] text-gold-soft">Guardando título…</p>
-              )}
               {titleError && (
-                <p className="mt-0.5 text-[10px] text-rose-300">
-                  No pudimos guardar el título. Reintentá al editarlo de nuevo.
+                <p className="mt-1 text-xs text-rose-300">
+                  No pudimos guardar el nombre. Reintentá.
                 </p>
               )}
             </div>
 
-            <div className="mt-3">
+            <div className="mt-4">
               <ProductSelector
                 activeId={mateModel}
                 plan={profile.plan}
@@ -806,129 +793,102 @@ export default function EditorShell({
               />
             </div>
             {offlineDraft && (
-              <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[10px] leading-relaxed text-amber-200">
-                Sin conexión: tus cambios quedaron guardados en este dispositivo — se sincronizan
+              <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+                Sin conexión. Tus cambios quedaron guardados en este dispositivo y se sincronizan
                 al reconectar.
               </p>
             )}
-          </div>
+          </section>
 
-          {/* SEGUNDA tarjeta (§4 spec_tecnica_geometrica): Medidas y Geometría.
-              El termo es 1 L con medidas fijas: no muestra la virola. */}
-          {!thermo && !box && !board && !matebox && <DimensionsCard />}
-
-          {/* TERCERA tarjeta (§5 spec_seleccion_de_color): Materiales y Acabados.
-              El termo, la caja y la tabla tienen paleta propia. */}
-          {board ? (
-            <BoardWoodCard />
-          ) : matebox ? (
-            <MateBoxCard />
-          ) : box ? (
-            <BoxColorCard />
-          ) : thermo ? (
-            <ThermoColorCard />
-          ) : (
-            <ColorPickerCard />
+          {!thermo && !box && !board && !matebox && (
+            <section id="panel-medidas" className="scroll-mt-32">
+              <DimensionsCard />
+            </section>
           )}
 
-          {/* CUARTA tarjeta (§4 spec_rotacion + spec_escala): Cargar Archivo / Edición del Vector */}
-          <DesignCard />
+          <section id="panel-materiales" className="scroll-mt-32">
+            {board ? (
+              <BoardWoodCard />
+            ) : matebox ? (
+              <MateBoxCard />
+            ) : box ? (
+              <BoxColorCard />
+            ) : thermo ? (
+              <ThermoColorCard />
+            ) : (
+              <ColorPickerCard />
+            )}
+          </section>
 
-          {/* Pos 10A: variantes A/B/C DESACTIVADAS por decisión del titular
-              (nov-2026). La tarjeta informa y el enlace publica el diseño
-              vigente como única opción. */}
-          <VariantsCard />
+          <section id="panel-diseno" className="scroll-mt-32">
+            <DesignCard />
+          </section>
 
           {actionHint && (
-            <div className="rounded-xl border border-gold/30 bg-gold/10 px-3 py-2 text-xs text-gold-soft">
+            <div
+              role="status"
+              className="rounded-xl border border-gold/30 bg-gold/10 px-3 py-2.5 text-xs text-gold-soft"
+            >
               {actionHint}
             </div>
           )}
 
-          <div className="rounded-xl border border-line bg-panel p-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400">
-              Matriz R2 · única fuente
-            </h3>
-            <ul className="mt-3 space-y-1.5">
-              {FREE_CAPABILITIES.map((cap) => (
-                <li key={cap} className="flex items-center gap-2 text-[11px] text-stone-300">
-                  <Check
-                    className={`h-3 w-3 ${gate(cap, profile.plan) ? 'text-emerald-400' : 'text-stone-600'}`}
-                  />
-                  {CAPABILITY_LABELS[cap]}
-                </li>
-              ))}
-              {PRO_ONLY_CAPABILITIES.map((cap) => (
-                <li
-                  key={cap}
-                  className={`flex items-center gap-2 text-[11px] ${
-                    gate(cap, profile.plan) ? 'text-stone-300' : 'text-stone-500'
-                  }`}
-                >
-                  {gate(cap, profile.plan) ? (
-                    <Check className="h-3 w-3 text-emerald-400" />
-                  ) : (
-                    <Lock className="h-3 w-3 text-rose-400" />
-                  )}
-                  {CAPABILITY_LABELS[cap]}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <section
+            id="panel-exportar"
+            className="scroll-mt-32 rounded-xl border border-gold/25 bg-panel p-4"
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+              Exportar
+            </p>
+            <h2 className="mt-1 text-base font-semibold text-cream">Llevá tu diseño al cliente</h2>
+            <p className="mt-1 text-xs leading-relaxed text-stone-400">
+              Descargá una foto en alta calidad, generá la ficha técnica o compartí una propuesta
+              interactiva.
+            </p>
 
-          <div className="rounded-xl border border-line bg-panel p-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400">
-              Acciones pay-gated
-            </h3>
-            <div className="mt-3 space-y-2">
+            <div className="mt-4 space-y-2">
               {GATED_ACTIONS.map((entry) => {
                 const unlocked = gate(entry.cap, profile.plan);
+                const primary = entry.action === 'link';
                 return (
                   <Button
                     key={entry.label}
-                    variant="outline"
+                    variant={primary ? 'primary' : 'outline'}
                     size="md"
                     className="w-full justify-start"
                     disabled={fotoBusy && entry.action === 'foto'}
                     onClick={() => handleGatedClick(entry)}
                   >
-                    <entry.icon className="h-4 w-4" />
-                    <span className="flex-1 text-left text-xs">{entry.label}</span>
-                    {unlocked ? (
-                      entry.future ? (
-                        <span className="text-[9px] text-stone-600">pos. {entry.future}</span>
-                      ) : null
-                    ) : (
-                      <Lock className="h-3.5 w-3.5 text-rose-400" />
+                    <entry.icon className="h-4 w-4" aria-hidden />
+                    <span className="flex-1 text-left">{entry.label}</span>
+                    {!unlocked && (
+                      <>
+                        <Lock className="h-4 w-4 text-stone-500" aria-hidden />
+                        <span className="sr-only">Disponible en Plan PRO</span>
+                      </>
                     )}
                   </Button>
                 );
               })}
             </div>
-            <p className="mt-3 text-[10px] leading-relaxed text-stone-600">
-              Foto HD y Ficha Técnica YA EXPORTAN (pos 9): el ticket se emite y verifica en el
-              servidor antes de adjuntar el archivo. El Enlace Comercial (pos 10A) PUBLICA
-              versiones congeladas 48 horas con visor 3D para tu cliente — al publicar, una cuenta
-              FREE recibe <span className="font-mono">402</span> del server y este mismo Paywall se
-              abre (jamás una decisión del cliente).
+
+            <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
+              {profile.plan === 'free'
+                ? 'Las descargas y los enlaces para clientes están disponibles en Plan PRO.'
+                : 'La ficha y el enlace quedan guardados en Mis enlaces.'}
             </p>
-          </div>
+          </section>
         </aside>
       </main>
 
-      <div className="border-t border-line px-4 py-3" aria-label="Notas de implementación">
-        <p className="mx-auto max-w-3xl text-center text-[10px] leading-relaxed text-stone-600">
-          Posición 12: páginas legales y derechos del consumidor · Enlace Comercial / Modo Cliente
-          (publish congelado 48 horas · variantes A/B/C · visor{' '}
-          <span className="font-mono">/v/[linkId]</span>) · Ficha Técnica (snapshot inmutable · PNG
-          HD 2160 · PDF A4 · Foto HD). Fuentes: <span className="font-mono">spec_paginas_legales.md</span>,{' '}
-          <span className="font-mono">spec_ficha_comercial_interactiva_shareable_link.md</span>,{' '}
-          <span className="font-mono">spec_detalle_del_modelo_en_ficha.md</span>.
-        </p>
-        <div className="mt-3">
+      <footer className="border-t border-line px-4 py-5">
+        <div className="mx-auto max-w-3xl">
           <LegalFooter variant="compact" />
+          <p className="mt-4 text-center text-[11px] text-stone-500">
+            MOCAP 3D · Simulador de mates
+          </p>
         </div>
-      </div>
+      </footer>
 
       {/* Pos 9: modal #quoteModal — snapshot inmutable + grilla + export.
           Las observaciones viven en la shell (sesión): sobreviven re-abrir.
@@ -974,7 +934,9 @@ export default function EditorShell({
           lo invocan para quedar visible por encima (mismo z-index). */}
       {overflowConfirm && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          ref={overflowDialogRef}
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm outline-none"
           role="dialog"
           aria-modal="true"
           aria-label="Confirmar export con desborde"

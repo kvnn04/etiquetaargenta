@@ -3,12 +3,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  AlertTriangle,
   BadgeCheck,
   Camera,
   Check,
   FileText,
   ImageOff,
-  Link2,
   Mail,
   MapPin,
   RefreshCw,
@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import AppHeader from '@/components/layout/app-header';
+import type { Plan } from '@/lib/permissions';
 import LegalFooter from '@/components/legal/legal-footer';
 import { LEGAL_LINKS } from '@/lib/legal/links';
 import DangerConfirm from '@/components/profile/danger-confirm';
@@ -63,8 +65,8 @@ interface LogoProps {
 
 /** Motivos del API (server) → el mismo mensaje inline del codificador. */
 function reasonToMessage(status: number, payload: { error?: string; reason?: string }): string {
-  if (status === 503) return 'El Storage estaba caído: no se guardó nada y tu logo anterior sigue a salvo.';
-  if (status === 500) return 'El archivo quedó en tu espacio del workspace, pero no pudimos anotarlo en tu perfil — probá de nuevo.';
+  if (status === 503) return 'No pudimos subir el logo: tu logo anterior sigue a salvo.';
+  if (status === 500) return 'No pudimos guardar el logo en tu perfil — probá de nuevo.';
   if (status === 401) return 'Tu sesión expiró — refrescá la página e iniciá sesión otra vez.';
   switch (payload.reason) {
     case 'format':
@@ -72,7 +74,7 @@ function reasonToMessage(status: number, payload: { error?: string; reason?: str
     case 'decode':
       return LOGO_INLINE_MESSAGES.decode;
     case 'dims':
-      return 'Las dimensiones no cumplen (≤512 px · thumb 144×144): reencodá y probá de nuevo.';
+      return 'No pudimos procesar la imagen. Probá con otro archivo.';
     case 'size':
       return LOGO_INLINE_MESSAGES.size;
     default:
@@ -84,6 +86,7 @@ export default function ProfilePanel({
   userId,
   displayName,
   emailVerified,
+  plan,
   billing,
   legal,
   initial,
@@ -92,6 +95,7 @@ export default function ProfilePanel({
   userId: string;
   displayName: string;
   emailVerified: boolean;
+  plan: Plan;
   /** Ciclo de cobro (10B): la CARD renderiza badges/banners; acá solo passthrough. */
   billing: {
     sub: SubscriptionView | null;
@@ -230,36 +234,21 @@ export default function ProfilePanel({
   const initialsPreview = initialsOf(brandName.trim() || displayName);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-8 pb-12">
-      {/* ---------------------------------------------------------------- */}
-      {/* Header: identidad + estado de verificación (R7, derivada de auth) */}
-      {/* ---------------------------------------------------------------- */}
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          {logo.thumbViewUrl ? (
-            <img
-              src={logo.thumbViewUrl}
-              alt="Logo del taller"
-              className="h-11 w-11 rounded-xl border border-gold/30 object-cover"
-            />
-          ) : (
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-gold/30 bg-white/5 text-sm font-bold text-gold-soft">
-              {initialsOf(displayName)}
-            </div>
-          )}
-          <div className="leading-tight">
-            <h1 className="text-lg font-bold text-cream">Perfil del taller</h1>
-            <p className="text-[11px] text-stone-500">Los datos de acá alimentan fichas, visor y enlaces.</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => router.push('/enlaces')}>
-            <Link2 className="size-3.5" /> Mis enlaces
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => router.push('/editor')}>
-            ← Volver al editor
-          </Button>
-        </div>
+    <>
+      <AppHeader
+        baseName={brandName.trim() || displayName || 'Mi taller'}
+        logoThumbUrl={logo.thumbViewUrl}
+        plan={plan}
+      />
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-8 pb-28 lg:pb-12">
+      <header>
+        <p className="text-sm font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+          Tu cuenta
+        </p>
+        <h1 className="mt-1 text-3xl font-semibold text-cream">Perfil del taller</h1>
+        <p className="mt-2 max-w-xl text-base leading-relaxed text-stone-300">
+          Estos datos alimentan tus fichas, el visor y los enlaces que compartís.
+        </p>
       </header>
 
       {/* ---------------------------------------------------------------- */}
@@ -267,10 +256,10 @@ export default function ProfilePanel({
       {/* ---------------------------------------------------------------- */}
       <section className="rounded-xl border border-line bg-panel p-4">
         <div className="flex items-baseline justify-between">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-stone-400">
+          <h2 className="text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
             Perfil configurado
           </h2>
-          <span className="text-sm font-bold text-gold-soft">{pct} %</span>
+          <span className="text-lg font-semibold text-gold-soft">{pct} %</span>
         </div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/5">
           <div
@@ -278,7 +267,7 @@ export default function ProfilePanel({
             style={{ width: `${pct}%` }}
           />
         </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-stone-500">{completionCopy(completeness)}</p>
+        <p className="mt-2 text-base leading-relaxed text-stone-200">{completionCopy(completeness)}</p>
       </section>
 
       {/* ---------------------------------------------------------------- */}
@@ -287,20 +276,14 @@ export default function ProfilePanel({
       {legal.stale && (
         <section
           role="status"
-          className="rounded-xl border border-gold/35 bg-gold/10 px-4 py-3 text-[11px] leading-relaxed text-gold-soft"
+          className="rounded-xl border border-gold/35 bg-gold/10 px-4 py-4 text-base leading-relaxed text-gold-soft"
         >
-          <p className="flex items-center gap-2 text-xs font-bold">
-            <FileText className="h-3.5 w-3.5" aria-hidden /> Documentos legales actualizados
+          <p className="flex items-center gap-2 text-base font-semibold">
+            <FileText className="h-4 w-4" aria-hidden /> Actualizamos los documentos legales
           </p>
-          <p className="mt-1 text-stone-300">
-            Vigentes: Términos v{legal.current.terms} y Privacidad v{legal.current.privacy}. Tu
-            última aceptación registrada:{' '}
-            <span className="font-mono">
-              Términos {legal.accepted.terms ? `v${legal.accepted.terms}` : 'sin registro'} ·
-              Privacidad {legal.accepted.privacy ? `v${legal.accepted.privacy}` : 'sin registro'}
-            </span>
-            . No bloquea tu acceso actual: te pediremos aceptar la versión vigente en el próximo
-            checkout.
+          <p className="mt-1 text-stone-200">
+            Podés leer las versiones vigentes acá. Te vamos a pedir que las aceptes en tu próximo
+            pago; no bloquea tu acceso actual.
           </p>
           <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
             <a
@@ -338,13 +321,12 @@ export default function ProfilePanel({
       <section className="rounded-xl border border-line bg-panel p-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-stone-400">
-              <Camera className="h-3.5 w-3.5" /> Logo del taller
+            <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
+              <Camera className="h-4 w-4" /> Logo del taller
             </h3>
-            <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
-              PNG, JPG o SVG hasta 2 MB. Ajustamos a webp ≤512 px + miniatura 144 (el original
-              nunca se guarda). En el editor lo ves siempre; en fichas y enlaces es white-label
-              de plan <b className="text-gold-soft">PRO</b>.
+            <p className="mt-2 text-base leading-relaxed text-stone-200">
+              PNG, JPG o SVG hasta 2 MB. En el editor lo ves siempre; en fichas y enlaces se muestra
+              con el Plan PRO.
             </p>
           </div>
           <div
@@ -372,10 +354,10 @@ export default function ProfilePanel({
               />
             ) : (
               <div className="flex flex-col items-center gap-1 px-2 text-center">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-gold/30 bg-white/5 text-xs font-bold text-gold-soft">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-gold/30 bg-white/5 text-sm font-bold text-gold-soft">
                   {initialsPreview}
                 </div>
-                <span className="text-[9px] leading-tight text-stone-600">
+                <span className="text-sm leading-tight text-stone-300">
                   Se mostrarán tus iniciales
                 </span>
               </div>
@@ -393,34 +375,33 @@ export default function ProfilePanel({
         <div className="mt-3 flex items-center gap-2">
           <Button
             variant="outline"
-            size="sm"
+            size="md"
             disabled={logoBusy}
             onClick={() => fileInputRef.current?.click()}
           >
             {logo.stored ? 'Reemplazar' : 'Subir'}
           </Button>
           {logo.stored && (
-            <Button variant="ghost" size="sm" disabled={logoBusy} onClick={() => void removeLogo()}>
-              <ImageOff className="h-3.5 w-3.5" /> Quitar
+            <Button variant="ghost" size="md" disabled={logoBusy} onClick={() => void removeLogo()}>
+              <ImageOff className="h-4 w-4" /> Quitar
             </Button>
           )}
           {flash.logo && (
-            <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
-              <Check className="h-3 w-3" /> Actualizado ✓
+            <span className="inline-flex items-center gap-1.5 text-base text-emerald-300">
+              <Check className="h-4 w-4" /> Actualizado
             </span>
           )}
         </div>
-        {logoError && <p className="mt-2 text-[11px] text-amber-300">{logoError}</p>}
+        {logoError && <FieldFooter error={logoError} />}
       </section>
 
       {/* Nombre comercial (R3: prefilled con el derivado) ------------------ */}
       <section className="rounded-xl border border-line bg-panel p-4">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400">
+        <h3 className="text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
           Nombre comercial
         </h3>
-        <p className="mt-1 text-[11px] text-stone-500">
-          Se imprime en fichas y enlaces. Tu derivado de registro es{' '}
-          <b className="text-stone-300">{displayName || 'MI TALLER'}</b> y queda como fallback.
+        <p className="mt-2 text-base text-stone-200">
+          Se imprime en fichas y enlaces. Si lo dejás vacío, usamos el nombre de tu cuenta.
         </p>
         <div className="mt-3 flex items-center gap-2">
           <Input
@@ -431,7 +412,7 @@ export default function ProfilePanel({
           />
           <Button
             variant="outline"
-            size="sm"
+            size="md"
             disabled={brandName.trim() === initial.brandName}
             onClick={() =>
               void saveField('brandName', { brand_name: brandName.trim() || null })
@@ -445,17 +426,17 @@ export default function ProfilePanel({
 
       {/* WhatsApp (E.164, prefijo +54 default) ----------------------------- */}
       <section className="rounded-xl border border-line bg-panel p-4">
-        <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-stone-400">
-          <Phone className="h-3.5 w-3.5" /> WhatsApp
+        <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
+          <Phone className="h-4 w-4" /> WhatsApp
         </h3>
-        <p className="mt-1 text-[11px] text-stone-500">
-          Así llega la CTA de aprobación en fichas y visor (10–15 dígitos totales con prefijo).
+        <p className="mt-2 text-base text-stone-200">
+          Tus clientes te contactan desde la ficha con este número.
         </p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <select
             value={waPrefix}
             onChange={(e) => setWaPrefix(e.target.value)}
-            className="h-10 rounded-lg border border-white/10 bg-black/30 px-2 text-sm text-cream outline-none focus:border-gold/60 sm:w-52"
+            className="h-11 rounded-lg border border-white/10 bg-black/30 px-3 text-base text-cream outline-none focus:border-gold/60 sm:w-52"
           >
             {prefixOptions.map(({ code, label }) => (
               <option key={code} value={code}>
@@ -474,7 +455,7 @@ export default function ProfilePanel({
           />
           <Button
             variant="outline"
-            size="sm"
+            size="md"
             disabled={!whatsappE164 || whatsappE164 === initial.whatsappE164}
             onClick={() =>
               whatsappE164 && void saveField('whatsapp', { whatsapp_e164: whatsappE164 })
@@ -484,8 +465,8 @@ export default function ProfilePanel({
           </Button>
         </div>
         {whatsappInvalid && (
-          <p className="mt-2 text-[11px] text-amber-300">
-            Faltan dígitos / prefijo incorrecto — no se guarda el valor inválido.
+          <p className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-base text-amber-100">
+            Revisá el prefijo y la cantidad de dígitos. No guardamos un número inválido.
           </p>
         )}
         <FieldFooter flash={flash.whatsapp} error={fieldError.whatsapp} />
@@ -493,11 +474,11 @@ export default function ProfilePanel({
 
       {/* Instagram (normaliza a minúsculas sin @) -------------------------- */}
       <section className="rounded-xl border border-line bg-panel p-4">
-        <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-stone-400">
-          <AtSign className="h-3.5 w-3.5" /> Instagram
+        <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
+          <AtSign className="h-4 w-4" /> Instagram
         </h3>
-        <p className="mt-1 text-[11px] text-stone-500">
-          Se etiqueta en la ficha. Si falta, la fila sale oculta (R3).
+        <p className="mt-2 text-base text-stone-200">
+          Aparece en la ficha cuando lo completás.
         </p>
         <div className="mt-3 flex items-center gap-2">
           <Input
@@ -510,7 +491,7 @@ export default function ProfilePanel({
           />
           <Button
             variant="outline"
-            size="sm"
+            size="md"
             disabled={instagramInvalid || instagram === initial.instagramHandle}
             onClick={() => void saveField('instagram', { instagram_handle: instagram })}
           >
@@ -518,8 +499,8 @@ export default function ProfilePanel({
           </Button>
         </div>
         {instagramInvalid && (
-          <p className="mt-2 text-[11px] text-amber-300">
-            Caracteres no permitidos — usa letras, números, puntos y guion bajo.
+          <p className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-base text-amber-100">
+            Usá letras, números, puntos y guion bajo.
           </p>
         )}
         <FieldFooter flash={flash.instagram} error={fieldError.instagram} />
@@ -527,11 +508,11 @@ export default function ProfilePanel({
 
       {/* Ubicación (R2: SOLO perfil interno) -------------------------------- */}
       <section className="rounded-xl border border-line bg-panel p-4">
-        <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-stone-400">
-          <MapPin className="h-3.5 w-3.5" /> Ubicación
+        <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
+          <MapPin className="h-4 w-4" /> Ubicación
         </h3>
-        <p className="mt-1 text-[11px] text-stone-500">
-          <b className="text-stone-300">Solo para tu perfil</b> — ningún output la imprime.
+        <p className="mt-2 text-base text-stone-200">
+          Solo visible para vos. No se muestra en fichas ni enlaces.
         </p>
         <div className="mt-3 flex items-center gap-2">
           <Input
@@ -542,7 +523,7 @@ export default function ProfilePanel({
           />
           <Button
             variant="outline"
-            size="sm"
+            size="md"
             disabled={location.trim() === initial.location}
             onClick={() => void saveField('location', { location: location.trim() || null })}
           >
@@ -553,14 +534,14 @@ export default function ProfilePanel({
       </section>
 
       {/* Email verificado (R7): derivado de auth, info de pago en 8–10 ----- */}
-      <section className="flex items-center gap-2 rounded-xl border border-line bg-panel px-4 py-3 text-[11px] text-stone-400">
-        <Mail className="h-3.5 w-3.5 text-stone-500" />
+      <section className="flex items-center gap-2.5 rounded-xl border border-line bg-panel px-4 py-3.5 text-base text-stone-200">
+        <Mail className="h-5 w-5 text-stone-400" />
         {emailVerified ? (
-          <span className="inline-flex items-center gap-1.5 text-emerald-400">
-            <BadgeCheck className="h-3.5 w-3.5" /> Email verificado.
+          <span className="inline-flex items-center gap-1.5 text-emerald-300">
+            <BadgeCheck className="h-5 w-5" /> Email verificado.
           </span>
         ) : (
-          <span>Sin verificar — se exige recién cuando pagás un plan PRO (R7).</span>
+          <span>Sin verificar. Te lo pediremos al contratar PRO.</span>
         )}
       </section>
 
@@ -573,23 +554,23 @@ export default function ProfilePanel({
       >
         <h3
           id="derechos-consumidor"
-          className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gold-soft"
+          className="flex items-center gap-2 text-base font-bold uppercase tracking-wider text-gold-soft"
         >
-          <Scale className="h-3.5 w-3.5" aria-hidden /> Tus derechos
+          <Scale className="h-4 w-4" aria-hidden /> Tus derechos
         </h3>
-        <p className="mt-1 text-[11px] leading-relaxed text-stone-400">
+        <p className="mt-2 text-base leading-relaxed text-stone-200">
           Sin login, sin justificar el motivo y sin llamadas obligatorias. Atención electrónica:{' '}
-          {legal.hours}, con un mínimo de 8 horas por día hábil.
+          {legal.hours}.
         </p>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <a
             href={LEGAL_LINKS.withdrawal}
             className="rounded-lg border border-line bg-black/20 px-3 py-2.5 transition hover:border-gold/50 hover:bg-gold/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
           >
-            <span className="flex items-center gap-1.5 text-[11px] font-bold text-stone-200">
-              <RefreshCw className="h-3.5 w-3.5 text-gold-soft" aria-hidden /> Arrepentimiento
+            <span className="flex items-center gap-1.5 text-base font-semibold text-stone-100">
+              <RefreshCw className="h-4 w-4 text-gold-soft" aria-hidden /> Arrepentimiento
             </span>
-            <span className="mt-1 block text-[10px] leading-relaxed text-stone-500">
+            <span className="mt-1 block text-base leading-relaxed text-stone-200">
               10 días corridos, reembolso del ciclo completo.
             </span>
           </a>
@@ -597,10 +578,10 @@ export default function ProfilePanel({
             href={LEGAL_LINKS.cancellation}
             className="rounded-lg border border-line bg-black/20 px-3 py-2.5 transition hover:border-gold/50 hover:bg-gold/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
           >
-            <span className="flex items-center gap-1.5 text-[11px] font-bold text-stone-200">
-              <UserMinus className="h-3.5 w-3.5 text-gold-soft" aria-hidden /> Baja de servicio
+            <span className="flex items-center gap-1.5 text-base font-semibold text-stone-100">
+              <UserMinus className="h-4 w-4 text-gold-soft" aria-hidden /> Baja de servicio
             </span>
-            <span className="mt-1 block text-[10px] leading-relaxed text-stone-500">
+            <span className="mt-1 block text-base leading-relaxed text-stone-200">
               Cancela el débito; el acceso sigue hasta el fin del ciclo pago.
             </span>
           </a>
@@ -608,15 +589,15 @@ export default function ProfilePanel({
             href={LEGAL_LINKS.privacyRights}
             className="rounded-lg border border-line bg-black/20 px-3 py-2.5 transition hover:border-gold/50 hover:bg-gold/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
           >
-            <span className="flex items-center gap-1.5 text-[11px] font-bold text-stone-200">
-              <ShieldCheck className="h-3.5 w-3.5 text-gold-soft" aria-hidden /> Datos personales
+            <span className="flex items-center gap-1.5 text-base font-semibold text-stone-100">
+              <ShieldCheck className="h-4 w-4 text-gold-soft" aria-hidden /> Datos personales
             </span>
-            <span className="mt-1 block text-[10px] leading-relaxed text-stone-500">
+            <span className="mt-1 block text-base leading-relaxed text-stone-200">
               Acceso, rectificación, supresión u oposición en 5 días hábiles.
             </span>
           </a>
         </div>
-        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] leading-relaxed text-stone-500">
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-base leading-relaxed text-stone-200">
           <a
             href={LEGAL_LINKS.terms}
             className="underline decoration-gold/40 underline-offset-2 hover:text-gold-soft"
@@ -637,7 +618,7 @@ export default function ProfilePanel({
             Eliminar mi cuenta
           </button>
         </p>
-        <p className="mt-1 text-[10px] leading-relaxed text-stone-500">
+        <p className="mt-2 text-base leading-relaxed text-stone-300">
           También podés reclamar ante la{' '}
           <a
             href={LEGAL_LINKS.consumerDefense}
@@ -666,25 +647,27 @@ export default function ProfilePanel({
       <section className="rounded-xl border border-rose-500/20 bg-panel p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="leading-tight">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-rose-200">
+            <h3 className="text-sm font-semibold uppercase tracking-[.14em] text-rose-200">
               Zona de peligro
             </h3>
-            <p className="mt-1 text-[11px] text-stone-500">
-              Eliminar cuenta borra proyectos y diseños al instante; la fila queda 30 días
-              restaurable por soporte desde este email.
+            <p className="mt-2 text-base leading-relaxed text-stone-200">
+              Eliminar la cuenta borra tus proyectos y diseños. Podés pedir la restauración por
+              soporte durante los próximos 30 días.
             </p>
           </div>
           <Button
             variant="ghost"
-            size="sm"
+            size="md"
             onClick={() => setDangerOpen(true)}
             className="shrink-0 text-rose-300 hover:bg-rose-500/10"
           >
-            <Trash2 className="h-3.5 w-3.5" /> Eliminar cuenta
+            <Trash2 className="h-4 w-4" /> Eliminar cuenta
           </Button>
         </div>
         {fieldError.delete && (
-          <p className="mt-2 text-[11px] text-amber-300">{fieldError.delete}</p>
+          <p className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-base text-amber-100">
+            {fieldError.delete}
+          </p>
         )}
       </section>
 
@@ -697,16 +680,28 @@ export default function ProfilePanel({
 
       {/* Posición 12 (R13.2): footer legal con los dos botones. */}
       <LegalFooter variant="compact" className="mt-2 rounded-xl border border-line" />
-    </div>
+      </div>
+    </>
   );
 }
 
 function FieldFooter({ flash, error }: { flash?: boolean; error?: string | null }) {
-  if (error) return <p className="mt-2 text-[11px] text-amber-300">{error}</p>;
+  if (error)
+    return (
+      <p
+        role="alert"
+        className="mt-2 inline-flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-base text-amber-100"
+      >
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden /> {error}
+      </p>
+    );
   if (flash)
     return (
-      <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-emerald-400">
-        <Check className="h-3 w-3" /> Guardado ✓
+      <p
+        role="status"
+        className="mt-2 inline-flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-base text-emerald-200"
+      >
+        <Check className="h-5 w-5" aria-hidden /> Guardado
       </p>
     );
   return null;

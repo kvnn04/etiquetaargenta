@@ -17,7 +17,7 @@ export default function PublicLinkNotFound() {
           El enlace puede estar mal escrito o la propuesta fue quitada. Pedile al taller el enlace
           correcto de tu mate personalizado.
         </p>
-        <p className="text-[10px] font-bold uppercase tracking-widest text-stone-600">
+        <p className="text-[11px] font-semibold uppercase tracking-widest text-stone-500">
           MOCAP 3D · Mate Personalizado
         </p>
       </div>

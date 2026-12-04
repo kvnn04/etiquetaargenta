@@ -99,7 +99,7 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
         }
         // Supabase pide confirmación de email (config del proyecto):
         // la regla de producto es "fricción cero" (confirm OFF salvo al pagar).
-        setNotice('Cuenta creada. Si tu proyecto exige confirmación, revisá tu correo.');
+        setNotice('Cuenta creada. Te enviamos un correo para confirmar tu email.');
         return;
       }
 
@@ -157,14 +157,17 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
             </span>
           </div>
           <div className="max-w-lg">
-            <h1 className="text-3xl font-bold leading-tight text-cream">
+            <h1 className="font-display text-4xl leading-[1.1] text-cream">
               Tu taller, mostrando mates personalizados en minutos.
             </h1>
-            <p className="mt-4 text-sm leading-relaxed text-stone-400">{VALUE_PROP}</p>
+            <p className="mt-5 max-w-md text-sm leading-relaxed text-stone-400">{VALUE_PROP}</p>
+            <div className="mt-8 h-px w-16 bg-gold/40" />
+            <p className="mt-5 text-xs leading-relaxed text-stone-500">
+              Diseñá, compartí una propuesta interactiva y cerrá la venta por WhatsApp.
+            </p>
           </div>
-          <p className="text-[11px] text-stone-600">
-            Proyecto según <span className="font-mono text-stone-500">simulador_Mates/</span> — MVP
-            paquete de 9 specs.
+          <p className="text-[11px] text-stone-500">
+            Hecho para talleres que venden por WhatsApp.
           </p>
         </div>
       </section>
@@ -188,13 +191,15 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
             </div>
           )}
 
-          <div className="mb-6 flex items-start gap-2 rounded-xl border border-gold/25 bg-white/[.03] p-3">
+          <div className="mb-6 flex items-start gap-2 rounded-xl border border-gold/25 bg-white/[.03] p-3 lg:hidden">
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-gold-soft" />
             <p className="text-xs leading-relaxed text-stone-300">{VALUE_PROP}</p>
           </div>
 
-          <h2 className="text-xl font-bold text-cream">{copy.heading}</h2>
-          <p className="mt-1 text-xs text-stone-500">Son dos campos. Nada más.</p>
+          <h2 className="text-2xl font-semibold text-cream">{copy.heading}</h2>
+          <p className="mt-1.5 text-sm text-stone-400">
+            Entrá con Google o tu email. Sin tarjeta.
+          </p>
 
           <div className="mt-5">
             <Button
@@ -211,7 +216,7 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
             </Button>
           </div>
 
-          <div className="my-5 flex items-center gap-3 text-[10px] uppercase tracking-widest text-stone-600">
+          <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-[.18em] text-stone-500">
             <span className="h-px flex-1 bg-white/10" />
             o con tu email
             <span className="h-px flex-1 bg-white/10" />
@@ -240,7 +245,7 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
                 <div className="mt-1.5 flex items-center justify-between">
                   <button
                     type="button"
-                    className="text-[11px] text-stone-500 transition hover:text-gold-soft"
+                    className="text-xs text-stone-400 transition hover:text-gold-soft"
                     onClick={() => setMode('recover')}
                   >
                     ¿Olvidaste tu contraseña?
@@ -266,7 +271,7 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-xs text-stone-500">
+          <p className="mt-6 text-center text-sm text-stone-400">
             {mode === 'signup' ? '¿Ya tenés cuenta?' : '¿Primera vez por acá?'}{' '}
             <button
               type="button"
@@ -280,8 +285,8 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
             </button>
           </p>
 
-          <p className="mt-8 text-center text-[10px] leading-relaxed text-stone-700">
-            El Plan FREE no requiere tarjeta. El Plan PRO se contrata dentro del editor y exige
+          <p className="mt-8 text-center text-[11px] leading-relaxed text-stone-500">
+            El Plan demo no requiere tarjeta. El Plan PRO se contrata dentro del editor y exige
             aceptar los Términos y la Política de Privacidad vigentes.
           </p>
         </div>

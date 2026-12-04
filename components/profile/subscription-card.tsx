@@ -411,7 +411,7 @@ export default function SubscriptionCard({
     } catch {
       setCancel({
         kind: 'error',
-        message: 'No pudimos conectar con el servidor. Probá de nuevo.',
+        message: 'No pudimos conectar. Probá de nuevo.',
       });
     }
   }
@@ -425,15 +425,13 @@ export default function SubscriptionCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-stone-400">
-            Plan PRO
-          </h2>
-          <p className="mt-1 text-[11px] text-stone-500">
-            Tu ciclo de cobro: débito automático de tarjeta. Podés cancelar cuando quieras
-            desde acá.
+          <h2 className="text-lg font-semibold text-cream">Plan PRO</h2>
+          <p className="mt-1.5 text-base leading-relaxed text-stone-200">
+            Tu ciclo de cobro: débito automático de tarjeta. Podés cancelar cuando quieras desde
+            acá.
           </p>
         </div>
-        <span className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${badge.className}`}>
+        <span className={`shrink-0 rounded-md border px-2.5 py-1 text-sm font-semibold uppercase tracking-wide ${badge.className}`}>
           {badge.label}
         </span>
       </div>
@@ -442,25 +440,25 @@ export default function SubscriptionCard({
       {/* Retorno del Checkout Pro (§4): banner inline honesto            */}
       {/* -------------------------------------------------------------- */}
       {pago === 'success' && planPro && (
-        <p className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[12px] font-semibold text-emerald-300">
-          ¡Plan PRO activo! 🎉 — todas tus pestañas ya están desbloqueadas.
+        <p className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-3 text-base font-semibold text-emerald-200">
+          Plan PRO activo. Todas las funciones están disponibles.
         </p>
       )}
       {pago === 'failure' && (
-        <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[12px] text-rose-200">
-          El pago no se completó — podés reintentarlo desde el editor (candado 🔒) cuando quieras.
+        <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-3 text-base text-rose-100">
+          El pago no se completó. Podés reintentarlo desde el editor cuando quieras.
         </p>
       )}
       {pago === 'pending' && (
-        <p className="mt-3 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-[12px] text-stone-300">
-          El pago quedó <b>en proceso</b>: si se aprueba, tu plan se activa solo (banner en todas
-          las pestañas) y recibís la constancia en PDF por email.
+        <p className="mt-3 rounded-lg border border-white/10 bg-black/30 px-3.5 py-3 text-base text-stone-200">
+          El pago quedó <b>en proceso</b>. Si se aprueba, tu plan se activa solo y recibís la
+          constancia por email.
         </p>
       )}
 
       {/* Posición 13 (R11.5/Q2): parcial no baja el plan. */}
       {partialRefund && (
-        <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-200">
+        <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-base text-amber-100">
           Registramos un reembolso parcial. Tu plan sigue activo hasta el fin del ciclo.
         </p>
       )}
@@ -473,7 +471,7 @@ export default function SubscriptionCard({
         <div
           aria-live="polite"
           className={cn(
-            'mt-3 rounded-lg border px-3 py-2',
+            'mt-3 rounded-lg border px-3.5 py-3',
             verify.kind === 'found' && verify.plan === 'pro'
               ? 'border-emerald-500/30 bg-emerald-500/10'
               : verify.kind === 'found' ||
@@ -487,7 +485,7 @@ export default function SubscriptionCard({
         >
           <p
             className={cn(
-              'text-[12px]',
+              'text-base',
               verify.kind === 'found' && verify.plan === 'pro'
                 ? 'text-emerald-200'
                 : verify.kind === 'error'
@@ -541,7 +539,7 @@ export default function SubscriptionCard({
                 href={verify.receiptUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] text-gold-soft underline"
+                className="inline-flex items-center gap-1.5 text-base text-gold-soft underline"
               >
                 <ExternalLink className="h-3 w-3" /> Ver constancia
               </a>
@@ -568,17 +566,13 @@ export default function SubscriptionCard({
                   <ExternalLink className="h-3 w-3" /> WhatsApp
                 </a>
               ) : null}
-              {!support.email && !support.whatsapp && (
-                <span className="text-[10px] text-stone-500">
-                  Soporte: configurá NEXT_PUBLIC_SUPPORT_EMAIL / NEXT_PUBLIC_SUPPORT_WHATSAPP.
-                </span>
-              )}
-              <span className="text-[10px] text-stone-500">Respondemos en menos de 24 h.</span>
+              {!support.email && !support.whatsapp && null}
+              <span className="text-base text-stone-300">Respondemos en menos de 24 h.</span>
             </div>
           )}
 
           {lastSyncedAtMs != null && (
-            <p className="mt-1 text-[10px] text-stone-500">
+            <p className="mt-1.5 text-base text-stone-300">
               Última verificación: {formatDateAR(lastSyncedAtMs) ?? '—'}
             </p>
           )}
@@ -617,23 +611,23 @@ export default function SubscriptionCard({
       )}
 
       {frozenText && anchorDay && sub?.status !== 'sin_suscripcion' && (
-        <dl className="mt-3 grid grid-cols-2 gap-3 text-[12px]">
-          <div className="rounded-lg bg-black/30 px-3 py-2">
-            <dt className="text-[10px] uppercase tracking-wider text-stone-500">Precio de tu alta</dt>
+        <dl className="mt-3 grid grid-cols-2 gap-3 text-base">
+          <div className="rounded-lg bg-black/30 px-3 py-2.5">
+            <dt className="text-sm uppercase tracking-[.1em] text-stone-400">Precio de tu alta</dt>
             <dd className="mt-0.5 font-semibold text-cream">
               {formatArs(sub?.priceFrozen ?? 0, sub?.currency ?? 'ARS')}
-              <span className="text-stone-500"> / mes</span>
+              <span className="text-stone-400"> / mes</span>
             </dd>
-            <dd className="text-[10px] text-stone-500">congelado — no sube mientras sigas suscripto (R4)</dd>
+            <dd className="text-base text-stone-400">congelado: no sube mientras sigas suscripto</dd>
           </div>
-          <div className="rounded-lg bg-black/30 px-3 py-2">
-            <dt className="text-[10px] uppercase tracking-wider text-stone-500">
+          <div className="rounded-lg bg-black/30 px-3 py-2.5">
+            <dt className="text-sm uppercase tracking-[.1em] text-stone-400">
               {planPro || planGrace ? 'Próximo cobro' : 'Próxima fecha del ciclo'}
             </dt>
             <dd className="mt-0.5 font-semibold text-cream">
               {nextChargeMs ? formatDateAR(nextChargeMs) : '—'}
             </dd>
-            <dd className="text-[10px] text-stone-500">
+            <dd className="text-base text-stone-400">
               débito el día <b>{anchorDay}</b> de cada mes
             </dd>
           </div>
@@ -641,17 +635,16 @@ export default function SubscriptionCard({
       )}
 
       {planPro && sub?.status === 'programada_cierre' && sub.periodEndMs != null && (
-        <p className="mt-3 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-[11px] text-sky-200">
-          Cierre programado: tus candados vuelven el <b>{formatDateAR(sub.periodEndMs)}</b>. Sin
-          cobros extra — podés reactivarte cuando quieras desde este centro.
+        <p className="mt-3 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3.5 py-3 text-base leading-relaxed text-sky-100">
+          Tu plan vuelve al Plan demo el <b>{formatDateAR(sub.periodEndMs)}</b>. Sin cobros extra:
+          podés reactivarlo cuando quieras desde acá.
         </p>
       )}
       {planGrace && sub?.graceExpiresMs != null && (
-        <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2">
-          <p className="text-[11px] text-amber-200">
-            <b>Cuenta regresiva:</b> {graceDaysLeft(sub.graceExpiresMs, nowMs)} día(s) de gracia
-            restantes (vence {formatDateAR(sub.graceExpiresMs)}). Actualizá la tarjeta y tu PRO
-            vuelve al instante.
+        <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-3">
+          <p className="text-base leading-relaxed text-amber-100">
+            <b>Te quedan {graceDaysLeft(sub.graceExpiresMs, nowMs)} día(s) de gracia</b> (vence{' '}
+            {formatDateAR(sub.graceExpiresMs)}). Actualizá la tarjeta y tu PRO vuelve al instante.
           </p>
           <div className="mt-2">
             <PortalButton label="Actualizar tarjeta en Mercado Pago" />
@@ -662,19 +655,19 @@ export default function SubscriptionCard({
       {/* -------------------------------------------------------------- */}
       {/* Historial (privado por RLS) + constancia MP (R6)               */}
       {/* -------------------------------------------------------------- */}
-      <h3 className="mt-4 text-[10px] font-bold uppercase tracking-wider text-stone-500">
+      <h3 className="mt-5 text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
         Historial de pagos
       </h3>
       {payments.length === 0 ? (
-        <p className="mt-2 text-[11px] text-stone-500">
+        <p className="mt-2 text-base leading-relaxed text-stone-300">
           Todavía no hay cobros registrados. Tras cada débito aparece acá con su constancia en
-          PDF y, si Mercado Pago la devuelve, también la constancia de MP. La factura ARCA se
-          emite a mano a pedido del suscriptor (R6).
+          PDF y, si Mercado Pago la devuelve, también la constancia del pago. La factura ARCA se
+          emite a pedido tuyo.
         </p>
       ) : (
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full text-left text-[11px]">
-            <thead className="text-stone-500">
+          <table className="w-full text-left text-base">
+            <thead className="text-stone-300">
               <tr className="border-b border-line/50">
                 <th className="py-1.5 pr-3 font-medium">Fecha</th>
                 <th className="py-1.5 pr-3 font-medium">Monto</th>
@@ -688,12 +681,12 @@ export default function SubscriptionCard({
                 const refunded =
                   p.status === 'refunded' || p.status === 'partially_refunded';
                 return (
-                  <tr key={p.id} className="border-b border-line/30 text-stone-300">
-                    <td className="py-1.5 pr-3 font-mono">{formatDateAR(p.occurredMs)}</td>
+                  <tr key={p.id} className="border-b border-line/30 text-stone-200">
+                    <td className="py-1.5 pr-3 tabular-nums">{formatDateAR(p.occurredMs)}</td>
                     <td className="py-1.5 pr-3">
                       <div>{formatArs(p.amount) ?? '—'}</div>
                       {refunded && p.refundedAmount > 0 && (
-                        <div className="text-[10px] text-amber-300">
+                        <div className="text-base text-amber-200">
                           devuelto {formatArs(p.refundedAmount) ?? '—'}
                         </div>
                       )}
@@ -718,11 +711,11 @@ export default function SubscriptionCard({
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-stone-400 underline"
                           >
-                            <ExternalLink className="h-3 w-3" /> MP
+                            <ExternalLink className="h-3 w-3" /> Mercado Pago
                           </a>
                         )}
                         {p.status === 'rejected' && !p.receiptUrl && (
-                          <span className="text-stone-600">—</span>
+                          <span className="text-stone-500">—</span>
                         )}
                       </div>
                     </td>
@@ -744,22 +737,22 @@ export default function SubscriptionCard({
           aria-labelledby="cancel-sub-title"
           aria-describedby="cancel-sub-desc"
         >
-          <p id="cancel-sub-title" className="text-[12px] font-bold text-rose-200">
+          <p id="cancel-sub-title" className="text-base font-bold text-rose-100">
             ¿Estás seguro de que querés cancelar?
           </p>
-          <p id="cancel-sub-desc" className="mt-1 text-[11px] leading-relaxed text-stone-300">
+          <p id="cancel-sub-desc" className="mt-1.5 text-base leading-relaxed text-stone-200">
             Cancelamos el débito automático y no se generan más cobros. La baja opera al final
             del ciclo ya pago: seguís con PRO hasta{' '}
             {cancelAccessUntilMs ? (
-              <b className="text-stone-300">{formatDateAR(cancelAccessUntilMs)}</b>
+              <b className="text-stone-100">{formatDateAR(cancelAccessUntilMs)}</b>
             ) : (
               'el fin del ciclo ya pagado'
             )}{' '}
-            y después tu cuenta vuelve a FREE sin perder proyectos, assets ni links.
+            y después tu cuenta vuelve al Plan demo sin perder proyectos, diseños ni enlaces.
           </p>
-          <p className="mt-2 rounded-lg border border-white/10 bg-black/20 px-2.5 py-2 text-[10px] leading-relaxed text-stone-400">
+          <p className="mt-2 rounded-lg border border-white/10 bg-black/20 px-3 py-2.5 text-base leading-relaxed text-stone-300">
             La baja desde acá no genera reembolsos. El reembolso total solo corresponde al{' '}
-            <b className="text-stone-300">Botón de Arrepentimiento</b> dentro de los 10 días
+            <b className="text-stone-100">Botón de Arrepentimiento</b> dentro de los 10 días
             corridos desde el pago.
           </p>
 
@@ -783,7 +776,7 @@ export default function SubscriptionCard({
               Volver
             </Button>
             {cancel.kind === 'sending' && (
-              <span className="text-[10px] text-stone-400">Cancelando el débito…</span>
+              <span className="text-base text-stone-300">Cancelando el débito…</span>
             )}
           </div>
         </div>
@@ -791,7 +784,7 @@ export default function SubscriptionCard({
 
       {cancel.kind === 'error' && (
         <div
-          className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200"
+          className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-3 text-base text-rose-100"
           role="alert"
         >
           <p>{cancel.message}</p>
@@ -807,7 +800,7 @@ export default function SubscriptionCard({
 
       {cancel.kind === 'done' && sub?.status !== 'programada_cierre' && (
         <div
-          className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200"
+          className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-3 text-base text-emerald-100"
           role="status"
         >
           {cancel.warning === 'LOCAL_SYNC_PENDING' ? (
@@ -825,7 +818,7 @@ export default function SubscriptionCard({
           ) : cancel.periodEndMs ? (
             <>
               Listo: no se generan más cobros. Seguís con PRO hasta el{' '}
-              <b>{formatDateAR(cancel.periodEndMs)}</b> y después tu cuenta vuelve a FREE.
+              <b>{formatDateAR(cancel.periodEndMs)}</b> y después tu cuenta vuelve al Plan demo.
             </>
           ) : (
             <>Listo: no se generan más cobros sobre esta suscripción.</>
@@ -848,15 +841,13 @@ export default function SubscriptionCard({
             Cancelar suscripción
           </Button>
         )}
-        {planPro && (
-          <p className="text-[10px] text-stone-500">
-            {sub?.preapprovalId ? 'Suscripción MP ' + sub.preapprovalId.slice(-8) : null}
-          </p>
+        {planPro && sub?.preapprovalId && (
+          <p className="text-base text-stone-300">Suscripción de Mercado Pago activa.</p>
         )}
       </div>
 
       {(planPro || canCancel) && (
-        <p className="mt-2 text-[10px] leading-relaxed text-stone-500">
+        <p className="mt-2 text-base leading-relaxed text-stone-300">
           Si tenés algún problema, también podés gestionarlo desde{' '}
           <a
             href={MERCADOPAGO_PORTAL_URL}
@@ -878,41 +869,41 @@ function statusMessage(sub: SubscriptionView | null, hasPayments: boolean, nowMs
   if (sub?.status === 'revocada') {
     if (sub.closureReason === 'chargeback') {
       return (
-        <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+        <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-3 text-base leading-relaxed text-rose-100">
           Se inició un contracargo sobre tu pago. El acceso PRO está suspendido mientras se
-          resuelve. Tus proyectos, assets y links siguen guardados.
+          resuelve. Tus proyectos, diseños y enlaces siguen guardados.
         </p>
       );
     }
     if (sub.closureReason === 'refund') {
       return (
-        <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
-          Reembolsamos tu último pago. El plan PRO quedó inactivo; tus proyectos y links siguen
+        <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-base leading-relaxed text-amber-100">
+          Reembolsamos tu último pago. El plan PRO quedó inactivo; tus proyectos y enlaces siguen
           guardados.
         </p>
       );
     }
     return (
-      <p className="mt-3 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-[11px] text-stone-300">
-        Tu suscripción quedó cerrada. Tus proyectos, assets y links siguen guardados: podés
-        reactivar PRO cuando quieras con un checkout nuevo.
+      <p className="mt-3 rounded-lg border border-white/10 bg-black/30 px-3.5 py-3 text-base leading-relaxed text-stone-200">
+        Tu suscripción quedó cerrada. Tus proyectos, diseños y enlaces siguen guardados: podés
+        reactivar PRO cuando quieras con un pago nuevo.
       </p>
     );
   }
   if (!sub || sub.status === 'inactiva' || sub.status === 'sin_suscripcion') {
     return (
-      <p className="mt-3 text-[11px] text-stone-500">
+      <p className="mt-3 rounded-lg border border-white/10 bg-black/25 px-3.5 py-3 text-base leading-relaxed text-stone-200">
         {hasPayments
-          ? 'No hay suscripción activa: tus proyectos, assets y links siguen guardados — podés activar PRO cuando quieras al precio vigente (R4).'
-          : 'Sin suscripción activa. Desbloqueá PRO desde el editor: tocá cualquier candado 🔒 y abrí el paywall.'}
+          ? 'No hay suscripción activa: tus proyectos, diseños y enlaces siguen guardados. Podés activar PRO cuando quieras al precio vigente.'
+          : 'Sin suscripción activa. Activá PRO desde el editor cuando quieras.'}
       </p>
     );
   }
   if (sub.status === 'gracia' && sub.graceExpiresMs != null && nowMs >= sub.graceExpiresMs) {
     return (
-      <p className="mt-3 text-[11px] text-amber-300">
-        La ventana de gracia ya venció: cuando la reconciliación corra, los candados reaparecen y
-        tu cuenta vuelve a FREE (proyectos, assets y links se conservan).
+      <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-base leading-relaxed text-amber-100">
+        La ventana de gracia ya venció: cuando termine la revisión, el plan vuelve al Plan demo
+        (proyectos, diseños y enlaces se conservan).
       </p>
     );
   }

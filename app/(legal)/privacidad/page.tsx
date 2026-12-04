@@ -32,7 +32,7 @@ export default async function PrivacyPage() {
   return (
     <article className="legal-prose">
       <header>
-        <p className="text-[10px] font-bold uppercase tracking-[.24em] text-gold-soft">Legal</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-gold-soft">Legal</p>
         <h1 className="mt-1 text-2xl font-bold text-cream sm:text-3xl">Política de Privacidad</h1>
         <LegalMeta document="privacy" />
         <p className="mt-4 text-xs leading-relaxed text-stone-400">
@@ -139,7 +139,7 @@ export default async function PrivacyPage() {
         Algunos proveedores pueden alojar datos fuera de Argentina (por ejemplo, Estados Unidos o
         la Unión Europea). En esos casos se aplican las garantías contractuales del proveedor y los
         estándares de la AAIP para transferencias internacionales. Los enlaces comerciales que
-        publicás son visibles para quien tenga el link: no incluyas en ellos datos que no quieras
+        publicás son visibles para quien tenga el enlace: no incluyas en ellos datos que no quieras
         compartir con tus clientes.
       </p>
 
@@ -152,7 +152,8 @@ export default async function PrivacyPage() {
         <li>
           <strong>Evidencia de aceptación legal:</strong> mientras la relación contractual exista
           y durante los plazos de prescripción aplicables (hasta 5 años), aunque se elimine la
-          cuenta; se guarda con el email en snapshot para poder defender el consentimiento.
+          cuenta; se guarda junto con el email en una copia segura para poder defender el
+          consentimiento.
         </li>
         <li>
           <strong>Solicitudes legales:</strong> hasta 5 años desde su resolución, por trazabilidad
@@ -178,8 +179,8 @@ export default async function PrivacyPage() {
 
       <h2>7. Seguridad</h2>
       <p>
-        La aplicación usa HTTPS, claves de servicio solo del lado servidor, políticas de acceso por
-        fila en la base y verificación de titularidad antes de cancelar una suscripción. Ningún
+        La aplicación usa HTTPS, protege las claves privadas fuera del navegador y aplica controles
+        de acceso a los datos. Verificamos la titularidad antes de cancelar una suscripción. Ningún
         sistema es infalible: si detectamos un incidente que afecte datos personales, lo notificamos
         a la AAIP y a las personas afectadas conforme a la normativa vigente.
       </p>

@@ -38,7 +38,7 @@ export function Field({
           </span>
         )}
       </label>
-      {hint && <p className="mt-0.5 text-[10px] leading-relaxed text-stone-500">{hint}</p>}
+      {hint && <p className="mt-0.5 text-[11px] leading-relaxed text-stone-500">{hint}</p>}
       <div className="mt-1.5">{children}</div>
       {error && (
         <p id={`${id}-error`} className="mt-1 text-[11px] text-red-300">
@@ -134,7 +134,7 @@ export function LegalSuccess({
     >
       <p className="text-xs font-bold uppercase tracking-[.2em] text-emerald-300">{title}</p>
       <div className="mt-3 rounded-xl border border-emerald-500/25 bg-black/30 px-4 py-4 text-center">
-        <p className="text-[10px] uppercase tracking-wider text-stone-500">Tu código de caso</p>
+        <p className="text-[11px] uppercase tracking-wider text-stone-500">Tu código de caso</p>
         <code className="mt-1 block break-all font-mono text-lg font-bold tracking-wide text-cream">
           {code}
         </code>

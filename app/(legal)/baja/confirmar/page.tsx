@@ -31,23 +31,23 @@ export default async function BajaConfirmPage({
     return (
       <article className="legal-prose">
         <header>
-          <p className="text-[10px] font-bold uppercase tracking-[.24em] text-gold-soft">
+          <p className="text-[11px] font-bold uppercase tracking-[.24em] text-gold-soft">
             Confirmación de baja
           </p>
           <h1 className="mt-1 text-2xl font-bold text-cream sm:text-3xl">
-            El link no es válido
+            El enlace no es válido
           </h1>
         </header>
 
         <div className="not-prose rounded-2xl border border-amber-500/35 bg-amber-500/10 p-5 text-xs leading-relaxed text-amber-100/90">
           <p>
-            El link de confirmación no existe, ya se usó o venció. <strong>No se canceló nada.</strong>{' '}
+            El enlace de confirmación no existe, ya se usó o venció. <strong>No se canceló nada.</strong>{' '}
             Podés pedir uno nuevo desde el Botón de Baja con el mismo email: el código se conserva.
           </p>
         </div>
 
         <p>
-          <Link href={LEGAL_LINKS.cancellation}>Pedir un link nuevo</Link> ·{' '}
+          <Link href={LEGAL_LINKS.cancellation}>Pedir un enlace nuevo</Link> ·{' '}
           <Link href={LEGAL_LINKS.terms}>Términos y Condiciones</Link> ·{' '}
           <Link href={LEGAL_LINKS.privacy}>Política de Privacidad</Link>
         </p>
@@ -71,8 +71,8 @@ export default async function BajaConfirmPage({
       <h2 className="mt-8">Qué pasa al confirmar</h2>
       <ul>
         <li>Cancela el débito automático de Mercado Pago y no se generan cobros posteriores.</li>
-        <li>El acceso PRO sigue hasta el fin del ciclo ya pago; después vuelven los límites FREE.</li>
-        <li>Los proyectos, assets, fichas y enlaces se conservan.</li>
+        <li>El acceso PRO sigue hasta el fin del ciclo ya pago; después vuelven los límites del Plan demo.</li>
+        <li>Los proyectos, diseños, fichas y enlaces se conservan.</li>
         <li>
           Si el email informado no coincide con la cuenta suscripta, no cancelamos nada y te
           contactamos para verificarlo.
@@ -80,7 +80,7 @@ export default async function BajaConfirmPage({
       </ul>
 
       <p className="legal-note">
-        Este link es de un solo uso y vence a las 24 horas. Nunca te pedimos tarjeta ni contraseña
+        Este enlace es de un solo uso y vence a las 24 horas. Nunca te pedimos tarjeta ni contraseña
         por email.
       </p>
     </article>

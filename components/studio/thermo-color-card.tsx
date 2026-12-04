@@ -85,16 +85,23 @@ export default function ThermoColorCard() {
   return (
     <div className="rounded-xl border border-line bg-panel p-4 space-y-4">
       <div className="flex items-center gap-2">
-        <Palette className="h-4 w-4 text-gold" />
-        <h2 className="text-sm font-semibold tracking-wide text-cream">Materiales y Acabados</h2>
+        <Palette className="h-4 w-4 text-gold-soft" aria-hidden />
+        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+          Materiales
+        </p>
       </div>
-      <p className="text-[10px] leading-relaxed text-stone-600">
-        Color del cuerpo pintado y acabado del producto. El acero inoxidable se aplica siempre con
-        acabado metálico, sin importar la opción elegida.
-      </p>
+      <div>
+        <h2 className="text-base font-semibold text-cream">Color y terminación</h2>
+        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+          Elegí el color del cuerpo y el acabado del producto. El acero inoxidable se aplica
+          siempre con acabado metálico.
+        </p>
+      </div>
 
       <section className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wider text-stone-400">Color del cuerpo</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+          Color del cuerpo
+        </p>
         <div className="flex flex-wrap gap-2">
           {palette.map((color) => (
             <Swatch
@@ -111,7 +118,7 @@ export default function ThermoColorCard() {
         </div>
         {recent.length > 0 && (
           <div className="space-y-1.5">
-            <p className="text-[9px] font-bold uppercase tracking-wider text-stone-600">
+            <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-500">
               Recientes
             </p>
             <div className="flex flex-wrap gap-2">
@@ -147,7 +154,7 @@ export default function ThermoColorCard() {
             }}
             className="h-8 w-28 rounded-md border border-white/10 bg-black/30 px-2 font-mono text-xs text-stone-100 outline-none transition focus:border-gold/50 focus:ring-1 focus:ring-gold/40"
           />
-          <span className="text-[10px] text-stone-500">{thermoColorName(currentHex, spec)}</span>
+          <span className="text-[11px] text-stone-500">{thermoColorName(currentHex, spec)}</span>
           <button
             type="button"
             title="Volver al color por defecto del producto"
@@ -155,7 +162,7 @@ export default function ThermoColorCard() {
               setBodyColor(defaultColor);
               addRecentColor('body', defaultColor);
             }}
-            className="ml-auto flex items-center gap-1 text-[10px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
+            className="ml-auto flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
           >
             <RotateCcw className="h-3 w-3" />
             Reset
@@ -166,7 +173,7 @@ export default function ThermoColorCard() {
       <hr className="border-line" />
 
       <section className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wider text-stone-400">Acabado</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">Acabado</p>
         <div className="grid grid-cols-3 gap-1.5">
           {THERMO_FINISH_OPTIONS.map((option) => (
             <button
@@ -185,7 +192,7 @@ export default function ThermoColorCard() {
             </button>
           ))}
         </div>
-        <p className="text-[10px] text-stone-600">
+        <p className="text-[11px] text-stone-500">
           Acabado vigente: <span className="text-stone-300">{thermoFinishLabel(finish)}</span>.
         </p>
       </section>

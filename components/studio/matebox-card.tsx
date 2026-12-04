@@ -128,18 +128,22 @@ export default function MateBoxCard() {
   return (
     <div className="rounded-xl border border-line bg-panel p-4 space-y-4">
       <div className="flex items-center gap-2">
-        <Palette className="h-4 w-4 text-gold" />
-        <h2 className="text-sm font-semibold tracking-wide text-cream">Materiales y Acabado</h2>
+        <Palette className="h-4 w-4 text-gold-soft" aria-hidden />
+        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+          Materiales
+        </p>
       </div>
-      <p className="text-[10px] leading-relaxed text-stone-600">
-        Elegí cómo se aplica el diseño sobre la cara frontal, el color del cartón y el de la manija
-        de tela. El grabado se tiñe con el quemado del cartón; el sticker conserva los colores del
-        archivo.
-      </p>
+      <div>
+        <h2 className="text-base font-semibold text-cream">Color y acabado</h2>
+        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+          Elegí el modo de aplicación, el color del cartón y el de la manija. El sticker conserva
+          los colores del archivo.
+        </p>
+      </div>
 
       {/* ─────────────── MODO DE APLICACIÓN ─────────────── */}
       <section className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wider text-stone-400">
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
           Modo de aplicación
         </p>
         <div className="grid grid-cols-2 gap-1.5">
@@ -168,7 +172,7 @@ export default function MateBoxCard() {
             );
           })}
         </div>
-        <p className="text-[10px] leading-relaxed text-stone-600">
+        <p className="text-[11px] leading-relaxed text-stone-500">
           {mateBoxModeDescription(matebox.mode)}
         </p>
       </section>
@@ -177,7 +181,7 @@ export default function MateBoxCard() {
 
       {/* ─────────────── COLOR DEL CARTÓN ─────────────── */}
       <section className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wider text-stone-400">
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
           Color del cartón
         </p>
         <div className="flex flex-wrap gap-2">
@@ -197,12 +201,12 @@ export default function MateBoxCard() {
             label="Color del cartón"
             onChange={setMateBoxBoxColor}
           />
-          <span className="text-[10px] text-stone-500">{mateBoxColorName(boxHex)}</span>
+          <span className="text-[11px] text-stone-500">{mateBoxColorName(boxHex)}</span>
           <button
             type="button"
             title="Volver al Kraft Natural"
             onClick={() => setMateBoxBoxColor(MATEBOX_BOX_COLORS[0]!.hex)}
-            className="ml-auto flex items-center gap-1 text-[10px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
+            className="ml-auto flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
           >
             <RotateCcw className="h-3 w-3" />
             Reset
@@ -214,7 +218,7 @@ export default function MateBoxCard() {
 
       {/* ─────────────── COLOR DE LA MANIJA ─────────────── */}
       <section className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wider text-stone-400">
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
           Color de la manija
         </p>
         <div className="flex flex-wrap gap-2">
@@ -234,12 +238,12 @@ export default function MateBoxCard() {
             label="Color de la manija"
             onChange={setMateBoxHandleColor}
           />
-          <span className="text-[10px] text-stone-500">{mateBoxHandleColorName(handleHex)}</span>
+          <span className="text-[11px] text-stone-500">{mateBoxHandleColorName(handleHex)}</span>
           <button
             type="button"
             title="Volver al negro"
             onClick={() => setMateBoxHandleColor(MATEBOX_HANDLE_COLORS[0]!.hex)}
-            className="ml-auto flex items-center gap-1 text-[10px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
+            className="ml-auto flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
           >
             <RotateCcw className="h-3 w-3" />
             Reset
@@ -252,7 +256,7 @@ export default function MateBoxCard() {
       {/* ─────────────── INTENSIDAD / OPACIDAD ─────────────── */}
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-400">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
             <Flame className="h-3.5 w-3.5 text-gold" />
             {mateBoxModeTitle(matebox.mode)}
           </p>
@@ -268,7 +272,7 @@ export default function MateBoxCard() {
           onChange={(e) => setMateBoxBurn(Number(e.target.value))}
           className="w-full accent-gold"
         />
-        <div className="flex justify-between text-[9px] text-stone-600">
+        <div className="flex justify-between text-[11px] text-stone-500">
           <span>
             {MATEBOX_BURN_RANGE.min}% · {matebox.mode === 'sticker' ? 'suave' : 'apenas visible'}
           </span>
@@ -283,19 +287,19 @@ export default function MateBoxCard() {
       {/* ─────────────── POSICIÓN DEL DISEÑO ─────────────── */}
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-400">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
             <Crosshair className="h-3.5 w-3.5 text-gold" />
             Posición del diseño
           </p>
           <button
             type="button"
             onClick={() => setMateBoxPosition({ x: 0, y: 0 })}
-            className="flex items-center gap-1 text-[10px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
+            className="flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
           >
             Centrar
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-2 text-[10px] text-stone-500">
+        <div className="grid grid-cols-2 gap-2 text-[11px] text-stone-500">
           <label className="flex items-center gap-2">
             <span className="w-3">X</span>
             <input
@@ -325,7 +329,7 @@ export default function MateBoxCard() {
             <span className="w-8 text-right font-mono text-stone-300">{matebox.posY}</span>
           </label>
         </div>
-        <p className="text-[9px] leading-relaxed text-stone-600">
+        <p className="text-[11px] leading-relaxed text-stone-500">
           Mové el diseño con estos sliders X/Y. El área útil es de {spec?.printWidthMm ?? 134} ×{' '}
           {spec?.printHeightMm ?? 134} mm, con {spec?.printMarginMm ?? 8} mm de margen en los cuatro
           bordes.

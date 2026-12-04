@@ -261,7 +261,7 @@ function InlineError({ children }: { children: ReactNode }) {
   return (
     <p
       aria-live="polite"
-      className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[10px] leading-relaxed text-amber-200"
+      className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200"
     >
       <Repeat className="mr-1 inline size-3" />
       {children}
@@ -731,7 +731,7 @@ export default function ClientViewer({
                 rel="noreferrer"
                 className="inline-block"
               >
-                <Button variant="green" size="md">
+                <Button variant="primary" size="md">
                   <MessageCircle className="size-4" />
                   Contactar al taller
                 </Button>
@@ -850,14 +850,14 @@ export default function ClientViewer({
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-bold text-stone-100">{view.workshop.name}</p>
-          <p className="text-[9px] font-bold uppercase tracking-widest text-gold-soft/80">
-            Vista Previa Oficial
+          <p className="text-[11px] font-bold uppercase tracking-widest text-gold-soft/80">
+            Vista previa oficial
           </p>
         </div>
       </header>
 
       {expiresLabel && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-gold/20 bg-gold/[0.06] px-4 py-1.5 text-[10px] leading-relaxed text-stone-300">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-gold/20 bg-gold/[0.06] px-4 py-1.5 text-[11px] leading-relaxed text-stone-300">
           <span>Vigencia de la propuesta: hasta el {expiresLabel}.</span>
           {hoursLeft !== null && hoursLeft <= LINK_WARN_HOURS ? (
             <span className="font-bold text-amber-300">
@@ -885,7 +885,7 @@ export default function ClientViewer({
           onUserInteracted={() => setHint(false)}
         />
         {hint && (
-          <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-300 backdrop-blur">
+          <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-stone-300 backdrop-blur">
             {isMateBox
               ? 'Arrastrá para explorar la caja'
               : isBoard
@@ -894,7 +894,7 @@ export default function ClientViewer({
           </div>
         )}
         {!canvasOf(activeVariant) && (
-          <div className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/10 bg-black/50 px-3 py-1.5 text-[10px] text-stone-300 backdrop-blur">
+          <div className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/10 bg-black/50 px-3 py-1.5 text-[11px] text-stone-300 backdrop-blur">
             <Loader2 className="size-3 animate-spin" /> Cargando diseño…
           </div>
         )}
@@ -925,7 +925,7 @@ export default function ClientViewer({
                         : 'border-white/20 text-stone-300 hover:border-white/40'
                   }`}
                 >
-                  <span className="rounded-full border border-current px-1 text-[9px]">{v.id}</span>
+                  <span className="rounded-full border border-current px-1 text-[11px]">{v.id}</span>
                   <span className="max-w-[9.5rem] truncate">
                     {failed ? `${v.label} (no disponible)` : v.label}
                   </span>
@@ -950,7 +950,7 @@ export default function ClientViewer({
 
         {/* ── Decisión (R14.1/R14.8) ─────────────────────────────────────── */}
         {decisionStatus === 'novigente' ? (
-          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[10px] leading-relaxed text-amber-200">
+          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200">
             Esta propuesta ya no está vigente — pedile al taller un enlace nuevo.
           </p>
         ) : decided ? (
@@ -959,13 +959,13 @@ export default function ClientViewer({
             /* Tarjeta de RECHAZO: el motivo ES la observación (R14.3). */
             <div className="space-y-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2">
               <p className="text-[11px] font-bold text-rose-300">RECHAZADO</p>
-              <p className="text-[10px] text-rose-200/80">{formatLinkDate(decisionAt)}</p>
+              <p className="text-[11px] text-rose-200/80">{formatLinkDate(decisionAt)}</p>
               {observation && (
-                <p className="whitespace-pre-wrap break-words rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-[10px] leading-relaxed text-stone-200">
+                <p className="whitespace-pre-wrap break-words rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] leading-relaxed text-stone-200">
                   {observation}
                 </p>
               )}
-              <p className="text-[9px] text-stone-500">
+              <p className="text-[11px] text-stone-500">
                 Observación: {channelLabel(observationChannel)}
                 <EmailStatus
                   channel={observationChannel}
@@ -974,7 +974,7 @@ export default function ClientViewer({
                 />
               </p>
               {decisionChannel && decisionChannel !== observationChannel && (
-                <p className="text-[9px] text-stone-500">
+                <p className="text-[11px] text-stone-500">
                   Aviso de rechazo: {channelLabel(decisionChannel)}
                   <EmailStatus
                     channel={decisionChannel}
@@ -985,7 +985,7 @@ export default function ClientViewer({
               )}
               {(decisionEmailError || observationEmailError) && hasWhatsapp && (
                 <Button
-                  variant="green"
+                  variant="primary"
                   size="sm"
                   className="min-h-11 w-full"
                   onClick={openRejectionWhatsapp}
@@ -1001,13 +1001,13 @@ export default function ClientViewer({
                 <Check className="mr-1 inline size-3.5" />
                 APROBADO{decisionCardLabel ? ` · ${decisionCardLabel}` : ''}
               </p>
-              <p className="text-[10px] text-emerald-200/80">
+              <p className="text-[11px] text-emerald-200/80">
                 {formatLinkDate(decisionAt)}
                 {isLegacyOnly ? ' · Aprobación registrada previamente' : ''}
               </p>
               {hasWhatsapp ? (
                 <Button
-                  variant="green"
+                  variant="primary"
                   size="sm"
                   className="min-h-11 w-full"
                   onClick={openApprovalWhatsapp}
@@ -1032,10 +1032,10 @@ export default function ClientViewer({
                     )}
                     Copiar código de aprobación
                   </Button>
-                  <p className="text-[10px] leading-relaxed text-stone-500">
+                  <p className="text-[11px] leading-relaxed text-stone-500">
                     {view.variants.length === 1
-                      ? 'Ponete en contacto con tu vendedor indicando que aprobaste este diseño.'
-                      : `Ponete en contacto con tu vendedor indicando que aprobaste la Opción ${decisionVariantId ?? 'A'}.`}
+                      ? 'Ponete en contacto con el taller indicando que aprobaste este diseño.'
+                      : `Ponete en contacto con el taller indicando que aprobaste la opción ${decisionVariantId ?? 'A'}.`}
                   </p>
                 </div>
               )}
@@ -1047,7 +1047,7 @@ export default function ClientViewer({
           <div className="space-y-1.5">
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button
-                variant="green"
+                variant="primary"
                 size="md"
                 className="min-h-11 w-full justify-center"
                 disabled={sendingDecision || !targetVariantId || !canvasOf(activeVariant)}
@@ -1061,8 +1061,8 @@ export default function ClientViewer({
                   <>
                     <Check className="size-4" />
                     {view.variants.length === 1
-                      ? '¡Aprobar este diseño!'
-                      : '¡Aprobar Opción Seleccionada!'}
+                      ? 'Aprobar este diseño'
+                      : 'Aprobar la opción elegida'}
                   </>
                 )}
               </Button>
@@ -1084,9 +1084,9 @@ export default function ClientViewer({
             {/* Formulario de rechazo: motivo obligatorio si no hay observación. */}
             {rejectOpen && (
               <div className="space-y-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2">
-                <p className="text-[10px] font-bold text-rose-200">Rechazar el diseño</p>
+                <p className="text-[11px] font-bold text-rose-200">Rechazar el diseño</p>
                 {observation ? (
-                  <p className="whitespace-pre-wrap break-words rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-[10px] leading-relaxed text-stone-200">
+                  <p className="whitespace-pre-wrap break-words rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] leading-relaxed text-stone-200">
                     {observation}
                   </p>
                 ) : (
@@ -1104,7 +1104,7 @@ export default function ClientViewer({
                     />
                     <p
                       aria-live="polite"
-                      className={`text-right text-[9px] ${rejectTooLong ? 'text-rose-300' : 'text-stone-500'}`}
+                      className={`text-right text-[11px] ${rejectTooLong ? 'text-rose-300' : 'text-stone-500'}`}
                     >
                       {rejectLength}/{OBSERVATION_MAX}
                     </p>
@@ -1130,7 +1130,7 @@ export default function ClientViewer({
                   </Button>
                   {hasWhatsapp && (
                     <Button
-                      variant="green"
+                      variant="primary"
                       size="sm"
                       className="min-h-11"
                       disabled={sendingDecision || (!observation && rejectTooLong)}
@@ -1173,11 +1173,11 @@ export default function ClientViewer({
         {/* ── Observación sola (R14.4): antes o después de aprobar ────────── */}
         {!isRejected && observation && (
           <div className="space-y-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2">
-            <p className="text-[10px] font-bold text-sky-300">TU OBSERVACIÓN</p>
-            <p className="whitespace-pre-wrap break-words rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-[10px] leading-relaxed text-stone-200">
+            <p className="text-[11px] font-bold text-sky-300">TU OBSERVACIÓN</p>
+            <p className="whitespace-pre-wrap break-words rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] leading-relaxed text-stone-200">
               {observation}
             </p>
-            <p className="text-[9px] text-stone-500">
+            <p className="text-[11px] text-stone-500">
               {formatLinkDate(observationAt)} · {channelLabel(observationChannel)}
               <EmailStatus
                 channel={observationChannel}
@@ -1187,7 +1187,7 @@ export default function ClientViewer({
             </p>
             {observationEmailError && hasWhatsapp && (
               <Button
-                variant="green"
+                variant="primary"
                 size="sm"
                 className="min-h-11 w-full"
                 onClick={openObservationWhatsapp}
@@ -1232,7 +1232,7 @@ export default function ClientViewer({
                 />
                 <p
                   aria-live="polite"
-                  className={`text-right text-[9px] ${observationTooLong ? 'text-rose-300' : 'text-stone-500'}`}
+                  className={`text-right text-[11px] ${observationTooLong ? 'text-rose-300' : 'text-stone-500'}`}
                 >
                   {observationLengthNow}/{OBSERVATION_MAX}
                 </p>
@@ -1254,7 +1254,7 @@ export default function ClientViewer({
                   </Button>
                   {hasWhatsapp && (
                     <Button
-                      variant="green"
+                      variant="primary"
                       size="sm"
                       className="min-h-11"
                       disabled={sendingObservation || observationTooLong}

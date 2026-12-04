@@ -42,10 +42,10 @@ export interface EncodedLogo {
 
 export const LOGO_INLINE_MESSAGES: Record<LogoError, string> = {
   format: 'Formato no soportado: aceptamos PNG, JPG o SVG.',
-  size: 'La imagen no alcanzó las cotas (≤512 px y ≤150 KB): probá con una más chica.',
+  size: 'La imagen es muy grande (máximo 512 px y 150 KB). Probá con una más chica.',
   decode: 'No pudimos leer la imagen: probá otra vez con un archivo válido.',
-  'svg-size': 'El SVG no declara tamaño (width/height o viewBox) — probá PNG o JPG.',
-  encode: 'Tu navegador no pudo procesar la imagen — probá con Chrome o Firefox.',
+  'svg-size': 'No pudimos leer el tamaño del SVG. Probá con PNG o JPG.',
+  encode: 'No pudimos procesar la imagen. Probá con otro navegador o con un PNG.',
 };
 
 /* -------------------------------------------------------------------------- */

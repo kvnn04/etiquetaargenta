@@ -154,25 +154,25 @@ export default function EngravingPreview() {
         aria-label="Vista previa cenital del grabado sobre el anillo de la corona"
       />
       <div className="min-w-0 space-y-1">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-gold-soft">
+        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gold-soft">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" aria-hidden />
           Grabado láser
         </p>
-        <p className="text-[10px] leading-relaxed text-stone-500">
+        <p className="text-[11px] leading-relaxed text-stone-500">
           Anillo de la corona · Ø{Math.round(int)}–{Math.round(ext)} mm
         </p>
         {asset ? (
           <>
-            <p className="truncate text-[10px] text-stone-400" title={asset.name}>
+            <p className="truncate text-[11px] text-stone-400" title={asset.name}>
               {asset.name}
             </p>
-            <p className="text-[10px] text-stone-600">
+            <p className="text-[11px] text-stone-500">
               {formatRotationLabel(rotation)} · {formatScaleLabel(scale)}
               {mirror ? ' · espejo' : ''}
             </p>
           </>
         ) : (
-          <p className="text-[10px] leading-relaxed text-stone-600">
+          <p className="text-[11px] leading-relaxed text-stone-500">
             Cargá un SVG o PNG para verlo acá y en el 3D.
           </p>
         )}

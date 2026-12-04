@@ -40,6 +40,7 @@ import { boxAssetAspect } from '@/lib/compose-box-print';
 import { boardAssetAspect } from '@/lib/compose-board-print';
 import { mateBoxAssetAspect } from '@/lib/compose-matebox-print';
 import { currentOverflowCheck } from '@/lib/quote/snapshot';
+import { useDialogFocus } from '@/lib/ui/use-dialog-focus';
 import type { OverflowCheck } from '@/lib/overflow';
 import type { DesignAsset } from '@/lib/design';
 
@@ -120,6 +121,7 @@ export default function LinkModal({
   /** Confirmación inline antes de borrar una versión (sin window.confirm). */
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const dialogRef = useDialogFocus<HTMLDivElement>(open, onClose);
   const activeLimitReached = activeCount !== null && activeCount >= activeLimit;
 
   /* Al abrir: reset + listado de versiones (R1 panel del editor). */
@@ -168,7 +170,7 @@ export default function LinkModal({
     }
     if (activeLimitReached) {
       setBlocker(
-        `Alcanzaste el máximo de ${activeLimit} links activos (${activeCount}/${activeLimit}). Esperá la respuesta del cliente, eliminá un enlace o dejá que venza para liberar un cupo.`,
+        `Alcanzaste el máximo de ${activeLimit} enlaces activos (${activeCount}/${activeLimit}). Esperá la respuesta del cliente, eliminá un enlace o dejá que venza para liberar un cupo.`,
       );
       return;
     }
@@ -299,7 +301,7 @@ export default function LinkModal({
         setActiveCount(count);
         setActiveLimit(limit);
         setBlocker(
-          `Alcanzaste el máximo de ${limit} links activos (${count}/${limit}). Esperá la respuesta del cliente, eliminá un enlace o dejá que venza para liberar un cupo.`,
+          `Alcanzaste el máximo de ${limit} enlaces activos (${count}/${limit}). Esperá la respuesta del cliente, eliminá un enlace o dejá que venza para liberar un cupo.`,
         );
         return;
       }
@@ -339,7 +341,7 @@ export default function LinkModal({
       // Un TypeError "Failed to fetch" acá es red/servidor, no validación:
       // sin este catch la promesa rechazada escapaba del modal sin mensaje.
       console.error('[link publish]', err);
-      setError('No se pudo conectar con el servidor. Verificá que esté corriendo y reintentá.');
+      setError('No pudimos conectar. Revisá tu conexión y reintentá.');
     } finally {
       setBusy(false);
     }
@@ -395,22 +397,23 @@ export default function LinkModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm outline-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="Generar Enlace Comercial"
+      aria-label="Compartir con tu cliente"
     >
       <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-panel p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-stone-100">Enlace Comercial (3D para tu cliente)</h2>
-            <p className="mt-1 text-[11px] text-stone-500">
-              Cada publish crea una versión NUEVA vigente 48 horas (R1/R5): las versiones previas
-              quedan intactas — lo aprobado por un cliente jamás cambia. Una observación del
-              cliente NO renueva la vigencia.
+            <h2 className="text-xl font-semibold text-cream">Compartir con tu cliente</h2>
+            <p className="mt-2 text-base leading-relaxed text-stone-200">
+              Cada publicación crea una versión nueva vigente 48 horas. Las versiones anteriores
+              quedan intactas y una observación no renueva la vigencia.
             </p>
           </div>
           <button
@@ -423,7 +426,10 @@ export default function LinkModal({
         </div>
 
         {error && (
-          <p className="mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-2 text-[10px] text-rose-200">
+          <p
+            role="alert"
+            className="mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-base leading-relaxed text-rose-100"
+          >
             {error}
           </p>
         )}
@@ -431,35 +437,34 @@ export default function LinkModal({
         {result ? (
           /* ── §4: resultado — link corto + copiar + WhatsApp pre-armado ───── */
           <div className="mt-4 space-y-3">
-            <div className="flex items-center gap-2 text-[11px] text-emerald-400">
-              <Check className="size-4" /> Enlace listo ✓ (versión {result.version})
+            <div className="flex items-center gap-2 text-base font-medium text-emerald-300">
+              <Check className="size-4" /> Enlace listo · versión {result.version}
             </div>
             <div className="flex items-center gap-2">
-              <code className="flex-1 truncate rounded-lg border border-line bg-surface px-2.5 py-2 text-[11px] text-gold-soft">
+              <code className="flex-1 truncate rounded-lg border border-line bg-surface px-2.5 py-2 text-sm text-gold-soft">
                 {result.url}
               </code>
               <Button variant="outline" size="sm" onClick={() => void handleCopy(result.url)}>
                 {copied ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
-                {copied ? '¡Copiado!' : 'Copiar Enlace'}
+                {copied ? '¡Copiado!' : 'Copiar enlace'}
               </Button>
             </div>
             <a href={result.whatsappHref} target="_blank" rel="noreferrer" className="block">
-              <Button variant="green" size="md" className="w-full">
+              <Button variant="primary" size="md" className="w-full">
                 <MessageCircle className="size-4" />
                 Enviar por WhatsApp
               </Button>
             </a>
-            <p className="text-[10px] text-stone-600">
+            <p className="text-sm leading-relaxed text-stone-300">
               WhatsApp abre el selector de contactos: elegí a tu cliente. El número de tu Perfil
               queda como destino de la aprobación, no como destinatario de este envío.
             </p>
-            <div className="rounded-lg border border-line bg-surface px-2.5 py-2 text-[11px] leading-relaxed text-stone-400">
+            <div className="rounded-lg border border-line bg-surface px-3 py-2.5 text-sm leading-relaxed text-stone-200">
               {result.message}
             </div>
-            <p className="text-[10px] text-stone-600">
+            <p className="text-sm leading-relaxed text-stone-300">
               Vigente 48 h · vence {formatEsDate(result.expiresAt)} (
-              {linkTimeLeftLabel(Date.parse(result.expiresAt), Date.now())}). El badge «por
-              vencer» aparece en las últimas 6 horas.
+              {linkTimeLeftLabel(Date.parse(result.expiresAt), Date.now())}).
             </p>
             <div className="flex gap-2">
               <Button variant="outline" size="md" onClick={() => setResult(null)}>
@@ -477,33 +482,33 @@ export default function LinkModal({
         ) : (
           /* ── draft + versiones ──────────────────────────────────────────── */
           <div className="mt-4 space-y-3">
-            <p className="rounded-lg border border-line bg-surface px-2.5 py-2 text-[10px] leading-relaxed text-stone-500">
+            <p className="rounded-lg border border-line bg-surface px-3 py-2.5 text-base leading-relaxed text-stone-300">
               {activeFamily === 'matebox'
-                ? 'Se publica el diseño actual con su escala, posición, modo y acabado. Las variantes A/B/C están desactivadas por ahora.'
+                ? 'Se publica el diseño actual con su escala, posición, modo y acabado.'
                 : activeFamily === 'board' || activeFamily === 'box'
-                  ? 'Se publica el diseño actual con su rotación y escala. Las variantes A/B/C están desactivadas por ahora.'
-                  : 'Se publica el diseño actual con su rotación, escala y espejo. Las variantes A/B/C están desactivadas por ahora.'}
+                  ? 'Se publica el diseño actual con su rotación y escala.'
+                  : 'Se publica el diseño actual con su rotación, escala y espejo.'}
             </p>
             <div
-              className={`flex items-center justify-between rounded-lg border px-2.5 py-2 text-[10px] ${
+              className={`flex items-center justify-between rounded-lg border px-3 py-2.5 text-base ${
                 activeLimitReached
                   ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
                   : 'border-line bg-surface text-stone-400'
               }`}
             >
-              <span>Links activos esperando respuesta</span>
+              <span>Propuestas esperando respuesta</span>
               <span className="font-bold tabular-nums">
                 {activeCount === null ? '—' : activeCount}/{activeLimit}
               </span>
             </div>
             {activeLimitReached && (
-              <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[10px] leading-relaxed text-amber-200">
-                Alcanzaste el máximo de {activeLimit} links activos. Para publicar otro, esperá la
+              <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-3 text-base leading-relaxed text-amber-100">
+                Alcanzaste el máximo de {activeLimit} enlaces activos. Para publicar otro, esperá la
                 respuesta del cliente, eliminá un enlace o dejá que venza alguno.
               </p>
             )}
             {blocker && (
-              <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[10px] text-amber-200">
+              <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-3 text-base leading-relaxed text-amber-100">
                 {blocker}
               </p>
             )}
@@ -519,12 +524,12 @@ export default function LinkModal({
             </Button>
 
             <div>
-              <h3 className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
+              <h3 className="text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
                 Versiones de este proyecto{versions ? ` (${versions.length})` : ''} · nueva primero
               </h3>
-              {versionsLoading && <p className="mt-2 text-[10px] text-stone-600">Cargando versiones…</p>}
+              {versionsLoading && <p className="mt-2 text-base text-stone-300">Cargando versiones…</p>}
               {versions && versions.length === 0 && (
-                <p className="mt-2 text-[10px] text-stone-600">Todavía no publicaste enlaces.</p>
+                <p className="mt-2 text-base text-stone-300">Todavía no publicaste enlaces.</p>
               )}
               {versions && versions.length > 0 && (
                 <ul className="mt-2 space-y-1.5">
@@ -558,13 +563,13 @@ export default function LinkModal({
                     return (
                       <li
                         key={v.linkId}
-                        className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px]"
+                        className="rounded-lg border border-line bg-surface px-3 py-2.5 text-sm"
                       >
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-stone-400">#{v.version}</span>
                           <code className="text-gold-soft">/v/{v.linkId}</code>
                           <span
-                            className={`ml-auto rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                            className={`ml-auto rounded-full border px-2 py-0.5 text-sm font-bold uppercase ${
                               state === 'rechazado'
                                 ? 'border-rose-500/40 text-rose-300'
                                 : state === 'aprobado'
@@ -573,17 +578,17 @@ export default function LinkModal({
                                     ? 'border-emerald-500/40 text-emerald-400'
                                     : state === 'por_vencer'
                                       ? 'border-amber-500/40 text-amber-300'
-                                      : 'border-line text-stone-600'
+                                      : 'border-line text-stone-500'
                             }`}
                           >
                             {editionBadgeText(state, badgeVariant)}
                           </span>
                           {v.observation && (
-                            <span className="rounded-full border border-sky-500/40 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-300">
+                            <span className="rounded-full border border-sky-500/40 px-2 py-0.5 text-sm font-bold uppercase text-sky-300">
                               CON OBSERVACIÓN
                             </span>
                           )}
-                          <span className="text-[9px] text-stone-600">
+                          <span className="text-sm text-stone-300">
                             vence {formatEsDate(v.expiresAt)} (
                             {linkTimeLeftLabel(Date.parse(v.expiresAt), Date.now())})
                             {v.approvalsCount > 0 ? ` · ${v.approvalsCount} ✓` : ''}
@@ -615,21 +620,21 @@ export default function LinkModal({
                         </div>
                         {v.observation && (
                           <details className="mt-1.5 rounded-md border border-white/10 bg-black/20 px-2 py-1.5">
-                            <summary className="cursor-pointer text-[10px] font-bold text-sky-300">
+                            <summary className="cursor-pointer text-sm font-bold text-sky-300">
                               {v.decision === 'rejected'
                                 ? 'Motivo del rechazo'
                                 : 'Observación del cliente'}
                             </summary>
-                            <p className="mt-1 whitespace-pre-wrap break-words text-[10px] leading-relaxed text-stone-300">
+                            <p className="mt-1 whitespace-pre-wrap break-words text-base leading-relaxed text-stone-200">
                               {v.observation}
                             </p>
-                            <p className="mt-1 text-[9px] text-stone-500">
+                            <p className="mt-1 text-sm text-stone-300">
                               {formatLinkDate(v.observedAt)} ·{' '}
                               {channelLabel(v.observationChannel)}
                               {observationEmailStatus ? ` · ${observationEmailStatus}` : ''}
                             </p>
                             {v.decision === 'rejected' && v.decisionChannel && (
-                              <p className="mt-0.5 text-[9px] text-stone-500">
+                              <p className="mt-0.5 text-sm text-stone-300">
                                 Aviso de rechazo: {channelLabel(v.decisionChannel)}
                                 {decisionEmailStatus ? ` · ${decisionEmailStatus}` : ''}
                               </p>
@@ -637,21 +642,21 @@ export default function LinkModal({
                           </details>
                         )}
                         {v.decision && (
-                          <p className="mt-1 text-[9px] text-stone-600">
+                          <p className="mt-1 text-sm text-stone-300">
                             Decisión: {v.decision === 'approved' ? 'aprobada' : 'rechazada'} ·{' '}
                             {formatLinkDate(v.decidedAt)}
                           </p>
                         )}
                         {confirmDeleteId === v.linkId && (
-                          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1.5">
-                            <span className="text-[10px] text-rose-200">
+                          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-2">
+                            <span className="text-base text-rose-100">
                               ¿Eliminar /v/{v.linkId} y sus respuestas?
                             </span>
                             <button
                               type="button"
                               onClick={() => void handleDelete(v.linkId)}
                               disabled={deletingId === v.linkId}
-                              className="rounded-md border border-rose-400/40 px-2 py-0.5 text-[10px] font-bold text-rose-200 hover:bg-rose-500/20 disabled:opacity-60"
+                              className="rounded-md border border-rose-400/40 px-2.5 py-1 text-sm font-bold text-rose-200 hover:bg-rose-500/20 disabled:opacity-60"
                             >
                               {deletingId === v.linkId ? 'Eliminando…' : 'Sí, eliminar'}
                             </button>
@@ -659,7 +664,7 @@ export default function LinkModal({
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
                               disabled={deletingId === v.linkId}
-                              className="px-1.5 py-0.5 text-[10px] text-stone-400 hover:text-stone-200 disabled:opacity-60"
+                              className="px-2 py-1 text-sm text-stone-300 hover:text-stone-100 disabled:opacity-60"
                             >
                               Cancelar
                             </button>
@@ -677,10 +682,10 @@ export default function LinkModal({
         <div className="mt-4 border-t border-line pt-3">
           <Link
             href="/enlaces"
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gold-soft hover:underline"
+            className="inline-flex items-center gap-1.5 text-base font-semibold text-gold-soft hover:underline"
           >
             <Link2 className="size-3.5" />
-            Ver y buscar todos mis enlaces
+            Ver todas mis propuestas
           </Link>
         </div>
       </div>

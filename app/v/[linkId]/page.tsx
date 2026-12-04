@@ -104,12 +104,12 @@ function ExpiredNotice({ view }: { view: PublicLinkView }) {
           )}`}
           target="_blank"
           rel="noreferrer"
-          className="inline-block rounded-full border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-[11px] font-bold text-emerald-300"
+          className="inline-block rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-xs font-semibold text-gold-soft transition hover:border-gold/60 hover:bg-gold/15"
         >
           Contactar al taller por WhatsApp
         </a>
       ) : (
-        <p className="text-[10px] leading-relaxed text-stone-600">
+        <p className="text-[11px] leading-relaxed text-stone-500">
           Ponete en contacto con el taller para recibir una propuesta nueva.
         </p>
       )}

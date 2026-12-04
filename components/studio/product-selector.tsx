@@ -38,10 +38,10 @@ export default function ProductSelector({
       {groups.map(({ category, products }) => (
         <section key={category.id} aria-label={category.label}>
           <div className="mb-2 flex items-baseline justify-between gap-2">
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
+            <h4 className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
               {category.label}
             </h4>
-            <span className="text-[9px] text-stone-600">{category.description}</span>
+            <span className="text-[11px] text-stone-500">{category.description}</span>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             {products.map((product) => {
@@ -83,14 +83,14 @@ export default function ProductSelector({
                   </svg>
                   <span
                     className={cn(
-                      'text-xs font-bold transition-colors duration-150',
+                      'text-sm font-semibold transition-colors duration-150',
                       active ? 'text-gold-soft' : 'text-stone-300',
                     )}
                   >
                     {product.label}
                   </span>
-                  <span className="text-[10px] leading-tight text-stone-500">{product.description}</span>
-                  {locked && <Lock className="h-3 w-3 text-rose-400" aria-label="Requiere plan PRO" />}
+                  <span className="text-[11px] leading-tight text-stone-400">{product.description}</span>
+                  {locked && <Lock className="h-3.5 w-3.5 text-rose-400" aria-label="Requiere plan PRO" />}
                 </button>
               );
             })}

@@ -1,9 +1,10 @@
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { createSupabaseServiceClient, signedBrandingUrl } from '@/lib/supabase/service';
 import { formatModeloCard } from '@/lib/quote/snapshot';
 import LinksManager from '@/components/links/links-manager';
+import type { Plan } from '@/lib/permissions';
 import type { LinkManagementRow } from '@/lib/links/management';
 import {
   projectBackupDeadlineMs,
@@ -61,6 +62,22 @@ export default async function LinksPage() {
 
   const service = createSupabaseServiceClient();
   let loadError = false;
+
+  /* Identidad del header compartido (marca + plan). Fail-soft: si falla, se
+   * muestran los valores por defecto y el listado sigue funcionando. */
+  const { data: headerRow } = await service
+    .from('users')
+    .select('base_name, brand_name, logo_thumb_url, plan')
+    .eq('id', user.id)
+    .maybeSingle();
+  const headerBaseName =
+    (headerRow?.brand_name as string | null)?.trim() ||
+    (headerRow?.base_name as string | null)?.trim() ||
+    'Mi taller';
+  const headerPlan = ((headerRow?.plan as Plan | undefined) ?? 'free') as Plan;
+  const headerLogo = await signedBrandingUrl(
+    (headerRow?.logo_thumb_url as string | null) ?? null,
+  );
 
   /* Retención perezosa: antes de listar, limpia los respaldos editables cuya
    * ventana terminó (48 h / 15 días / 7 días). Fail-soft: el listado sigue. */
@@ -236,5 +253,14 @@ export default async function LinksPage() {
     };
   });
 
-  return <LinksManager rows={rows} nowMs={Date.now()} loadError={loadError} />;
+  return (
+    <LinksManager
+      rows={rows}
+      nowMs={Date.now()}
+      loadError={loadError}
+      baseName={headerBaseName}
+      logoThumbUrl={headerLogo}
+      plan={headerPlan}
+    />
+  );
 }

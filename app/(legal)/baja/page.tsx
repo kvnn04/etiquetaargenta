@@ -24,7 +24,7 @@ export default function BajaPage() {
   return (
     <article className="legal-prose">
       <header>
-        <p className="text-[10px] font-bold uppercase tracking-[.24em] text-gold-soft">
+        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-gold-soft">
           Derechos del consumidor
         </p>
         <h1 className="mt-1 text-2xl font-bold text-cream sm:text-3xl">Botón de Baja de Servicio</h1>
@@ -39,7 +39,7 @@ export default function BajaPage() {
       <section className="not-prose rounded-2xl border border-gold/30 bg-panel/70 p-4 sm:p-5">
         <h2 className="text-base font-bold text-cream">Pedir la baja</h2>
         <p className="mt-1 text-xs leading-relaxed text-stone-400">
-          Completá el email con el que contrataste. Te enviamos un link de confirmación válido 24
+          Completá el email con el que contrataste. Te enviamos un enlace de confirmación válido 24
           horas: la baja se ejecuta recién cuando lo abrís. Así evitamos que un tercero cancele tu
           cuenta sin tu permiso.
         </p>
@@ -54,12 +54,12 @@ export default function BajaPage() {
       <ol>
         <li>
           <strong>Pedís la baja.</strong> Te mostramos un código{' '}
-          <span className="font-mono">BAJA-AAAAAMMDD-XXXX</span> y te mandamos un link de
+          <span className="font-mono">BAJA-AAAAAMMDD-XXXX</span> y te mandamos un enlace de
           confirmación al email de la cuenta.
         </li>
         <li>
-          <strong>Confirmás desde tu email.</strong> El link dura 24 horas y se usa una sola vez.
-          Si no lo abrís, no se cancela nada. Si el link vence, podés pedir otro con el mismo código.
+          <strong>Confirmás desde tu email.</strong> El enlace dura 24 horas y se usa una sola vez.
+          Si no lo abrís, no se cancela nada. Si el enlace vence, podés pedir otro con el mismo código.
         </li>
         <li>
           <strong>Cancela el débito.</strong> Verificamos que el email sea el de la cuenta y que la
@@ -67,7 +67,7 @@ export default function BajaPage() {
           cancelamos y te contactamos.
         </li>
         <li>
-          <strong>Conservás tu trabajo.</strong> Tus proyectos, assets, fichas y enlaces quedan
+          <strong>Conservás tu trabajo.</strong> Tus proyectos, diseños, fichas y enlaces quedan
           intactos. Podés volver a suscribirte cuando quieras.
         </li>
       </ol>

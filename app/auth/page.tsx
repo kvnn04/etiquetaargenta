@@ -25,7 +25,7 @@ export default async function AuthPage({
   const { cuenta } = await searchParams;
   const banner =
     cuenta === 'eliminada'
-      ? 'Cuenta enviada a eliminación. Tus datos se purgan a los 30 días — escribínos desde este email si querés restaurar.'
+      ? 'Cuenta enviada a eliminación. Tus datos se purgan a los 30 días — escribinos desde este email si querés restaurar.'
       : cuenta === 'inhabilitada'
         ? 'Esta cuenta no está disponible. Si creés que es un error, contactá a soporte.'
         : undefined;

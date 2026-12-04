@@ -12,10 +12,12 @@ import {
   Pencil,
   Search,
   Trash2,
-  UserRound,
   X,
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
+import Notice from '@/components/ui/notice';
+import AppHeader from '@/components/layout/app-header';
+import type { Plan } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
 import { canonicalSiteOrigin } from '@/lib/http/origin';
 import {
@@ -25,11 +27,7 @@ import {
   whatsappShareHref,
 } from '@/lib/links/states';
 import { formatLinkDate } from '@/lib/links/responses';
-import {
-  ACTIVE_LINKS_LIMIT,
-  BACKUP_MAX_DAYS,
-  backupRemainingLabel,
-} from '@/lib/links/retention';
+import { ACTIVE_LINKS_LIMIT, backupRemainingLabel } from '@/lib/links/retention';
 import { PROJECT_TITLE_MAX, normalizeProjectTitle } from '@/lib/projects/title';
 import {
   filterAndSortLinks,
@@ -63,15 +61,15 @@ function badgeClass(state: ReturnType<typeof linkManagementState>): string {
     case 'por_vencer':
       return 'border-amber-500/40 text-amber-300';
     default:
-      return 'border-line text-stone-600';
+      return 'border-line text-stone-500';
   }
 }
 
 function Stat({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-xl border border-line bg-panel px-3 py-2.5">
-      <p className="text-[9px] font-bold uppercase tracking-wider text-stone-500">{label}</p>
-      <p className="mt-0.5 text-lg font-bold text-cream">{value}</p>
+    <div className="rounded-xl border border-line bg-panel px-3.5 py-3">
+      <p className="text-sm font-semibold uppercase tracking-[.12em] text-stone-300">{label}</p>
+      <p className="mt-1 text-2xl font-semibold text-cream">{value}</p>
     </div>
   );
 }
@@ -80,11 +78,17 @@ export default function LinksManager({
   rows: initialRows,
   nowMs,
   loadError = false,
+  baseName,
+  logoThumbUrl,
+  plan,
 }: {
   rows: LinkManagementRow[];
   /** Instante del render server: evita saltos de hidratación en los badges. */
   nowMs: number;
   loadError?: boolean;
+  baseName: string;
+  logoThumbUrl?: string | null;
+  plan: Plan;
 }) {
   const [rows, setRows] = useState(initialRows);
   const [query, setQuery] = useState('');
@@ -218,32 +222,25 @@ export default function LinksManager({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-8 pb-12">
+    <>
+      <AppHeader baseName={baseName} logoThumbUrl={logoThumbUrl} plan={plan} />
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-8 pb-28 lg:pb-12">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-lg font-bold text-cream">
-            <Link2 className="size-4 text-gold-soft" aria-hidden /> Mis enlaces
+          <h1 className="flex items-center gap-2 text-3xl font-semibold text-cream">
+            <Link2 className="size-6 text-gold-soft" aria-hidden /> Mis enlaces
           </h1>
-          <p className="mt-1 text-[11px] text-stone-500">
-            Buscá, abrí y gestioná todas las versiones que publicaste, sin entrar proyecto por
-            proyecto. Cada enlace nuevo queda vigente 48 horas y el respaldo editable se conserva
-            según el estado de la respuesta.
+          <p className="mt-2 max-w-2xl text-base leading-relaxed text-stone-300">
+            Todas las propuestas que compartiste, con la respuesta de cada cliente en un solo
+            lugar.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/perfil"
-            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
-          >
-            <UserRound className="size-3.5" /> Perfil
-          </Link>
-          <Link
-            href="/editor"
-            className={cn(buttonVariants({ variant: 'primary', size: 'sm' }))}
-          >
-            Ir al editor
-          </Link>
-        </div>
+        <Link
+          href="/editor"
+          className={cn(buttonVariants({ variant: 'primary', size: 'md' }))}
+        >
+          Nuevo diseño
+        </Link>
       </header>
 
       <div className="grid grid-cols-3 gap-2">
@@ -253,21 +250,39 @@ export default function LinksManager({
       </div>
 
       {loadError && (
-        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
-          No pudimos cargar todos tus enlaces.{' '}
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="font-bold underline underline-offset-2"
-          >
-            Recargar
-          </button>
-        </p>
+        <Notice
+          tone="warning"
+          title="No pudimos cargar todos tus enlaces"
+          action={
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="font-semibold underline underline-offset-2 hover:text-white"
+            >
+              Recargar
+            </button>
+          }
+        >
+          Revisá tu conexión y volvé a intentar.
+        </Notice>
       )}
       {error && (
-        <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-200">
+        <Notice
+          tone="danger"
+          title="No se pudo completar la acción"
+          className="sticky top-20 z-30 shadow-xl shadow-black/40"
+          action={
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="font-semibold underline underline-offset-2 hover:text-white"
+            >
+              Cerrar
+            </button>
+          }
+        >
           {error}
-        </p>
+        </Notice>
       )}
 
       <section className="rounded-xl border border-line bg-panel p-3">
@@ -281,9 +296,9 @@ export default function LinksManager({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar por link, proyecto, modelo, observación…"
+              placeholder="Buscar por enlace, proyecto, modelo, observación…"
               aria-label="Buscar enlaces"
-              className="h-10 w-full rounded-lg border border-white/10 bg-black/30 pl-9 pr-9 text-sm text-cream outline-none placeholder:text-stone-600 focus:border-gold/60"
+              className="h-11 w-full rounded-lg border border-white/10 bg-black/30 pl-9 pr-9 text-base text-cream outline-none placeholder:text-stone-500 focus:border-gold/60"
             />
             {query && (
               <button
@@ -300,7 +315,7 @@ export default function LinksManager({
             value={sort}
             onChange={(event) => setSort(event.target.value as LinkManagementSort)}
             aria-label="Ordenar enlaces"
-            className="h-10 rounded-lg border border-white/10 bg-black/30 px-2 text-sm text-cream outline-none focus:border-gold/60"
+            className="h-11 rounded-lg border border-white/10 bg-black/30 px-3 text-base text-cream outline-none focus:border-gold/60"
           >
             <option value="recientes">Más recientes</option>
             <option value="vence_pronto">Vencen antes</option>
@@ -319,15 +334,15 @@ export default function LinksManager({
                 onClick={() => setFilter(entry.id)}
                 aria-pressed={active}
                 className={cn(
-                  'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold transition',
+                  'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-semibold transition',
                   active
                     ? 'border-gold/50 bg-gold/15 text-gold-soft'
-                    : 'border-line text-stone-500 hover:border-white/20 hover:text-stone-300',
+                    : 'border-line text-stone-400 hover:border-white/20 hover:text-stone-200',
                 )}
               >
                 {entry.label}
                 {count > 0 && (
-                  <span className={cn('text-[9px]', active ? 'text-gold-soft/80' : 'text-stone-600')}>
+                  <span className={cn('text-sm', active ? 'text-gold-soft/80' : 'text-stone-400')}>
                     {count}
                   </span>
                 )}
@@ -338,7 +353,7 @@ export default function LinksManager({
       </section>
 
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] text-stone-500">
+        <p className="text-base text-stone-300">
           {visible.length} de {rows.length} enlaces
           {query.trim() ? ` para “${query.trim()}”` : ''}
         </p>
@@ -346,7 +361,7 @@ export default function LinksManager({
           <button
             type="button"
             onClick={clearFilters}
-            className="text-[10px] font-bold text-gold-soft hover:underline"
+            className="text-sm font-semibold text-gold-soft hover:underline"
           >
             Limpiar filtros
           </button>
@@ -355,30 +370,32 @@ export default function LinksManager({
 
       {rows.length === 0 ? (
         <section className="rounded-xl border border-dashed border-line bg-panel p-8 text-center">
-          <Link2 className="mx-auto size-8 text-stone-600" aria-hidden />
-          <h2 className="mt-2 text-sm font-bold text-stone-200">Todavía no publicaste enlaces</h2>
-          <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-stone-500">
-            Cargá un diseño en el editor y usá «Generar Enlace Comercial». Acá vas a poder verlos,
-            buscarlos y gestionarlos todos juntos.
+          <Link2 className="mx-auto size-8 text-stone-500" aria-hidden />
+          <h2 className="mt-2 text-lg font-semibold text-stone-100">
+            Todavía no compartiste ninguna propuesta
+          </h2>
+          <p className="mx-auto mt-2 max-w-md text-base leading-relaxed text-stone-300">
+            Cargá un diseño en el editor y usá «Compartir con tu cliente». Acá vas a ver las
+            respuestas y el historial de cada propuesta.
           </p>
           <Link
             href="/editor"
-            className={cn(buttonVariants({ variant: 'primary', size: 'sm' }), 'mt-4')}
+            className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'mt-4')}
           >
             Ir al editor
           </Link>
         </section>
       ) : visible.length === 0 ? (
         <section className="rounded-xl border border-dashed border-line bg-panel p-8 text-center">
-          <Search className="mx-auto size-8 text-stone-600" aria-hidden />
-          <h2 className="mt-2 text-sm font-bold text-stone-200">No hay enlaces que coincidan</h2>
-          <p className="mt-1 text-xs text-stone-500">
+          <Search className="mx-auto size-8 text-stone-500" aria-hidden />
+          <h2 className="mt-2 text-lg font-semibold text-stone-100">No hay enlaces que coincidan</h2>
+          <p className="mt-2 text-base text-stone-300">
             Probá con otro texto o quitá los filtros para ver todos tus enlaces.
           </p>
           <button
             type="button"
             onClick={clearFilters}
-            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'mt-4')}
+            className={cn(buttonVariants({ variant: 'outline', size: 'md' }), 'mt-4')}
           >
             Limpiar filtros
           </button>
@@ -411,7 +428,7 @@ export default function LinksManager({
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={cn(
-                          'rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase',
+                          'rounded-full border px-2.5 py-1 text-sm font-semibold uppercase tracking-wide',
                           badgeClass(state),
                         )}
                       >
@@ -430,7 +447,7 @@ export default function LinksManager({
                               if (event.key === 'Escape') setEditingTitleFor(null);
                             }}
                             aria-label={`Editar título de ${row.projectId}`}
-                            className="h-7 w-56 rounded-md border border-white/15 bg-black/40 px-2 text-[11px] text-cream outline-none focus:border-gold/60"
+                            className="h-9 w-64 rounded-md border border-white/15 bg-black/40 px-2.5 text-base text-cream outline-none focus:border-gold/60"
                           />
                           <button
                             type="button"
@@ -460,15 +477,12 @@ export default function LinksManager({
                           title="Editar título del proyecto"
                           className="group flex max-w-[18rem] items-center gap-1 text-left"
                         >
-                          <span className="truncate text-[11px] font-semibold text-stone-300 group-hover:text-cream">
+                          <span className="truncate text-base font-semibold text-stone-200 group-hover:text-cream">
                             {row.projectTitle}
                           </span>
-                          <Pencil className="size-3 shrink-0 text-stone-600 group-hover:text-gold-soft" />
+                          <Pencil className="size-3.5 shrink-0 text-stone-500 group-hover:text-gold-soft" />
                         </button>
                       )}
-                      <span className="font-mono text-[9px] text-stone-600">
-                        #{row.projectId.slice(0, 8)}
-                      </span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                       <a
@@ -476,49 +490,40 @@ export default function LinksManager({
                         target="_blank"
                         rel="noreferrer"
                         title={expired ? 'Ver aviso de vencimiento' : 'Abrir vista del cliente'}
-                        className="font-mono text-sm font-semibold text-gold-soft hover:underline"
+                        className="font-mono text-base font-semibold text-gold-soft hover:underline"
                       >
                         /v/{row.linkId}
                       </a>
-                      <span className="text-[10px] text-stone-500">v{row.version}</span>
+                      <span className="text-sm text-stone-400">v{row.version}</span>
                       {row.mateModel && (
-                        <span className="text-[10px] text-stone-500">· {row.mateModel}</span>
+                        <span className="text-sm text-stone-400">· {row.mateModel}</span>
                       )}
                       {row.variantLabel && (
-                        <span className="text-[10px] text-stone-600">· {row.variantLabel}</span>
+                        <span className="text-sm text-stone-400">· {row.variantLabel}</span>
                       )}
                       {row.approvalsCount > 0 && (
-                        <span className="text-[10px] text-emerald-400">
+                        <span className="text-sm text-emerald-300">
                           · {row.approvalsCount} aprobación{row.approvalsCount === 1 ? '' : 'es'}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-[10px] text-stone-600">
-                      Creado {formatLinkDate(row.createdAt)} · Enlace público: vence{' '}
-                      {formatLinkDate(row.expiresAt)}
+                    <p className="mt-2 text-sm text-stone-400">
+                      Creado {formatLinkDate(row.createdAt)} · Vence {formatLinkDate(row.expiresAt)}
                       {state !== 'vencido' && ` (${timeLeft})`}
                     </p>
                     {row.editableArchived ? (
-                      <p className="mt-0.5 text-[9px] leading-relaxed text-sky-300/80">
-                        Respaldo editable del proyecto eliminado · se conserva el historial (título,
-                        enlaces y respuestas).{' '}
-                        {expired
-                          ? 'El enlace público ya venció.'
-                          : `El enlace público sigue vigente hasta ${formatLinkDate(row.expiresAt)}, pero ya no se puede compartir.`}
+                      <p className="mt-1 text-sm leading-relaxed text-sky-200">
+                        Proyecto archivado: se conserva el historial, pero ya no se puede compartir.
                       </p>
                     ) : backupLabel ? (
-                      <p className="mt-0.5 text-[9px] leading-relaxed text-stone-500">
-                        Respaldo editable del proyecto: {backupLabel} (hasta el{' '}
-                        {formatLinkDate(row.backupUntil ?? null)}) · tope {BACKUP_MAX_DAYS} días
-                        desde la creación de cada enlace. Es la copia privada para editar y
-                        descargar la ficha; el enlace público{' '}
-                        {expired ? 'venció' : 'vence'} el {formatLinkDate(row.expiresAt)} y no se
-                        borra al limpiar el respaldo. Descargá la Ficha Técnica (PDF/PNG) desde el
-                        editor antes de que se limpie.
+                      <p className="mt-1 text-sm leading-relaxed text-stone-400">
+                        Quedan {backupLabel} para editar este proyecto (hasta el{' '}
+                        {formatLinkDate(row.backupUntil ?? null)}). Descargá la ficha antes de esa
+                        fecha.
                       </p>
                     ) : null}
                     {row.decision && (
-                      <p className="mt-0.5 text-[10px] text-stone-500">
+                      <p className="mt-1 text-sm text-stone-400">
                         Decisión: {row.decision === 'approved' ? 'aprobada' : 'rechazada'} ·{' '}
                         {formatLinkDate(row.decidedAt)}
                       </p>
@@ -547,16 +552,16 @@ export default function LinksManager({
                             : 'Copiar enlace'
                       }
                       className={cn(
-                        'rounded-md p-1.5',
+                        'rounded-md p-2',
                         !shareable
                           ? 'cursor-not-allowed text-stone-700'
                           : 'text-stone-500 hover:bg-white/5 hover:text-stone-200',
                       )}
                     >
                       {copiedId === row.linkId && shareable ? (
-                        <Check className="size-3.5 text-emerald-400" />
+                        <Check className="size-4 text-emerald-400" />
                       ) : (
-                        <Copy className="size-3.5" />
+                        <Copy className="size-4" />
                       )}
                     </button>
                     <a
@@ -569,9 +574,9 @@ export default function LinksManager({
                           : `Abrir enlace ${row.linkId}`
                       }
                       title={expired ? 'Ver aviso de vencimiento' : 'Abrir vista del cliente'}
-                      className="rounded-md p-1.5 text-stone-500 hover:bg-white/5 hover:text-stone-200"
+                      className="rounded-md p-2 text-stone-500 hover:bg-white/5 hover:text-stone-200"
                     >
-                      <ExternalLink className="size-3.5" />
+                      <ExternalLink className="size-4" />
                     </a>
                     <button
                       type="button"
@@ -594,13 +599,13 @@ export default function LinksManager({
                             : 'Compartir por WhatsApp'
                       }
                       className={cn(
-                        'rounded-md p-1.5',
+                        'rounded-md p-2',
                         !shareable
                           ? 'cursor-not-allowed text-stone-700'
                           : 'text-stone-500 hover:bg-white/5 hover:text-emerald-300',
                       )}
                     >
-                      <MessageCircle className="size-3.5" />
+                      <MessageCircle className="size-4" />
                     </button>
                     <a
                       href={projectPath}
@@ -614,9 +619,9 @@ export default function LinksManager({
                           ? 'Ver aviso de proyecto archivado'
                           : 'Abrir proyecto en el editor'
                       }
-                      className="rounded-md p-1.5 text-stone-500 hover:bg-white/5 hover:text-stone-200"
+                      className="rounded-md p-2 text-stone-500 hover:bg-white/5 hover:text-stone-200"
                     >
-                      <FolderOpen className="size-3.5" />
+                      <FolderOpen className="size-4" />
                     </a>
                     <button
                       type="button"
@@ -635,35 +640,35 @@ export default function LinksManager({
                           : 'text-stone-500 hover:text-rose-300',
                       )}
                     >
-                      <Trash2 className="size-3.5" />
+                      <Trash2 className="size-4" />
                     </button>
                   </div>
                 </div>
 
                 {row.observation && (
-                  <details className="mt-2 rounded-md border border-white/10 bg-black/20 px-2.5 py-2">
-                    <summary className="cursor-pointer text-[10px] font-bold text-sky-300">
+                  <details className="mt-2 rounded-md border border-white/10 bg-black/20 px-3 py-2.5">
+                    <summary className="cursor-pointer text-sm font-semibold text-sky-300">
                       {observationTitle}
                     </summary>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-[11px] leading-relaxed text-stone-300">
+                    <p className="mt-1 whitespace-pre-wrap break-words text-base leading-relaxed text-stone-200">
                       {row.observation}
                     </p>
-                    <p className="mt-1 text-[9px] text-stone-500">
+                    <p className="mt-1 text-sm text-stone-400">
                       {formatLinkDate(row.observedAt)}
                     </p>
                   </details>
                 )}
 
                 {confirmDeleteId === row.linkId && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1.5">
-                    <span className="text-[10px] text-rose-200">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2">
+                    <span className="text-base text-rose-100">
                       ¿Eliminar /v/{row.linkId} y sus respuestas?
                     </span>
                     <button
                       type="button"
                       onClick={() => void deleteLink(row.linkId)}
                       disabled={deletingId === row.linkId}
-                      className="rounded-md border border-rose-400/40 px-2 py-0.5 text-[10px] font-bold text-rose-200 hover:bg-rose-500/20 disabled:opacity-60"
+                      className="rounded-md border border-rose-400/40 px-2.5 py-1 text-sm font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-60"
                     >
                       {deletingId === row.linkId ? 'Eliminando…' : 'Sí, eliminar'}
                     </button>
@@ -671,7 +676,7 @@ export default function LinksManager({
                       type="button"
                       onClick={() => setConfirmDeleteId(null)}
                       disabled={deletingId === row.linkId}
-                      className="px-1.5 py-0.5 text-[10px] text-stone-400 hover:text-stone-200 disabled:opacity-60"
+                      className="px-2 py-1 text-sm text-stone-300 hover:text-stone-100 disabled:opacity-60"
                     >
                       Cancelar
                     </button>
@@ -682,6 +687,7 @@ export default function LinksManager({
           })}
         </ul>
       )}
-    </div>
+      </div>
+    </>
   );
 }

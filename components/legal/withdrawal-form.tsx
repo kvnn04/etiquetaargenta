@@ -153,7 +153,7 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
             : 'No pudimos registrar la solicitud. Reintentá en unos minutos.'),
       );
     } catch {
-      setError('No pudimos contactar el servidor. Revisá tu conexión y reintentá.');
+      setError('No pudimos conectar. Revisá tu conexión y reintentá.');
     } finally {
       setBusy(false);
     }
@@ -199,7 +199,7 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
             </p>
             <p>
               La acreditación final depende de Mercado Pago y del banco emisor. Tus proyectos,
-              assets y links se conservan.
+              diseños y enlaces se conservan.
             </p>
           </>
         ) : success.autoRefund === 'sync_pending' ? (
@@ -212,7 +212,7 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
             </p>
             <p>
               La acreditación final depende de Mercado Pago y del banco emisor. Tus proyectos,
-              assets y links se conservan.
+              diseños y enlaces se conservan.
             </p>
           </>
         ) : success.autoRefund === 'failed' ? (
@@ -222,7 +222,7 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
               reembolso en este intento: lo reintentamos y te contactamos. Tu PRO sigue hasta el
               fin del ciclo ya pago.
             </p>
-            <p>Tus proyectos, assets y links se conservan.</p>
+            <p>Tus proyectos, diseños y enlaces se conservan.</p>
           </>
         ) : success.autoRefund === 'scheduled' ? (
           <>
@@ -240,7 +240,7 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
             <p>
               Tu acceso PRO sigue hasta{' '}
               <strong>{periodEndText ?? 'el fin del ciclo ya pago'}</strong> y después tu cuenta
-              vuelve a FREE. Tus proyectos, assets y links se conservan.
+              vuelve al Plan demo. Tus proyectos, diseños y enlaces se conservan.
             </p>
           </>
         ) : (
@@ -258,7 +258,7 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
             </p>
             <p>
               Si no corresponde reembolso, la baja opera al final del ciclo ya pago. Tus proyectos,
-              assets y links se conservan.
+              diseños y enlaces se conservan.
             </p>
           </>
         )}
@@ -358,7 +358,7 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
           className={legalTextareaClass}
           placeholder="Contanos brevemente qué pasó (opcional)"
         />
-        <p className="mt-1 text-right text-[10px] text-stone-600">{form.message.length}/2000</p>
+        <p className="mt-1 text-right text-[11px] text-stone-500">{form.message.length}/2000</p>
       </Field>
 
       <div>
@@ -399,7 +399,7 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           {busy ? 'Registrando solicitud…' : 'Enviar solicitud de arrepentimiento'}
         </Button>
-        <p className="text-[10px] leading-relaxed text-stone-500">
+        <p className="text-[11px] leading-relaxed text-stone-500">
           Sin registro ni login. Recibís un código y un acuse por email.
         </p>
       </div>

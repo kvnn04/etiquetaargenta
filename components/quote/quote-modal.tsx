@@ -47,6 +47,7 @@ import {
 } from '@/lib/quote/snapshot';
 import { OBSERVACIONES_MAX } from '@/lib/quote/texts';
 import { canonicalLinkUrl, whatsappShareHref } from '@/lib/links/states';
+import { useDialogFocus } from '@/lib/ui/use-dialog-focus';
 import { overflowBannerText } from '@/lib/overflow';
 import {
   downloadBlob,
@@ -105,13 +106,13 @@ function FichaCard({
       className={`rounded-xl border px-3 py-2.5 ${styleByState[state] ?? styleByState.plain}`}
       data-card={title}
     >
-      <p className="text-[9px] font-bold uppercase tracking-wider text-stone-400">{title}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-stone-400">{title}</p>
       <p
-        className={`mt-1 text-[13px] font-semibold leading-tight ${inkByState[state] ?? inkByState.plain}`}
+        className={`mt-1 text-sm font-semibold leading-tight ${inkByState[state] ?? inkByState.plain}`}
       >
         {value}
       </p>
-      {caption ? <p className="mt-0.5 text-[9px] text-stone-500">{caption}</p> : null}
+      {caption ? <p className="mt-0.5 text-[11px] text-stone-500">{caption}</p> : null}
     </div>
   );
 }
@@ -119,7 +120,7 @@ function FichaCard({
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="text-[10px] font-black uppercase tracking-[0.2em] text-gold-soft">
+      <span className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft">
         {children}
       </span>
       <span className="h-px flex-1 bg-line" />
@@ -171,6 +172,7 @@ export default function QuoteModal({
   const [error, setError] = useState<string | null>(null);
   const [confirmKind, setConfirmKind] = useState<ExportKind | null>(null);
   const [posHint, setPosHint] = useState<string | null>(null);
+  const dialogRef = useDialogFocus<HTMLDivElement>(open, onClose);
 
   /* ── R1: captura del snapshot (Abrir / Actualizar) ─────────────────────── */
   const captureNow = useCallback((): FichaSnapshot | null => {
@@ -472,10 +474,12 @@ export default function QuoteModal({
   return (
     <div
       id="quoteModal"
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-label="Ficha Técnica del Producto"
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4 backdrop-blur-sm"
+      aria-label="Ficha técnica del producto"
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4 backdrop-blur-sm outline-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -496,15 +500,15 @@ export default function QuoteModal({
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold text-stone-100">
-              {snapshot?.brand.title ?? 'Ficha Técnica'}
+            <p className="truncate text-sm font-semibold text-stone-100">
+              {snapshot?.brand.title ?? 'Ficha técnica'}
             </p>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-gold-soft">
-              Ficha Técnica de Producto
+            <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-gold-soft">
+              Ficha del producto
             </p>
           </div>
           {snapshot && (
-            <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-emerald-300">
+            <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-300">
               Actualizado a las{' '}
               {new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit' }).format(
                 new Date(snapshot.capturedAt),
@@ -539,18 +543,18 @@ export default function QuoteModal({
                   </div>
                 )}
               </div>
-              <p className="mt-2 text-center text-[10px] text-stone-500">
-                Vista del render HD — sin guías, sin marca de agua (la misma que se imprime)
+              <p className="mt-2 text-center text-[11px] text-stone-500">
+                Vista del render en alta calidad, sin guías ni marca de agua.
               </p>
             </div>
 
             {/* Observaciones (R5): session-scoped + chip "sin capturar" */}
             <div className="rounded-xl border border-gold/20 bg-black/20 p-4">
               <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
                   Observaciones
                 </h3>
-                <span className="text-[10px] tabular-nums text-stone-500">
+                <span className="text-[11px] tabular-nums text-stone-500">
                   {observaciones.length}/{OBSERVACIONES_MAX}
                 </span>
               </div>
@@ -563,15 +567,13 @@ export default function QuoteModal({
                 className="mt-2 w-full resize-none rounded-lg border border-line bg-black/30 px-3 py-2 text-xs leading-relaxed text-stone-100 placeholder:text-stone-600 focus:border-gold/50 focus:outline-none"
               />
               {obsSinCapturar && snapshot && (
-                <p className="mt-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[10px] text-amber-200">
-                  Observaciones sin capturar — pulsa <b>Actualizar</b> para imprimirlas en la
-                  ficha.
+                <p className="mt-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+                  Observaciones sin capturar. Pulsá <b>Actualizar</b> para imprimirlas en la ficha.
                 </p>
               )}
-              <p className="mt-2 text-[10px] leading-relaxed text-stone-600">
-                El snapshot fue congelado al abrir {snapshot ? '(hash ' + snapshot.hash + ')' : ''}
-                . Las ediciones de la escena NO alteran la ficha (R1) hasta que pulses
-                Actualizar.
+              <p className="mt-2 text-[11px] leading-relaxed text-stone-500">
+                La ficha se actualiza cuando pulsás <b>Actualizar</b>. Los cambios en la escena no
+                la modifican.
               </p>
             </div>
           </div>
@@ -741,7 +743,7 @@ export default function QuoteModal({
                 ) : (
                   <FileImage className="h-4 w-4" />
                 )}
-                {busyKind === 'png' ? 'Generando PNG…' : 'Descargar Ficha (PNG)'}
+                {busyKind === 'png' ? 'Generando PNG…' : 'Descargar ficha (PNG)'}
                 {freeLocked && <Lock className="h-3.5 w-3.5 text-rose-300" />}
               </Button>
               <Button
@@ -760,21 +762,20 @@ export default function QuoteModal({
               </Button>
               <Button variant="ghost" size="md" onClick={() => handleLinkAction('enlace')}>
                 <Link2 className="h-4 w-4" />
-                Generar Enlace Comercial
+                Compartir con tu cliente
               </Button>
               <Button variant="ghost" size="md" onClick={() => handleLinkAction('envio')}>
                 Enviar por WhatsApp
               </Button>
               {!renderReady && (
-                <span className="text-[10px] text-stone-500">Preparando la vista HD…</span>
+                <span className="text-[11px] text-stone-500">Preparando la vista HD…</span>
               )}
             </div>
 
-            <p className="text-[10px] leading-relaxed text-stone-600">
+            <p className="text-[11px] leading-relaxed text-stone-500">
               {freeLocked
-                ? 'Con plan FREE el intento de export llega al servidor: recibe 402 y el Paywall se abre acá mismo (R7 — el candado es decoración de UI, la decisión real la toma el server). '
-                : 'El ticket de export (5 min, firmado y ligado al hash del snapshot) se emite y verifica server-side antes de adjuntar el archivo (R7). '}
-              El registro QA del taller queda en <span className="font-mono">GET /api/exports</span>.
+                ? 'La descarga de la ficha está disponible en Plan PRO.'
+                : 'La ficha queda guardada en Mis enlaces, lista para descargar o compartir.'}
             </p>
           </div>
         </div>

@@ -38,3 +38,7 @@ supabase/.temp/
 /termo_system_1L_3d.html
 /3d_botella_bowling.html
 /botella térmica deportiva de acero inoxidable con pico rebatible y_mosquetón_3d.html
+
+# skills locales de agentes (herramientas, no forman parte de la app)
+/.agents/
+/skills-lock.json

@@ -78,16 +78,23 @@ export default function BoxColorCard() {
   return (
     <div className="rounded-xl border border-line bg-panel p-4 space-y-4">
       <div className="flex items-center gap-2">
-        <Palette className="h-4 w-4 text-gold" />
-        <h2 className="text-sm font-semibold tracking-wide text-cream">Materiales y Estampado</h2>
+        <Palette className="h-4 w-4 text-gold-soft" aria-hidden />
+        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+          Materiales
+        </p>
       </div>
-      <p className="text-[10px] leading-relaxed text-stone-600">
-        Color del cartón rígido y tinte del estampado sobre la tapa. El tinte se aplica a SVG e
-        imágenes; “Original” conserva los colores del archivo.
-      </p>
+      <div>
+        <h2 className="text-base font-semibold text-cream">Color y estampado</h2>
+        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+          Elegí el color del cartón y el tinte del estampado. “Original” conserva los colores del
+          archivo.
+        </p>
+      </div>
 
       <section className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wider text-stone-400">Color del cartón</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+          Color del cartón
+        </p>
         <div className="flex flex-wrap gap-2">
           {BOX_PALETTE.map((color) => (
             <Swatch
@@ -119,12 +126,12 @@ export default function BoxColorCard() {
             }}
             className="h-8 w-28 rounded-md border border-white/10 bg-black/30 px-2 font-mono text-xs text-stone-100 outline-none transition focus:border-gold/50 focus:ring-1 focus:ring-gold/40"
           />
-          <span className="text-[10px] text-stone-500">{boxColorName(currentHex)}</span>
+          <span className="text-[11px] text-stone-500">{boxColorName(currentHex)}</span>
           <button
             type="button"
             title="Volver al cartón por defecto"
             onClick={() => setBoxColor(BOX_DEFAULT_COLOR)}
-            className="ml-auto flex items-center gap-1 text-[10px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
+            className="ml-auto flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
           >
             <RotateCcw className="h-3 w-3" />
             Reset
@@ -135,7 +142,7 @@ export default function BoxColorCard() {
       <hr className="border-line" />
 
       <section className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wider text-stone-400">Tinte del estampado</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">Tinte del estampado</p>
         <div className="grid grid-cols-4 gap-1.5">
           {BOX_TINT_OPTIONS.map((option) => (
             <button
@@ -154,7 +161,7 @@ export default function BoxColorCard() {
             </button>
           ))}
         </div>
-        <p className="flex items-center gap-2 text-[10px] text-stone-600">
+        <p className="flex items-center gap-2 text-[11px] text-stone-500">
           Tinte vigente: <span className="text-stone-300">{boxTintLabel(box.tint)}</span>
           {printHex !== 'Original' && (
             <span

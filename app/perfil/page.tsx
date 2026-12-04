@@ -199,6 +199,7 @@ export default async function ProfilePage({
         userId={user.id}
         displayName={row.base_name ?? ''}
         emailVerified={Boolean(emailConfirmedAt)}
+        plan={planView}
         legal={{
           current: LEGAL_VERSIONS,
           accepted: latestAcceptance,

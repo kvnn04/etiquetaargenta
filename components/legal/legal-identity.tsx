@@ -27,53 +27,53 @@ export default function LegalIdentity({ compact = false }: { compact?: boolean }
     >
       <h2
         id="identidad-proveedor"
-        className="text-[11px] font-bold uppercase tracking-[.2em] text-gold-soft"
+        className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft"
       >
         Identidad del proveedor
       </h2>
 
-      <dl className="mt-3 grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
+      <dl className="mt-3 grid gap-x-6 gap-y-2.5 text-xs sm:grid-cols-2">
         <div>
-          <dt className="text-[10px] uppercase tracking-wider text-stone-500">Nombre comercial</dt>
-          <dd className="text-stone-200">{LEGAL_ENTITY.name}</dd>
+          <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">Nombre comercial</dt>
+          <dd className="mt-0.5 text-stone-200">{LEGAL_ENTITY.name}</dd>
         </div>
         {LEGAL_ENTITY.legalName && (
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-stone-500">Razón social</dt>
-            <dd className="text-stone-200">{LEGAL_ENTITY.legalName}</dd>
+            <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">Razón social</dt>
+            <dd className="mt-0.5 text-stone-200">{LEGAL_ENTITY.legalName}</dd>
           </div>
         )}
         {LEGAL_ENTITY.cuit && (
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-stone-500">CUIT</dt>
-            <dd className="font-mono text-stone-200">{LEGAL_ENTITY.cuit}</dd>
+            <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">CUIT</dt>
+            <dd className="mt-0.5 font-mono text-stone-200">{LEGAL_ENTITY.cuit}</dd>
           </div>
         )}
         {LEGAL_ENTITY.taxCondition && (
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-stone-500">
+            <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">
               Condición fiscal
             </dt>
-            <dd className="text-stone-200">{LEGAL_ENTITY.taxCondition}</dd>
+            <dd className="mt-0.5 text-stone-200">{LEGAL_ENTITY.taxCondition}</dd>
           </div>
         )}
         {LEGAL_ENTITY.address && (
           <div className="sm:col-span-2">
-            <dt className="text-[10px] uppercase tracking-wider text-stone-500">Domicilio legal</dt>
-            <dd className="text-stone-200">{LEGAL_ENTITY.address}</dd>
+            <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">Domicilio legal</dt>
+            <dd className="mt-0.5 text-stone-200">{LEGAL_ENTITY.address}</dd>
           </div>
         )}
         <div>
-          <dt className="text-[10px] uppercase tracking-wider text-stone-500">Atención</dt>
-          <dd className="text-stone-200">
+          <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">Atención</dt>
+          <dd className="mt-0.5 text-stone-200">
             {LEGAL_ATTENTION_AREA}
             <br />
             {LEGAL_ENTITY.hours}
           </dd>
         </div>
         <div>
-          <dt className="text-[10px] uppercase tracking-wider text-stone-500">Canal</dt>
-          <dd className="space-y-1 text-stone-200">
+          <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">Canal</dt>
+          <dd className="mt-0.5 space-y-1 text-stone-200">
             {LEGAL_ENTITY.email ? (
               <a className="underline decoration-gold/40 underline-offset-2 hover:text-gold-soft" href={`mailto:${LEGAL_ENTITY.email}`}>
                 {LEGAL_ENTITY.email}
@@ -102,7 +102,7 @@ export default function LegalIdentity({ compact = false }: { compact?: boolean }
               </span>
             )}
             {!hasPhone && (
-              <span className="block text-[10px] text-stone-500">
+              <span className="block text-[11px] text-stone-500">
                 Atención electrónica por email y formularios.
               </span>
             )}
@@ -115,10 +115,8 @@ export default function LegalIdentity({ compact = false }: { compact?: boolean }
           role="status"
           className="mt-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200"
         >
-          <strong>Publicación pendiente de datos del titular:</strong> {missing.join(', ')}. Se
-          completan con las variables <span className="font-mono">LEGAL_ENTITY_*</span> /{' '}
-          <span className="font-mono">LEGAL_EMAIL</span> antes del go-live; no inventamos datos
-          legales.
+          Estamos completando los datos del proveedor. Mientras tanto, podés contactarnos desde
+          los formularios de arrepentimiento o de derechos de datos.
         </p>
       )}
     </section>

@@ -17,7 +17,7 @@
  * ============================================================================ */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, Minus, Plus } from 'lucide-react';
+import { AlertTriangle, Check, Minus, Plus, Ruler } from 'lucide-react';
 import { useEditorStore } from '@/lib/store/editor';
 import {
   DIAMETER_STEP_MM,
@@ -177,7 +177,7 @@ export default function DimensionsCard() {
 
   const inputClass = (field: FieldKey) =>
     cn(
-      'h-8 w-[4.5rem] rounded-md border bg-black/30 px-2 text-right text-xs font-semibold text-stone-100 outline-none transition',
+      'h-9 w-[4.8rem] rounded-md border bg-black/30 px-2 text-right text-sm font-semibold text-stone-100 outline-none transition',
       warning?.field === field
         ? 'border-amber-400/70 text-amber-100'
         : 'border-white/10 focus:border-gold/50',
@@ -188,21 +188,24 @@ export default function DimensionsCard() {
 
   return (
     <div className="rounded-xl border border-line bg-panel p-4">
-      <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400">
-        Medidas de la Virola
-      </h3>
-      <p className="mt-1 text-[10px] leading-relaxed text-stone-600">
-        Medidas y Geometría de Círculos — edición milimétrica FREE (R1 de{' '}
-        <span className="font-mono">spec_tecnica_geometrica</span>).
+      <div className="flex items-center gap-2">
+        <Ruler className="h-4 w-4 text-gold-soft" aria-hidden />
+        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+          Medidas
+        </p>
+      </div>
+      <h2 className="mt-1 text-base font-semibold text-cream">Ajustá la virola</h2>
+      <p className="mt-1 text-xs leading-relaxed text-stone-400">
+        Definí el diámetro exterior y el de la boca. Las métricas se recalculan al instante.
       </p>
 
       {/* ---- D_ext ---- */}
       <div className="mt-3 rounded-lg border border-white/10 bg-black/20 p-2.5">
         <div className="flex items-baseline justify-between">
-          <label htmlFor="dia-ext" className="text-[11px] font-bold text-stone-300">
-            D_ext · diámetro exterior
+          <label htmlFor="dia-ext" className="text-[11px] font-semibold text-stone-200">
+            Diámetro exterior
           </label>
-          <span className="text-[9px] text-stone-600">
+          <span className="text-[11px] text-stone-500">
             mín {fmtMm(extRange.min)} · máx {fmtMm(extRange.max)}
           </span>
         </div>
@@ -239,7 +242,7 @@ export default function DimensionsCard() {
           <button type="button" className={stepperClass} aria-label="Sumar 0,5 mm a D_ext" onClick={() => step('ext', +DIAMETER_STEP)}>
             <Plus className="h-3 w-3" />
           </button>
-          <span className="text-[10px] text-stone-600">mm</span>
+          <span className="text-[11px] text-stone-500">mm</span>
         </div>
         <input
           type="range"
@@ -257,10 +260,10 @@ export default function DimensionsCard() {
       {/* ---- D_int ---- */}
       <div className="mt-2 rounded-lg border border-white/10 bg-black/20 p-2.5">
         <div className="flex items-baseline justify-between">
-          <label htmlFor="dia-int" className="text-[11px] font-bold text-stone-300">
-            D_int · diámetro de la boca
+          <label htmlFor="dia-int" className="text-[11px] font-semibold text-stone-200">
+            Diámetro de la boca
           </label>
-          <span className="text-[9px] text-stone-600">
+          <span className="text-[11px] text-stone-500">
             mín {fmtMm(intRange.min)} · máx {fmtMm(intRange.max)}
           </span>
         </div>
@@ -297,7 +300,7 @@ export default function DimensionsCard() {
           <button type="button" className={stepperClass} aria-label="Sumar 0,5 mm a D_int" onClick={() => step('int', +DIAMETER_STEP)}>
             <Plus className="h-3 w-3" />
           </button>
-          <span className="text-[10px] text-stone-600">mm</span>
+          <span className="text-[11px] text-stone-500">mm</span>
         </div>
         <input
           type="range"
@@ -315,28 +318,28 @@ export default function DimensionsCard() {
       {/* ---- Métricas auto-calculadas (R2) ---- */}
       <div className="mt-3 grid grid-cols-2 gap-2">
         <div className="rounded-lg border border-gold/35 bg-gold/10 p-2.5">
-          <p className="text-[9px] font-bold uppercase tracking-wider text-gold-soft/90">
-            Círculo Central de Grabado
+          <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-gold-soft/90">
+            Círculo central de grabado
           </p>
-          <p className="mt-1 text-lg font-bold leading-none text-gold-soft" data-testid="metric-centro">
+          <p className="mt-1 text-lg font-semibold leading-none text-gold-soft" data-testid="metric-centro">
             {fmtMm(metrics.centerDiameterMm)}
-            <span className="ml-1 text-[10px] font-medium text-gold-soft/70">mm</span>
+            <span className="ml-1 text-[11px] font-medium text-gold-soft/70">mm</span>
           </p>
         </div>
         <div className="rounded-lg border border-white/10 bg-black/20 p-2.5">
-          <p className="text-[9px] font-bold uppercase tracking-wider text-stone-500">
+          <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-stone-500">
             Ancho de chapa plana
           </p>
-          <p className="mt-1 text-lg font-bold leading-none text-stone-200" data-testid="metric-banda">
+          <p className="mt-1 text-lg font-semibold leading-none text-stone-200" data-testid="metric-banda">
             {fmtMm(metrics.bandWidthMm)}
-            <span className="ml-1 text-[10px] font-medium text-stone-500">mm</span>
+            <span className="ml-1 text-[11px] font-medium text-stone-500">mm</span>
           </p>
         </div>
       </div>
 
       {/* ---- Checkbox group de guías (R5/R6) ---- */}
       <div className="mt-3 space-y-1.5 border-t border-white/5 pt-3">
-        <p className="text-[9px] font-bold uppercase tracking-wider text-stone-500">
+        <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-stone-500">
           Guías de simetría
         </p>
         {GUIDE_CHECKBOXES.map(({ key, label }) => {
@@ -362,14 +365,14 @@ export default function DimensionsCard() {
                 className="h-2 w-2 shrink-0 rounded-full ring-1 ring-black/60"
                 style={{ backgroundColor: GUIDE_COLORS[key] }}
               />
-              <span className={cn('text-[11px]', active ? 'text-stone-300' : 'text-stone-500')}>
+              <span className={cn('text-xs', active ? 'text-stone-200' : 'text-stone-500')}>
                 {label}
               </span>
             </button>
           );
         })}
-        <p className="px-1 text-[9px] leading-relaxed text-stone-600">
-          Se guardan en el proyecto (R6) y <b>jamás</b> salen en exportes/links.
+        <p className="px-1 text-[11px] leading-relaxed text-stone-500">
+          Se guardan con el proyecto y nunca salen en los exportes ni en los enlaces.
         </p>
       </div>
     </div>
@@ -380,7 +383,7 @@ const DIAMETER_STEP = DIAMETER_STEP_MM; // R1: paso obligatorio (0.5) — un sol
 
 function InlineWarning({ message }: { message: string }) {
   return (
-    <p className="mt-1.5 flex items-start gap-1.5 rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-1.5 text-[10px] leading-relaxed text-amber-200">
+    <p className="mt-1.5 flex items-start gap-1.5 rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-1.5 text-[11px] leading-relaxed text-amber-200">
       <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
       <span>{message}</span>
     </p>

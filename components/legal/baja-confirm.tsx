@@ -95,11 +95,11 @@ export default function BajaConfirm({
       setError(
         payload?.message ??
           (response.status === 410
-            ? 'El link venció. Pedí uno nuevo desde el Botón de Baja.'
+            ? 'El enlace venció. Pedí uno nuevo desde el Botón de Baja.'
             : 'No pudimos confirmar la baja. Reintentá en un momento.'),
       );
     } catch {
-      setError('No pudimos contactar el servidor. Revisá tu conexión y reintentá.');
+      setError('No pudimos conectar. Revisá tu conexión y reintentá.');
     } finally {
       setBusy(false);
     }
@@ -120,7 +120,7 @@ export default function BajaConfirm({
         {periodEnd && !result.manual && (
           <p className="mt-2 text-xs leading-relaxed text-stone-400">
             Tu acceso PRO sigue hasta el <strong className="text-stone-200">{periodEnd}</strong>.
-            Después vuelven los límites del plan FREE, conservando proyectos, assets y links.
+            Después vuelven los límites del Plan demo, conservando proyectos, diseños y enlaces.
           </p>
         )}
         {/* El caso manual ya viene explicado con precisión en `result.message`
@@ -166,15 +166,15 @@ export default function BajaConfirm({
     return (
       <div role="status" className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-5">
         <p className="flex items-center gap-2 text-sm font-semibold text-amber-200">
-          <ShieldAlert className="h-4 w-4" aria-hidden /> El link de confirmación venció
+          <ShieldAlert className="h-4 w-4" aria-hidden /> El enlace de confirmación venció
         </p>
         <p className="mt-2 text-xs leading-relaxed text-amber-100/90">
-          Por seguridad, el link de la solicitud <span className="font-mono">{code}</span> dura 24
+          Por seguridad, el enlace de la solicitud <span className="font-mono">{code}</span> dura 24
           horas. No se canceló nada. Pedí uno nuevo desde el Botón de Baja con el mismo email: se
           conserva el código.
         </p>
         <Link href={LEGAL_LINKS.cancellation} className="mt-4 inline-block text-xs font-semibold text-gold-soft underline underline-offset-4">
-          Generar un link nuevo
+          Generar un enlace nuevo
         </Link>
       </div>
     );
@@ -182,7 +182,7 @@ export default function BajaConfirm({
 
   return (
     <div className="rounded-2xl border border-line bg-panel p-5">
-      <p className="text-[10px] font-bold uppercase tracking-[.22em] text-gold-soft">
+      <p className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-soft">
         Confirmación de baja
       </p>
       <h1 className="mt-1 text-xl font-bold text-cream">Confirmá la baja del servicio</h1>
@@ -192,7 +192,7 @@ export default function BajaConfirm({
         {expiresLabel && (
           <>
             {' '}
-            El link vence el <span className="text-stone-200">{expiresLabel}</span>.
+            El enlace vence el <span className="text-stone-200">{expiresLabel}</span>.
           </>
         )}
       </p>
@@ -222,7 +222,7 @@ export default function BajaConfirm({
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserMinus className="h-4 w-4" />}
         {busy ? 'Confirmando baja…' : 'Confirmar baja del servicio'}
       </Button>
-      <p className="mt-3 text-[10px] leading-relaxed text-stone-600">
+      <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
         Un solo uso. No pedimos tarjeta ni contraseña. Si el email no coincide con la cuenta, no
         cancelamos nada y te contactamos.
       </p>

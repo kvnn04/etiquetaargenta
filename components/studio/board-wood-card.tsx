@@ -28,16 +28,20 @@ export default function BoardWoodCard() {
   return (
     <div className="rounded-xl border border-line bg-panel p-4 space-y-4">
       <div className="flex items-center gap-2">
-        <TreePine className="h-4 w-4 text-gold" />
-        <h2 className="text-sm font-semibold tracking-wide text-cream">Madera y Grabado Láser</h2>
+        <TreePine className="h-4 w-4 text-gold-soft" aria-hidden />
+        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+          Materiales
+        </p>
       </div>
-      <p className="text-[10px] leading-relaxed text-stone-600">
-        Elegí la madera de la tabla. El grabado se tiñe con el tono de quemado de cada veta y la
-        intensidad regula su profundidad visual.
-      </p>
+      <div>
+        <h2 className="text-base font-semibold text-cream">Madera y grabado</h2>
+        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+          Elegí la madera de la tabla. La intensidad regula la profundidad visual del grabado.
+        </p>
+      </div>
 
       <section className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wider text-stone-400">Madera</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">Madera</p>
         <div className="grid grid-cols-5 gap-1.5">
           {BOARD_WOODS.map((wood) => {
             const on = wood.id === board.wood;
@@ -65,7 +69,7 @@ export default function BoardWoodCard() {
                 />
                 <span
                   className={[
-                    'text-[9px] font-medium leading-tight',
+                    'text-[11px] font-medium leading-tight',
                     on ? 'text-cream' : 'text-stone-400 group-hover:text-stone-200',
                   ].join(' ')}
                 >
@@ -75,7 +79,7 @@ export default function BoardWoodCard() {
             );
           })}
         </div>
-        <p className="flex items-center gap-2 text-[10px] text-stone-500">
+        <p className="flex items-center gap-2 text-[11px] text-stone-500">
           <span
             className="inline-block h-3 w-3 rounded-full border border-white/20"
             style={{ backgroundColor: active.burnTint }}
@@ -90,7 +94,7 @@ export default function BoardWoodCard() {
 
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-400">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
             <Flame className="h-3.5 w-3.5 text-gold" />
             Intensidad de quemado
           </p>
@@ -106,7 +110,7 @@ export default function BoardWoodCard() {
           onChange={(e) => setBoardBurn(Number(e.target.value))}
           className="w-full accent-gold"
         />
-        <div className="flex justify-between text-[9px] text-stone-600">
+        <div className="flex justify-between text-[11px] text-stone-500">
           <span>{BOARD_BURN_RANGE.min}% · suave</span>
           <span>{BOARD_BURN_RANGE.max}% · profundo</span>
         </div>
@@ -116,19 +120,19 @@ export default function BoardWoodCard() {
 
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-400">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
             <Crosshair className="h-3.5 w-3.5 text-gold" />
             Posición del grabado
           </p>
           <button
             type="button"
             onClick={() => setBoardPosition({ x: 0, y: 0 })}
-            className="flex items-center gap-1 text-[10px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
+            className="flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
           >
             Centrar
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-2 text-[10px] text-stone-500">
+        <div className="grid grid-cols-2 gap-2 text-[11px] text-stone-500">
           <label className="flex items-center gap-2">
             <span className="w-3">X</span>
             <input
@@ -158,7 +162,7 @@ export default function BoardWoodCard() {
             <span className="w-8 text-right font-mono text-stone-300">{board.posY}</span>
           </label>
         </div>
-        <p className="text-[9px] leading-relaxed text-stone-600">
+        <p className="text-[11px] leading-relaxed text-stone-500">
           Mové el grabado con estos sliders X/Y (o “Centrar”). La órbita de la vista queda libre:
           el diseño no se arrastra con el puntero y nunca invade la canaleta antiderrame.
         </p>

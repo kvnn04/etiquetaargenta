@@ -560,41 +560,29 @@ export default function DesignCard() {
     <div className="rounded-xl border border-line bg-panel p-4 space-y-4">
       {/* Header */}
       <div className="flex items-center gap-2">
-        <FileImage className="w-4 h-4 text-gold" />
-        <h2 className="text-sm font-semibold text-cream tracking-wide">
-          Cargar Archivo / Edición del Vector
-        </h2>
+        <FileImage className="h-4 w-4 text-gold-soft" aria-hidden />
+        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+          Diseño
+        </p>
       </div>
-      <p className="text-[10px] leading-relaxed text-stone-600">
-        {mateboxSpec ? (
-          <>
-            Escala y posición del Grabado Láser o Sticker Color — FREE, sin candado. El archivo
-            se usa en sesión; escala, posición y acabado son lo que guarda el proyecto. La caja
-            bolsa no tiene rotación 2D ni espejo.
-          </>
-        ) : boardSpec ? (
-          <>
-            Rotación y escala del grabado láser — FREE, sin candado. El archivo se usa en sesión;
-            rotación, escala y posición son lo que guarda el proyecto. La tabla no tiene espejo.
-          </>
-        ) : boxSpec ? (
-          <>
-            Rotación y escala del estampado — FREE, sin candado. El archivo se usa en sesión;
-            rotación y escala son lo que guarda el proyecto. La caja no tiene espejo.
-          </>
-        ) : (
-          <>
-            Rotación, espejo y escala del grabado — FREE, sin candado (§6 de{' '}
-            <span className="font-mono">spec_rotacion</span> y{' '}
-            <span className="font-mono">spec_escala</span>). El archivo se usa en sesión;
-            rotación, escala y espejo son lo que guarda el proyecto.
-          </>
-        )}
-      </p>
+      <div>
+        <h2 className="text-base font-semibold text-cream">Tu arte en el producto</h2>
+        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+          {mateboxSpec
+            ? 'Subí el arte y ajustá su tamaño y posición. La caja bolsa no rota ni se espeja.'
+            : boardSpec
+              ? 'Subí el arte y ajustá su rotación y tamaño. La tabla no se espeja.'
+              : boxSpec
+                ? 'Subí el arte y ajustá su rotación y tamaño. La caja no se espeja.'
+                : 'Subí el arte y ajustá rotación, espejo y tamaño. Todo queda guardado con el proyecto.'}
+        </p>
+      </div>
 
       {/* ─────────────── SECCIÓN A — ARCHIVO ─────────────── */}
       <section className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wider text-stone-400">Archivo</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+          Archivo
+        </p>
 
         <input
           ref={fileRef}
@@ -610,13 +598,13 @@ export default function DesignCard() {
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={fileBusy}
-            className="flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-xs text-stone-300 transition-all hover:border-gold/50 hover:text-cream disabled:opacity-40 focus:outline-none"
+            className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-stone-200 transition-all hover:border-gold/50 hover:text-cream disabled:opacity-40 focus:outline-none"
           >
-            <ImagePlus className="h-3.5 w-3.5" />
-            {fileBusy ? 'Procesando…' : 'Cargar Archivo'}
+            <ImagePlus className="h-4 w-4" aria-hidden />
+            {fileBusy ? 'Procesando…' : 'Subir archivo'}
           </button>
           {designAsset && (
-            <span className="flex min-w-0 items-center gap-1.5 rounded-lg border border-white/10 bg-black/20 px-2 py-1 text-[10px] text-stone-300">
+            <span className="flex min-w-0 items-center gap-1.5 rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[11px] text-stone-300">
               <span className="max-w-[9.5rem] truncate text-cream" title={designAsset.name}>
                 {designAsset.name}
               </span>
@@ -634,8 +622,8 @@ export default function DesignCard() {
         </div>
 
         {fileError && (
-          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[10px] leading-relaxed text-amber-200">
-            {fileError} El último diseño válido sigue {boxSpec ? 'estampado' : 'grabado'} (§6).
+          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+            {fileError} El último diseño válido sigue {boxSpec ? 'estampado' : 'grabado'}.
           </p>
         )}
 
@@ -644,16 +632,16 @@ export default function DesignCard() {
         {!thermoSpec && !boxSpec && !boardSpec && !mateboxSpec && <EngravingPreview />}
 
         {!designAsset && !fileError && (
-          <p className="text-[10px] leading-relaxed text-stone-600">
+          <p className="text-[11px] leading-relaxed text-stone-500">
             {mateboxSpec
               ? `Sin diseño: la cara frontal sale lisa. SVG, PNG o WebP con trazado; al cargar se ajusta al área frontal de ${mateboxSpec.printWidthMm} × ${mateboxSpec.printHeightMm} mm. El modo, los colores y la posición se ajustan en Materiales.`
               : boardSpec
-                ? 'Sin diseño: la tabla sale lisa. SVG o PNG con trazado; al cargar se ajusta al área interior de 492 × 272 mm (2.5 % de margen). La posición se ajusta con los sliders X/Y del menú.'
+                ? 'Sin diseño: la tabla sale lisa. SVG o PNG con trazado; al cargar se ajusta al área interior de 492 × 272 mm. La posición se ajusta con los controles de Materiales.'
                 : boxSpec
                   ? 'Sin diseño: la tapa sale lisa. SVG o PNG con trazado; al cargar se ajusta al área imprimible de 264 × 164 mm y la vista previa es en vivo en el 3D.'
                   : thermoSpec
                     ? `Sin diseño: el cuerpo sale liso. SVG o PNG con trazado; al cargar se ajusta a la zona lateral y se puede mover con el dedo sobre ${thermoNoun}.`
-                    : 'Sin diseño: la corona sale lisa. SVG o PNG con trazado tocando el anillo; al cargar se congela el 100 % (R1) y la vista previa es en vivo en el 3D y en el anillo de arriba.'}
+                    : 'Sin diseño: la corona sale lisa. SVG o PNG con trazado tocando el anillo; la vista previa es en vivo en el 3D y en el anillo de arriba.'}
           </p>
         )}
       </section>
@@ -666,7 +654,7 @@ export default function DesignCard() {
       {/* ─────── SECCIÓN B — ALINEACIÓN Y ROTACIÓN DEL GRABADO (360°) ─────── */}
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">
-          <p className="text-xs font-bold uppercase tracking-wider text-stone-400">
+          <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
             {boardSpec
               ? 'Rotación del Grabado (360°)'
               : boxSpec
@@ -677,7 +665,7 @@ export default function DesignCard() {
                     : 'Posición Angular del Grabado'
                   : 'Rotación del Grabado (360°)'}
           </p>
-          <span className="text-[9px] text-stone-600">
+          <span className="text-[11px] text-stone-500">
             {boardSpec
               ? 'plano de la tabla · paso 0.5°'
               : boxSpec
@@ -688,7 +676,7 @@ export default function DesignCard() {
                     ? 'frente fijo de 114°'
                     : thermoSpec
                       ? 'arco libre (sin manija)'
-                      : 'paso 0.5° (R3)'}
+                      : 'paso 0.5°'}
           </span>
         </div>
 
@@ -739,8 +727,8 @@ export default function DesignCard() {
             ].join(' ')}
           />
           <span className="text-xs text-stone-500">°</span>
-          <span className="flex-1 text-right text-[10px] text-stone-600">
-            {snapped !== null ? 'imán enganchado' : angleInvalid ? 'restaura al salir' : 'continuo 0.5°'}
+          <span className="flex-1 text-right text-[11px] text-stone-500">
+            {snapped !== null ? 'imán activo' : angleInvalid ? 'se ajusta al salir' : 'ajuste continuo'}
           </span>
         </div>
 
@@ -775,15 +763,15 @@ export default function DesignCard() {
             la caja rota en 2D y no usa imán). */}
         <div className="flex items-center justify-between gap-2">
           {boardSpec ? (
-            <span className="text-[10px] text-stone-600">
+            <span className="text-[11px] text-stone-500">
               Rotación 2D sobre el área interior; la tabla no tiene imán ni espejo.
             </span>
           ) : boxSpec ? (
-            <span className="text-[10px] text-stone-600">
+            <span className="text-[11px] text-stone-500">
               Rotación 2D sobre la tapa; la caja no tiene imán ni espejo.
             </span>
           ) : thermoSpec ? (
-            <span className="text-[10px] text-stone-600">
+            <span className="text-[11px] text-stone-500">
               {isMateThermo
                 ? 'El frente fijo de 90° (±45°) limita el grabado; el dorso queda libre.'
                 : isBottle
@@ -802,7 +790,7 @@ export default function DesignCard() {
                 onChange={toggleMagnet}
                 className="accent-gold"
               />
-              <Magnet className={`h-3.5 w-3.5 ${snapMagnet ? 'text-gold-soft' : 'text-stone-600'}`} />
+              <Magnet className={`h-3.5 w-3.5 ${snapMagnet ? 'text-gold-soft' : 'text-stone-500'}`} />
               Imán en 0°/90°/180°/270°
             </label>
           )}
@@ -814,7 +802,7 @@ export default function DesignCard() {
                 ? 'Vuelve a 0° conservando la escala'
                 : 'Vuelve al centro conservando escala y espejo'
             }
-            className="flex items-center gap-1 text-[10px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
+            className="flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
           >
             <RotateCcw className="h-3 w-3" />
             Reset
@@ -831,10 +819,10 @@ export default function DesignCard() {
               onChange={() => setDesignMirror(!mirror)}
               className="accent-gold"
             />
-            <FlipHorizontal2 className={`h-3.5 w-3.5 ${mirror ? 'text-gold-soft' : 'text-stone-600'}`} />
+            <FlipHorizontal2 className={`h-3.5 w-3.5 ${mirror ? 'text-gold-soft' : 'text-stone-500'}`} />
             Espejo del grabado
-            <span className="ml-auto text-[9px] text-stone-600">
-              {mirror ? 'invertido sobre eje vertical' : 'normal (R2)'}
+            <span className="ml-auto text-[11px] text-stone-500">
+              {mirror ? 'invertido sobre eje vertical' : 'normal'}
             </span>
           </label>
         )}
@@ -844,10 +832,10 @@ export default function DesignCard() {
         {thermoSpec && (
           <div className="space-y-3 rounded-xl border border-line bg-black/20 p-3">
             <div className="flex items-baseline justify-between">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
-                Posición Vertical
+              <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+                Posición vertical
               </p>
-              <span className="text-[9px] text-stone-600">-100 abajo · 100 arriba</span>
+              <span className="text-[11px] text-stone-500">-100 abajo · 100 arriba</span>
             </div>
             <div className="flex items-center gap-3">
               <MoveVertical className="h-3.5 w-3.5 shrink-0 text-stone-500" />
@@ -861,7 +849,7 @@ export default function DesignCard() {
                 onChange={(e) => setThermoOffset(Number(e.target.value))}
                 className="w-full accent-gold"
               />
-              <span className="w-10 shrink-0 text-right font-mono text-[10px] text-stone-400">
+              <span className="w-10 shrink-0 text-right font-mono text-[11px] text-stone-400">
                 {thermoOffset > 0 ? `+${thermoOffset}` : thermoOffset}
               </span>
             </div>
@@ -873,7 +861,7 @@ export default function DesignCard() {
                 className="accent-gold"
               />
               Grabado invertido (negativo)
-              <span className="ml-auto text-[9px] text-stone-600">
+              <span className="ml-auto text-[11px] text-stone-500">
                 {thermoInvert ? 'fondo quemado' : 'trazo quemado'}
               </span>
             </label>
@@ -888,26 +876,26 @@ export default function DesignCard() {
       {/* ─────── SECCIÓN C — TAMAÑO / ESCALA DEL GRABADO (pos 7) ─────── */}
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">
-          <p className="text-xs font-bold uppercase tracking-wider text-stone-400">
+          <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
             {mateboxSpec
               ? 'Tamaño / Escala del Diseño'
               : boxSpec
                 ? 'Tamaño / Escala del Estampado'
                 : 'Tamaño / Escala del Grabado'}
           </p>
-          <span className="text-[9px] text-stone-600">
-            {mateboxSpec ? 'paso 1%' : 'paso 0.5% (R8)'}
+          <span className="text-[11px] text-stone-500">
+            {mateboxSpec ? 'paso 1%' : 'paso 0.5%'}
           </span>
         </div>
 
         {/* Badge de estado de margen R5 (§4: junto al banner) */}
         <div className="flex items-center justify-between gap-2">
           {!check ? (
-            <span className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-stone-500">
+            <span className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
               {designAsset ? 'midiendo trazado…' : 'sin diseño'}
             </span>
           ) : overflowing ? (
-            <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-300">
+            <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-300">
               {mateboxSpec
                 ? '⚠ Fuera del área frontal'
                 : boardSpec
@@ -917,7 +905,7 @@ export default function DesignCard() {
                     : '⚠ Con riesgo de chorreo'}
             </span>
           ) : (
-            <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-400">
+            <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-400">
               {mateboxSpec
                 ? 'Dentro del área frontal'
                 : boardSpec
@@ -928,7 +916,7 @@ export default function DesignCard() {
             </span>
           )}
           {!thermoSpec && !boxSpec && !boardSpec && !mateboxSpec && inkScanDegraded && designAsset && (
-            <span className="text-[9px] text-amber-300/80">Detección aproximada (§6)</span>
+            <span className="text-[11px] text-amber-300/80">Detección aproximada</span>
           )}
         </div>
 
@@ -936,7 +924,7 @@ export default function DesignCard() {
         {overflowing && check && (
           <p
             className={[
-              'flex gap-1.5 rounded-lg px-2.5 py-2 text-[10px] leading-relaxed',
+              'flex gap-2 rounded-lg px-3 py-2 text-[11px] leading-relaxed',
               severe
                 ? 'border border-rose-500/50 bg-rose-500/10 text-rose-200'
                 : 'border border-amber-500/40 bg-amber-500/10 text-amber-200',
@@ -957,7 +945,7 @@ export default function DesignCard() {
           </p>
         )}
 
-        <p className="text-[10px] leading-relaxed text-stone-600">
+        <p className="text-[11px] leading-relaxed text-stone-500">
           {mateboxSpec ? (
             <>
               El <span className="text-stone-400">100%</span> es el área frontal completa de{' '}
@@ -987,9 +975,9 @@ export default function DesignCard() {
             </>
           ) : (
             <>
-              El <span className="text-stone-400">100%</span> queda congelado al cargar el archivo
-              (R1: la envolvente toca el anillo); editar medidas NO re-escala el diseño, solo
-              re-chequea. La tolerancia del anillo es 0 mm estricta (R4).
+              El <span className="text-stone-300">100%</span> queda fijado al cargar el archivo: la
+              envolvente toca el anillo. Cambiar las medidas no re-escala el diseño, solo vuelve a
+              revisar que entre.
             </>
           )}
         </p>
@@ -1049,8 +1037,8 @@ export default function DesignCard() {
             ].join(' ')}
           />
           <span className="text-xs text-stone-500">%</span>
-          <span className="flex-1 text-right text-[10px] text-stone-600">
-            {scaleInvalid ? 'restaura al salir' : `${scaleLabel} vigente`}
+          <span className="flex-1 text-right text-[11px] text-stone-500">
+            {scaleInvalid ? 'se ajusta al salir' : `${scaleLabel} aplicada`}
           </span>
         </div>
 

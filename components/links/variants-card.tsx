@@ -27,7 +27,7 @@ export default function VariantsCard() {
           <p className="mt-1 text-[11px] leading-relaxed text-stone-300">
             Solo se puede enviar un diseño por ahora.
           </p>
-          <p className="mt-1 text-[10px] leading-relaxed text-stone-600">
+          <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
             El enlace publica el diseño actual con su rotación, escala y espejo. Las opciones
             A/B/C quedaron desactivadas; los enlaces viejos que ya las tienen siguen abriéndose
             igual.

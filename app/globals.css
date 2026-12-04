@@ -6,38 +6,111 @@
   --background: #090a0d;
   --panel: #131316;
   --panel-soft: #0b0b0d;
+  --panel-raised: #1a191c;
   --line: rgba(201, 170, 118, 0.18);
+  --line-strong: rgba(201, 170, 118, 0.34);
   --gold: #c49a60;
   --gold-strong: #b88a4e;
   --gold-soft: #e7c58e;
   --cream: #f3eee5;
+  --muted: #a8a29a;
+  --muted-strong: #c7c2ba;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #fb7185;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-panel: var(--panel);
   --color-panel-soft: var(--panel-soft);
+  --color-panel-raised: var(--panel-raised);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-gold: var(--gold);
   --color-gold-strong: var(--gold-strong);
   --color-gold-soft: var(--gold-soft);
   --color-cream: var(--cream);
+  --color-muted: var(--muted);
+  --color-muted-strong: var(--muted-strong);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
+  background-image:
+    radial-gradient(1100px 560px at 12% -8%, rgba(196, 154, 96, 0.09), transparent 62%),
+    radial-gradient(900px 520px at 100% 0%, rgba(196, 154, 96, 0.045), transparent 58%);
+  background-attachment: fixed;
   color: var(--cream);
   font-family: var(--font-sans);
   letter-spacing: 0.005em;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(196, 154, 96, 0.32);
+  color: #fffaf2;
+}
+
+/* Un solo foco visible para toda la app. Los componentes pueden reforzarlo. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+input[type='checkbox'] {
+  accent-color: var(--gold-strong);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(201, 170, 118, 0.28) transparent;
 }
 
 /* Scroll fino alineado al prototipo */
-.thin-scroll::-webkit-scrollbar { width: 5px; }
+.thin-scroll::-webkit-scrollbar { width: 6px; }
 .thin-scroll::-webkit-scrollbar-track { background: transparent; }
 .thin-scroll::-webkit-scrollbar-thumb {
-  background: rgba(201, 170, 118, 0.25);
+  background: rgba(201, 170, 118, 0.28);
   border-radius: 9999px;
+}
+.thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(201, 170, 118, 0.45);
+}
+
+/* Superficie base reutilizable: una sola receta para todas las tarjetas. */
+.surface {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.surface-raised {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(196, 154, 96, 0.07), transparent 60%),
+    var(--panel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* --------------------------------------------------------------------------

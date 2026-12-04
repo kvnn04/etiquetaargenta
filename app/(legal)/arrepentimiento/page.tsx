@@ -28,7 +28,7 @@ export default async function WithdrawalPage() {
   return (
     <article className="legal-prose">
       <header>
-        <p className="text-[10px] font-bold uppercase tracking-[.24em] text-gold-soft">
+        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-gold-soft">
           Derechos del consumidor
         </p>
         <h1 className="mt-1 text-2xl font-bold text-cream sm:text-3xl">
@@ -79,7 +79,7 @@ export default async function WithdrawalPage() {
         <li>
           <strong>Acceso.</strong> Si corresponde reembolso, damos de baja el plan en el momento. Si
           el pago está fuera de la ventana, la baja opera al final del ciclo ya pago. Tus proyectos,
-          assets y enlaces se conservan; después del ciclo vuelven los límites del plan FREE.
+          diseños y enlaces se conservan; después del ciclo vuelven los límites del Plan demo.
         </li>
       </ol>
 

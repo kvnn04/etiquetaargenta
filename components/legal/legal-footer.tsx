@@ -37,30 +37,27 @@ export default function LegalFooter({
       )}
     >
       {prominent && (
-        <p className="mb-1 text-[10px] font-bold uppercase tracking-[.24em] text-gold-soft">
+        <p className="mb-1.5 text-sm font-bold uppercase tracking-[.24em] text-gold-soft">
           Derechos del consumidor
         </p>
       )}
 
       <nav
         aria-label="Enlaces legales"
-        className={cn(
-          'mx-auto flex flex-wrap items-center justify-center gap-x-4 gap-y-2',
-          compact ? 'text-[10px]' : 'text-[11px]',
-        )}
+        className="mx-auto flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm"
       >
         <Link
           href={LEGAL_LINKS.terms}
           className="inline-flex items-center gap-1.5 text-stone-400 transition hover:text-gold-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
         >
-          <FileText className="h-3.5 w-3.5" aria-hidden />
+          <FileText className="h-4 w-4" aria-hidden />
           Términos y Condiciones
         </Link>
         <Link
           href={LEGAL_LINKS.privacy}
           className="inline-flex items-center gap-1.5 text-stone-400 transition hover:text-gold-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
         >
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+          <ShieldCheck className="h-4 w-4" aria-hidden />
           Política de Privacidad
         </Link>
         <a
@@ -69,7 +66,7 @@ export default function LegalFooter({
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 text-stone-400 transition hover:text-gold-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
         >
-          <Scale className="h-3.5 w-3.5" aria-hidden />
+          <Scale className="h-4 w-4" aria-hidden />
           Defensa del Consumidor
         </a>
       </nav>
@@ -82,20 +79,14 @@ export default function LegalFooter({
       >
         <Link
           href={LEGAL_LINKS.withdrawal}
-          className={cn(
-            'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gold/45 bg-gold/10 px-3.5 py-2 font-bold uppercase tracking-wide text-gold-soft transition hover:border-gold/70 hover:bg-gold/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold',
-            compact ? 'text-[10px]' : 'text-[11px]',
-          )}
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gold/45 bg-gold/10 px-3.5 py-2 text-sm font-bold uppercase tracking-wide text-gold-soft transition hover:border-gold/70 hover:bg-gold/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
         >
           <ArrowLeftRight className="h-4 w-4 shrink-0" aria-hidden />
           Botón de Arrepentimiento
         </Link>
         <Link
           href={LEGAL_LINKS.cancellation}
-          className={cn(
-            'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gold/45 bg-gold/10 px-3.5 py-2 font-bold uppercase tracking-wide text-gold-soft transition hover:border-gold/70 hover:bg-gold/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold',
-            compact ? 'text-[10px]' : 'text-[11px]',
-          )}
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-gold/45 bg-gold/10 px-3.5 py-2 text-sm font-bold uppercase tracking-wide text-gold-soft transition hover:border-gold/70 hover:bg-gold/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
         >
           <UserMinus className="h-4 w-4 shrink-0" aria-hidden />
           Botón de Baja de Servicio
@@ -103,7 +94,7 @@ export default function LegalFooter({
       </div>
 
       {prominent && (
-        <p className="mx-auto mt-3 max-w-xl text-[10px] leading-relaxed text-stone-500">
+        <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-stone-400">
           Sin registro ni login para usarlos. Arrepentimiento: 10 días corridos. Baja: confirmación
           por email y acceso hasta el fin del ciclo ya pago. Respuesta en 24 h; derechos de datos en
           5 días hábiles.

@@ -115,7 +115,7 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
             : 'No pudimos registrar la solicitud. Reintentá en unos minutos.'),
       );
     } catch {
-      setError('No pudimos contactar el servidor. Revisá tu conexión y reintentá.');
+      setError('No pudimos conectar. Revisá tu conexión y reintentá.');
     } finally {
       setBusy(false);
     }
@@ -132,7 +132,7 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
 
     return (
       <LegalSuccess
-        title={success.resent ? 'Link reenviado' : 'Solicitud de baja registrada'}
+        title={success.resent ? 'Enlace reenviado' : 'Solicitud de baja registrada'}
         code={success.code}
         emailSent={success.emailSent}
         contactEmail={contactEmail || undefined}
@@ -141,7 +141,7 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
         <p className="rounded-lg border border-gold/30 bg-gold/10 px-3 py-2 text-gold-soft">
           <MailCheck className="mr-1 inline h-3.5 w-3.5" aria-hidden />
           <strong>Todavía no cancelamos nada.</strong> Abrí el email que te enviamos y tocá
-          &quot;Confirmar la baja&quot;. El link vence el <strong>{expiresLabel}</strong> y se puede
+          &quot;Confirmar la baja&quot;. El enlace vence el <strong>{expiresLabel}</strong> y se puede
           usar una sola vez.
         </p>
         <p>
@@ -150,7 +150,7 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
         </p>
         <p>
           Si no te llega el email, revisá spam. Podés volver a este formulario después de 5 minutos
-          para regenerar el link con el mismo código.
+          para regenerar el enlace con el mismo código.
         </p>
         <p>
           También podés cancelar al instante desde el{' '}
@@ -250,7 +250,7 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
           className={legalTextareaClass}
           placeholder="Contanos brevemente el motivo (opcional)"
         />
-        <p className="mt-1 text-right text-[10px] text-stone-600">{form.message.length}/2000</p>
+        <p className="mt-1 text-right text-[11px] text-stone-500">{form.message.length}/2000</p>
       </Field>
 
       <div>
@@ -274,7 +274,7 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
           />
           <span>
             Confirmo que quiero dar de baja el servicio y entiendo que la baja se ejecuta recién
-            cuando abra el link de confirmación que me van a enviar por email.
+            cuando abra el enlace de confirmación que me van a enviar por email.
           </span>
         </label>
         {fieldErrors.confirmation && (
@@ -291,7 +291,7 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserMinus className="h-4 w-4" />}
           {busy ? 'Registrando baja…' : 'Pedir baja del servicio'}
         </Button>
-        <p className="text-[10px] leading-relaxed text-stone-500">
+        <p className="text-[11px] leading-relaxed text-stone-500">
           Sin registro ni login. La baja no se ejecuta en este paso.
         </p>
       </div>

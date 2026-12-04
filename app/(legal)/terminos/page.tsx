@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = legalMetadata({
   title: 'Términos y Condiciones',
   description:
-    'Términos y Condiciones del Simulador Mates: planes FREE y PRO, precio, renovación, cancelación, arrepentimiento, reembolsos, propiedad intelectual y jurisdicción.',
+    'Términos y Condiciones del Simulador Mates: planes demo y PRO, precio, renovación, cancelación, arrepentimiento, reembolsos, propiedad intelectual y jurisdicción.',
   path: LEGAL_LINKS.terms,
 });
 
@@ -28,7 +28,7 @@ export default async function TermsPage() {
   return (
     <article className="legal-prose">
       <header>
-        <p className="text-[10px] font-bold uppercase tracking-[.24em] text-gold-soft">Legal</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-gold-soft">Legal</p>
         <h1 className="mt-1 text-2xl font-bold text-cream sm:text-3xl">
           Términos y Condiciones
         </h1>
@@ -62,7 +62,7 @@ export default async function TermsPage() {
         propuestas 3D con clientes del taller. La licencia es para uso personal o comercial del
         taller y no incluye la reventa, sublicencia ni explotación del software como producto
         propio. La aceptación de estos términos es un requisito para contratar el Plan PRO; el
-        Plan FREE se rige por las mismas reglas en lo que resulte aplicable.
+        Plan demo se rige por las mismas reglas en lo que resulte aplicable.
       </p>
 
       <h2>3. Cuenta y registro</h2>
@@ -74,13 +74,13 @@ export default async function TermsPage() {
         años.
       </p>
 
-      <h2>4. Planes FREE y PRO</h2>
+      <h2>4. Plan demo y Plan PRO</h2>
       <p>
-        El <strong>Plan FREE</strong> es permanente y permite usar el editor con límites: un
+        El <strong>Plan demo</strong> es permanente y permite usar el editor con límites: un
         proyecto, un diseño y marca de agua en las salidas. El <strong>Plan PRO</strong> es mensual
         y agrega, mientras esté activo: salidas sin marca de agua, enlaces comerciales ilimitados,
-        fichas en HD (PNG/PDF) y el logo del taller en la cabecera. La matriz de capacidades
-        publicada en el editor es la referencia vigente.
+        fichas en HD (PNG/PDF) y el logo del taller en la cabecera. Las funciones de cada plan se
+        muestran antes de contratar y en el editor.
       </p>
 
       <h2>5. Precio, moneda e impuestos</h2>
@@ -115,14 +115,14 @@ export default async function TermsPage() {
         Podés dar de baja en cualquier momento desde el{' '}
         <Link href={LEGAL_LINKS.cancellation}>Botón de Baja de Servicio</Link>, desde el Centro de
         Suscripción del Perfil o desde el Portal de Mercado Pago. La baja no exige login ni trámite
-        adicional. Para evitar que un tercero cancele tu cuenta, te enviamos un link de confirmación
+        adicional. Para evitar que un tercero cancele tu cuenta, te enviamos un enlace de confirmación
         al email de la cuenta, válido por 24 horas.
       </p>
       <p>
         Al confirmar la baja se cancela el débito automático y no se generan cobros posteriores. La
         baja opera <strong>al final del ciclo ya pago</strong>: conservás el acceso PRO hasta esa
-        fecha y después la cuenta vuelve a FREE, sin reembolso. Tus proyectos, assets y enlaces
-        guardados se conservan.
+        fecha y después la cuenta vuelve al Plan demo, sin reembolso. Tus proyectos, diseños
+        y enlaces guardados se conservan.
       </p>
       <p>
         La baja desde el Centro de Suscripción y el Botón de Baja no generan reembolsos. El reembolso
@@ -181,8 +181,8 @@ export default async function TermsPage() {
       <h2>12. Disponibilidad y conservación</h2>
       <p>
         Hacemos esfuerzos razonables para mantener el servicio disponible, pero no prometemos un
-        100 % ininterrumpido: puede haber mantenimiento o fallas de proveedores. Si bajás a FREE,
-        se conservan proyectos, assets y enlaces según las reglas del producto. Si eliminás tu
+        100 % ininterrumpido: puede haber mantenimiento o fallas de proveedores. Si pasás al Plan demo,
+        se conservan proyectos, diseños y enlaces según las reglas del producto. Si eliminás tu
         cuenta, se aplica el flujo de 30 días de restauración y luego la purga, salvo la evidencia
         legal que corresponda conservar.
       </p>
