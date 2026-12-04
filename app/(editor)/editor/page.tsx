@@ -36,12 +36,15 @@ export default async function EditorPage({
     paywall?: string | string[];
     project?: string | string[];
     proyecto?: string | string[];
+    /** «Nuevo diseño»: arranca un proyecto en blanco, sin reusar el último. */
+    nuevo?: string | string[];
   }>;
 }) {
   const params = await searchParams;
   const initialPaywallOpen = params.paywall === '1';
   const projectParam = typeof params.project === 'string' ? params.project.trim() : '';
   const projectUnavailable = params.proyecto === 'no-disponible';
+  const newProject = params.nuevo === '1';
 
   /* DEV ONLY (DEV_AUTH_BYPASS=1): editor sin login. Perfil de prueba PRO para
    * trabajar las formas del mate sin marca de agua ni gates. */
@@ -54,6 +57,7 @@ export default async function EditorPage({
         legalVersions={LEGAL_VERSIONS}
         projectUnavailable={false}
         initialProject={null}
+        newProject={newProject}
         profile={{
           exists: true,
           baseName: 'Taller Dev',
@@ -154,7 +158,7 @@ export default async function EditorPage({
   let projectRow: ProjectRow | null = null;
   let projectArchived = false;
   let archivedProjectTitle: string | null = null;
-  if (projectParam) {
+  if (!newProject && projectParam) {
     const requested = await supabase
       .from('projects')
       .select('id, state, updated_at, title, editable_cleared_at')
@@ -179,7 +183,7 @@ export default async function EditorPage({
     } else {
       projectRow = requested.data;
     }
-  } else {
+  } else if (!newProject) {
     const latest = await supabase
       .from('projects')
       .select('id, state, updated_at, title, editable_cleared_at')
@@ -229,6 +233,7 @@ export default async function EditorPage({
       projectUnavailable={projectUnavailable}
       projectArchived={projectArchived}
       archivedProjectTitle={archivedProjectTitle}
+      newProject={newProject}
     />
   );
 }

@@ -323,6 +323,19 @@ describe('R2/R8 — URL canónica + cierre por WhatsApp', () => {
     );
   });
 
+  it('con título propio nombra la propuesta en el mensaje', () => {
+    expect(whatsappShareText('https://simulador.com/v/3a8f9b', 'Regalo para Ana')).toBe(
+      '¡Hola! Te comparto la propuesta interactiva en 3D «Regalo para Ana»: https://simulador.com/v/3a8f9b. Podés girarlo y elegir tu opción favorita. El enlace estará vigente 48 horas.',
+    );
+    expect(
+      whatsappShareHref('https://simulador.com/v/3a8f9b', 'Regalo para Ana'),
+    ).toBe(
+      `https://wa.me/?text=${encodeURIComponent(
+        whatsappShareText('https://simulador.com/v/3a8f9b', 'Regalo para Ana'),
+      )}`,
+    );
+  });
+
   it('share a `wa.me/?text=` SIN destinatario (selector de contactos) y texto url-encoded', () => {
     const url = 'https://simulador.com/v/3a8f9b';
     expect(whatsappShareHref(url)).toBe(

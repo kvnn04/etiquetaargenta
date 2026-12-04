@@ -141,6 +141,7 @@ export default function QuoteModal({
   observaciones,
   onObservacionesChange,
   linkId,
+  linkTitle,
   onGenerateLink,
 }: {
   open: boolean;
@@ -155,6 +156,8 @@ export default function QuoteModal({
    * (GET /api/links, primera versión sin expirar) y acá queda ligado al
    * snapshot inmutable de la Ficha (input PASSTHROUGH dejado en pos 9). */
   linkId: string | null;
+  /** Nombre propio del enlace vigente: encabeza el mensaje de WhatsApp. */
+  linkTitle: string | null;
   /** Pos 10A: abre el modal del Enlace Comercial sobre la Ficha (misma capa). */
   onGenerateLink: () => void;
 }) {
@@ -458,7 +461,7 @@ export default function QuoteModal({
     setPosHint(null);
     /* El share NO lleva número: WhatsApp abre el selector y el taller elige al
      * cliente. El E.164 del Perfil es el destino de la aprobación (R6). */
-    window.open(whatsappShareHref(url), '_blank', 'noopener,noreferrer');
+    window.open(whatsappShareHref(url, linkTitle), '_blank', 'noopener,noreferrer');
   }
 
   if (!open) return null;

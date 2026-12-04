@@ -85,6 +85,14 @@
 - Footer legal y tarjetas de derechos de “Perfil” a 14–16 px.
 - Verificación: `npm run typecheck` y `npm run build` pasan sin errores.
 
+### 2026-12-04 — Nombre propio por enlace y «Nuevo diseño»
+
+- Mis enlaces: cada versión muestra y edita su propio nombre, sin renombrar el proyecto ni las demás versiones.
+- Modal del enlace: campo «Nombre de esta propuesta» al publicar; el mensaje de WhatsApp usa ese nombre.
+- «Nuevo diseño» abre el editor en blanco (`/editor?nuevo=1`); el primer autosave crea el proyecto y la URL queda en `?project=<id>`.
+- Migración `0014_link_titles.sql` (nombre propio + backfill desde el proyecto); a aplicar en Supabase.
+- Verificación: `npm run typecheck`, `npm run test` (748/748) y `npm run build` sin errores.
+
 ## Próxima tarea
 
 - Pasada visual con datos reales en 375, 768, 1024 y 1440 px.

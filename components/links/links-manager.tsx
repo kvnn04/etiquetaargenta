@@ -28,7 +28,7 @@ import {
 } from '@/lib/links/states';
 import { formatLinkDate } from '@/lib/links/responses';
 import { ACTIVE_LINKS_LIMIT, backupRemainingLabel } from '@/lib/links/retention';
-import { PROJECT_TITLE_MAX, normalizeProjectTitle } from '@/lib/projects/title';
+import { LINK_TITLE_MAX, normalizeLinkTitle } from '@/lib/links/title';
 import {
   filterAndSortLinks,
   linkExpired,
@@ -98,7 +98,7 @@ export default function LinksManager({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /* Título editable inline: un solo proyecto a la vez. */
+  /* Título editable inline: un solo ENLACE a la vez (cada versión es propia). */
   const [editingTitleFor, setEditingTitleFor] = useState<string | null>(null);
   const [titleDraft, setTitleDraft] = useState('');
   const [titleSaving, setTitleSaving] = useState(false);
@@ -143,9 +143,9 @@ export default function LinksManager({
     }
   }
 
-  function shareWhatsApp(linkId: string): void {
+  function shareWhatsApp(linkId: string, title: string): void {
     const url = canonicalLinkUrl(linkId, canonicalSiteOrigin(window.location.origin));
-    window.open(whatsappShareHref(url), '_blank', 'noopener,noreferrer');
+    window.open(whatsappShareHref(url, title), '_blank', 'noopener,noreferrer');
   }
 
   async function deleteLink(linkId: string): Promise<void> {
@@ -176,23 +176,23 @@ export default function LinksManager({
     setFilter('todos');
   }
 
-  function startTitleEdit(projectId: string, currentTitle: string): void {
-    setEditingTitleFor(projectId);
+  function startTitleEdit(linkId: string, currentTitle: string): void {
+    setEditingTitleFor(linkId);
     setTitleDraft(currentTitle);
     setError(null);
   }
 
-  async function saveTitle(projectId: string): Promise<void> {
+  async function saveTitle(linkId: string): Promise<void> {
     if (titleSaving) return;
-    const normalized = normalizeProjectTitle(titleDraft);
+    const normalized = normalizeLinkTitle(titleDraft);
     if (!normalized) {
-      setError('El título del proyecto no puede quedar vacío.');
+      setError('El nombre del enlace no puede quedar vacío.');
       return;
     }
     setTitleSaving(true);
     setError(null);
     try {
-      const response = await fetch(`/api/projects/${projectId}/title`, {
+      const response = await fetch(`/api/links/${linkId}/title`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: normalized }),
@@ -203,7 +203,7 @@ export default function LinksManager({
       }
       const data = (await response.json().catch(() => null)) as { title?: unknown } | null;
       if (!response.ok) {
-        setError('No se pudo guardar el título. Intentá de nuevo.');
+        setError('No se pudo guardar el nombre del enlace. Intentá de nuevo.');
         return;
       }
       const title =
@@ -211,11 +211,11 @@ export default function LinksManager({
           ? data.title
           : normalized;
       setRows((current) =>
-        current.map((row) => (row.projectId === projectId ? { ...row, projectTitle: title } : row)),
+        current.map((row) => (row.linkId === linkId ? { ...row, linkTitle: title } : row)),
       );
       setEditingTitleFor(null);
     } catch {
-      setError('No se pudo guardar el título: revisá la conexión.');
+      setError('No se pudo guardar el nombre del enlace: revisá la conexión.');
     } finally {
       setTitleSaving(false);
     }
@@ -236,7 +236,7 @@ export default function LinksManager({
           </p>
         </div>
         <Link
-          href="/editor"
+          href="/editor?nuevo=1"
           className={cn(buttonVariants({ variant: 'primary', size: 'md' }))}
         >
           Nuevo diseño
@@ -379,7 +379,7 @@ export default function LinksManager({
             respuestas y el historial de cada propuesta.
           </p>
           <Link
-            href="/editor"
+            href="/editor?nuevo=1"
             className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'mt-4')}
           >
             Ir al editor
@@ -434,27 +434,27 @@ export default function LinksManager({
                       >
                         {editionBadgeText(state, badgeVariant)}
                       </span>
-                      {editingTitleFor === row.projectId ? (
+                      {editingTitleFor === row.linkId ? (
                         <span className="flex items-center gap-1">
                           <input
                             type="text"
                             autoFocus
                             value={titleDraft}
-                            maxLength={PROJECT_TITLE_MAX}
+                            maxLength={LINK_TITLE_MAX}
                             onChange={(event) => setTitleDraft(event.target.value)}
                             onKeyDown={(event) => {
-                              if (event.key === 'Enter') void saveTitle(row.projectId);
+                              if (event.key === 'Enter') void saveTitle(row.linkId);
                               if (event.key === 'Escape') setEditingTitleFor(null);
                             }}
-                            aria-label={`Editar título de ${row.projectId}`}
+                            aria-label={`Editar nombre del enlace ${row.linkId}`}
                             className="h-9 w-64 rounded-md border border-white/15 bg-black/40 px-2.5 text-base text-cream outline-none focus:border-gold/60"
                           />
                           <button
                             type="button"
-                            onClick={() => void saveTitle(row.projectId)}
+                            onClick={() => void saveTitle(row.linkId)}
                             disabled={titleSaving}
-                            aria-label="Guardar título"
-                            title="Guardar título"
+                            aria-label="Guardar nombre del enlace"
+                            title="Guardar nombre"
                             className="rounded-md p-1 text-emerald-300 hover:bg-white/5 disabled:opacity-60"
                           >
                             <Check className="size-3.5" />
@@ -463,7 +463,7 @@ export default function LinksManager({
                             type="button"
                             onClick={() => setEditingTitleFor(null)}
                             disabled={titleSaving}
-                            aria-label="Cancelar edición del título"
+                            aria-label="Cancelar edición del nombre"
                             title="Cancelar"
                             className="rounded-md p-1 text-stone-500 hover:bg-white/5 hover:text-stone-200 disabled:opacity-60"
                           >
@@ -473,12 +473,12 @@ export default function LinksManager({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => startTitleEdit(row.projectId, row.projectTitle)}
-                          title="Editar título del proyecto"
+                          onClick={() => startTitleEdit(row.linkId, row.linkTitle)}
+                          title="Editar nombre de este enlace"
                           className="group flex max-w-[18rem] items-center gap-1 text-left"
                         >
                           <span className="truncate text-base font-semibold text-stone-200 group-hover:text-cream">
-                            {row.projectTitle}
+                            {row.linkTitle}
                           </span>
                           <Pencil className="size-3.5 shrink-0 text-stone-500 group-hover:text-gold-soft" />
                         </button>
@@ -581,7 +581,7 @@ export default function LinksManager({
                     <button
                       type="button"
                       onClick={() => {
-                        if (shareable) shareWhatsApp(row.linkId);
+                        if (shareable) shareWhatsApp(row.linkId, row.linkTitle);
                       }}
                       aria-disabled={!shareable}
                       aria-label={

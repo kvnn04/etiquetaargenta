@@ -23,6 +23,7 @@ function row(overrides: Partial<LinkManagementRow> = {}): LinkManagementRow {
     linkId: 'abc123',
     projectId: '11111111-2222-3333-4444-555555555555',
     projectTitle: 'Mate camionero',
+    linkTitle: 'Mate camionero',
     version: 1,
     createdAt: new Date(NOW - DAY).toISOString(),
     expiresAt: new Date(NOW + 10 * DAY).toISOString(),
@@ -173,6 +174,16 @@ describe('linkManagementMatches (búsqueda + filtros)', () => {
     for (const query of ['camionero', 'diseño actual', 'v1']) {
       expect(linkManagementMatches(base, { query, filter: 'todos', nowMs: NOW })).toBe(true);
     }
+  });
+
+  it('busca por el nombre propio del enlace, aunque el proyecto se llame distinto', () => {
+    const custom = row({ linkTitle: 'Regalo para Ana · v2' });
+    expect(
+      linkManagementMatches(custom, { query: 'regalo para ana', filter: 'todos', nowMs: NOW }),
+    ).toBe(true);
+    expect(
+      linkManagementMatches(custom, { query: 'mate camionero', filter: 'todos', nowMs: NOW }),
+    ).toBe(true); // el proyecto sigue siendo buscable
   });
 
   it('busca por observación y por texto de decisión', () => {

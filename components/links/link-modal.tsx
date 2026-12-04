@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Check,
@@ -27,6 +27,11 @@ import { ACTIVE_LINKS_LIMIT } from '@/lib/links/retention';
 import { encodeLinkTexture, encodeOriginalFromCanvas, LINK_TEXTURE_MAX_BYTES } from '@/lib/links/asset-encode';
 import { buildPublishVariant } from '@/lib/links/payload';
 import {
+  LINK_TITLE_MAX,
+  defaultLinkTitle,
+  normalizeLinkTitle,
+} from '@/lib/links/title';
+import {
   channelLabel,
   emailStatusLabel,
   formatLinkDate,
@@ -49,6 +54,8 @@ import type { DesignAsset } from '@/lib/design';
 export interface LinkVersionRow {
   linkId: string;
   version: number;
+  /** Nombre propio de esta versión (independiente del proyecto). */
+  title: string;
   createdAt: string;
   expiresAt: string;
   approvalsCount: number;
@@ -70,6 +77,7 @@ export interface LinkVersionRow {
 export interface PublishResult {
   linkId: string;
   version: number;
+  title: string;
   expiresAt: string;
   url: string;
   message: string;
@@ -90,10 +98,16 @@ function formatEsDate(iso: string): string {
   return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
+/** Próxima versión del proyecto (1 si todavía no hay links). */
+function nextLinkVersion(rows: LinkVersionRow[] | null): number {
+  return (rows ?? []).reduce((max, row) => Math.max(max, row.version), 0) + 1;
+}
+
 export default function LinkModal({
   open,
   onClose,
   projectId,
+  projectTitle,
   designAsset,
   onPaywallRequest,
   onPublishConfirm,
@@ -101,6 +115,8 @@ export default function LinkModal({
   open: boolean;
   onClose: () => void;
   projectId: string | null;
+  /** Nombre del proyecto: prefill del nombre propio de la versión. */
+  projectTitle: string;
   designAsset: DesignAsset | null;
   onPaywallRequest: () => void;
   /** Confirmación de desborde con los CTA de la shell (Promise-based). */
@@ -112,6 +128,10 @@ export default function LinkModal({
   const [versions, setVersions] = useState<LinkVersionRow[] | null>(null);
   const [versionsLoading, setVersionsLoading] = useState(false);
   const [blocker, setBlocker] = useState<string | null>(null);
+  /* Nombre propio de ESTA versión: se define acá y se puede editar después
+   * desde «Mis enlaces». El ref evita pisar lo que el taller ya escribió. */
+  const [linkTitle, setLinkTitle] = useState('');
+  const linkTitleTouchedRef = useRef(false);
   /* Tope PRO: 15 links activos (vigentes que esperan respuesta del cliente). */
   const [activeCount, setActiveCount] = useState<number | null>(null);
   const [activeLimit, setActiveLimit] = useState<number>(ACTIVE_LINKS_LIMIT);
@@ -134,6 +154,8 @@ export default function LinkModal({
     setConfirmDeleteId(null);
     setDeletingId(null);
     setActiveCount(null);
+    linkTitleTouchedRef.current = false;
+    setLinkTitle(defaultLinkTitle(projectTitle, 1));
     if (!projectId) {
       setBlocker('Guardá el proyecto (un cambio en la escena alcanza) para poder publicar.');
     } else {
@@ -147,6 +169,9 @@ export default function LinkModal({
             activeLimit?: number;
           }) => {
             setVersions(data.versions);
+            if (!linkTitleTouchedRef.current) {
+              setLinkTitle(defaultLinkTitle(projectTitle, nextLinkVersion(data.versions)));
+            }
             setActiveCount(
               typeof data.activeCount === 'number' ? data.activeCount : null,
             );
@@ -156,7 +181,7 @@ export default function LinkModal({
         .catch(() => setVersions(null))
         .finally(() => setVersionsLoading(false));
     }
-  }, [open, projectId]);
+  }, [open, projectId, projectTitle]);
 
   async function handlePublish(): Promise<void> {
     if (busy) return;
@@ -263,11 +288,16 @@ export default function LinkModal({
         return;
       }
 
+      /* Si el taller borra el nombre, el server decide el default con la
+       * versión REAL (evita mandar un «· vN» calculado con datos viejos). */
+      const titleForPublish = normalizeLinkTitle(linkTitle);
+
       const response = await fetch('/api/links', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           projectId,
+          ...(titleForPublish ? { title: titleForPublish } : {}),
           variants: [variant],
           design: {
             textureBase64: texture.base64,
@@ -310,6 +340,7 @@ export default function LinkModal({
         return;
       }
       setResult(data);
+      setLinkTitle(data.title);
       setActiveCount((current) => data.activeCount ?? (current ?? 0) + 1);
       if (typeof data.activeLimit === 'number') setActiveLimit(data.activeLimit);
       setCopied(false);
@@ -319,6 +350,7 @@ export default function LinkModal({
         {
           linkId: data.linkId,
           version: data.version,
+          title: data.title,
           createdAt: new Date().toISOString(),
           expiresAt: data.expiresAt,
           approvalsCount: 0,
@@ -438,7 +470,10 @@ export default function LinkModal({
           /* ── §4: resultado — link corto + copiar + WhatsApp pre-armado ───── */
           <div className="mt-4 space-y-3">
             <div className="flex items-center gap-2 text-base font-medium text-emerald-300">
-              <Check className="size-4" /> Enlace listo · versión {result.version}
+              <Check className="size-4" />
+              <span className="min-w-0 truncate">
+                Enlace listo · versión {result.version} · {result.title}
+              </span>
             </div>
             <div className="flex items-center gap-2">
               <code className="flex-1 truncate rounded-lg border border-line bg-surface px-2.5 py-2 text-sm text-gold-soft">
@@ -467,7 +502,15 @@ export default function LinkModal({
               {linkTimeLeftLabel(Date.parse(result.expiresAt), Date.now())}).
             </p>
             <div className="flex gap-2">
-              <Button variant="outline" size="md" onClick={() => setResult(null)}>
+              <Button
+                variant="outline"
+                size="md"
+                onClick={() => {
+                  setResult(null);
+                  linkTitleTouchedRef.current = false;
+                  setLinkTitle(defaultLinkTitle(projectTitle, nextLinkVersion(versions)));
+                }}
+              >
                 <RefreshCw className="size-3.5" />
                 Publicar otra versión
               </Button>
@@ -512,6 +555,31 @@ export default function LinkModal({
                 {blocker}
               </p>
             )}
+            <div>
+              <label
+                htmlFor="link-title"
+                className="text-sm font-semibold uppercase tracking-[.14em] text-stone-300"
+              >
+                Nombre de esta propuesta
+              </label>
+              <input
+                id="link-title"
+                type="text"
+                value={linkTitle}
+                maxLength={LINK_TITLE_MAX}
+                disabled={busy}
+                onChange={(event) => {
+                  linkTitleTouchedRef.current = true;
+                  setLinkTitle(event.target.value);
+                }}
+                placeholder={defaultLinkTitle(projectTitle, 1)}
+                className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-base text-cream outline-none transition placeholder:text-stone-500 hover:border-white/20 focus:border-gold/60 focus:ring-2 focus:ring-gold/15 disabled:opacity-60"
+              />
+              <p className="mt-1.5 text-sm leading-relaxed text-stone-400">
+                La vas a ver en «Mis enlaces» y en el mensaje de WhatsApp. Podés cambiarla
+                después, sin afectar a las otras versiones.
+              </p>
+            </div>
             <Button
               variant="primary"
               size="md"
@@ -567,6 +635,12 @@ export default function LinkModal({
                       >
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-stone-400">#{v.version}</span>
+                          <span
+                            className="max-w-[12rem] truncate font-semibold text-stone-200"
+                            title={v.title}
+                          >
+                            {v.title}
+                          </span>
                           <code className="text-gold-soft">/v/{v.linkId}</code>
                           <span
                             className={`ml-auto rounded-full border px-2 py-0.5 text-sm font-bold uppercase ${

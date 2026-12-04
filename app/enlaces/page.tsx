@@ -6,6 +6,7 @@ import { formatModeloCard } from '@/lib/quote/snapshot';
 import LinksManager from '@/components/links/links-manager';
 import type { Plan } from '@/lib/permissions';
 import type { LinkManagementRow } from '@/lib/links/management';
+import { normalizeLinkTitle } from '@/lib/links/title';
 import {
   projectBackupDeadlineMs,
   type LinkRetentionInput,
@@ -30,6 +31,7 @@ interface LinkRow {
   link_id: string;
   project_id: string;
   version: number;
+  title: string | null;
   created_at: string;
   expires_at: string;
   payload: unknown;
@@ -89,7 +91,7 @@ export default async function LinksPage() {
 
   const linksResult = await service
     .from('links')
-    .select('link_id, project_id, version, created_at, expires_at, payload')
+    .select('link_id, project_id, version, title, created_at, expires_at, payload')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
     .limit(LINKS_LIMIT);
@@ -229,11 +231,14 @@ export default async function LinksPage() {
 
     const response = toPublicLinkResponse(responseByLink.get(link.link_id));
     const approvals = approvalByLink.get(link.link_id);
+    const projectName = projectTitle.get(link.project_id) ?? 'Proyecto';
+    const linkTitle = normalizeLinkTitle(link.title) ?? projectName;
 
     return {
       linkId: link.link_id,
       projectId: link.project_id,
-      projectTitle: projectTitle.get(link.project_id) ?? 'Proyecto',
+      projectTitle: projectName,
+      linkTitle,
       version: link.version,
       createdAt: link.created_at,
       expiresAt: link.expires_at,

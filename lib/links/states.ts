@@ -102,11 +102,19 @@ export function canonicalLinkUrl(linkId: string, origin: string): string {
 }
 
 /**
- * Texto pre-armado EXACTO de la spec §4 (con el share link interpolado);
- * la misma cadena impresa en el mensaje de WhatsApp y en el modal. Incluye el
- * aviso visible de vigencia de 48 horas.
+ * Texto pre-armado de la spec §4 (con el share link interpolado); la misma
+ * cadena impresa en el mensaje de WhatsApp y en el modal. Incluye el aviso
+ * visible de vigencia de 48 horas.
+ *
+ * Si el enlace tiene título propio, se nombra esa propuesta para que el
+ * cliente sepa cuál está recibiendo; sin título se conserva el texto EXACTO
+ * de la spec (compatibilidad con links legacy).
  */
-export function whatsappShareText(linkUrl: string): string {
+export function whatsappShareText(linkUrl: string, title?: string | null): string {
+  const cleanTitle = typeof title === 'string' ? title.replace(/\s+/g, ' ').trim() : '';
+  if (cleanTitle) {
+    return `¡Hola! Te comparto la propuesta interactiva en 3D «${cleanTitle}»: ${linkUrl}. Podés girarlo y elegir tu opción favorita. El enlace estará vigente 48 horas.`;
+  }
   return `¡Hola! Te comparto la propuesta interactiva en 3D para tu mate personalizado: ${linkUrl}. Podés girarlo y elegir tu opción favorita. El enlace estará vigente 48 horas.`;
 }
 
@@ -122,8 +130,8 @@ export function whatsappShareText(linkUrl: string): string {
  * Siempre devuelve href: compartir depende del WhatsApp del dispositivo, no
  * de que el Perfil tenga número cargado.
  */
-export function whatsappShareHref(linkUrl: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(whatsappShareText(linkUrl))}`;
+export function whatsappShareHref(linkUrl: string, title?: string | null): string {
+  return `https://wa.me/?text=${encodeURIComponent(whatsappShareText(linkUrl, title))}`;
 }
 
 /* -------------------------------------------------------------------------- */

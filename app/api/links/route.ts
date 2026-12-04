@@ -32,6 +32,8 @@ import {
   type LinkVariantId,
 } from '@/lib/links/payload';
 import { generateUniqueLinkId } from '@/lib/links/identity';
+import { defaultLinkTitle, normalizeLinkTitle } from '@/lib/links/title';
+import { normalizeProjectTitle } from '@/lib/projects/title';
 import { canonicalLinkUrl, LINK_TTL_MS, whatsappShareHref, whatsappShareText } from '@/lib/links/states';
 import { ACTIVE_LINKS_LIMIT } from '@/lib/links/retention';
 import { countActiveLinks } from '@/lib/links/active-server';
@@ -272,10 +274,10 @@ export async function POST(request: NextRequest) {
   /* ── Ownership + estado CONGELADO (fail-closed) ─────────────────────────── */
   const owned = await service
     .from('projects')
-    .select('id, state')
+    .select('id, state, title')
     .eq('id', body.projectId)
     .eq('user_id', user.id)
-    .maybeSingle<{ id: string; state: unknown }>();
+    .maybeSingle<{ id: string; state: unknown; title: string }>();
   if (owned.error) {
     // Pos 10A QA: este error tragado fue el diagnóstico del 404 mudo del
     // publish (grants faltantes = "permission denied for table projects", ops/0910).
@@ -347,6 +349,15 @@ export async function POST(request: NextRequest) {
     .order('version', { ascending: false })
     .limit(1)
     .maybeSingle<{ version: number }>();
+
+  /* ── Título propio de ESTA versión ──────────────────────────────────────
+   * El cliente puede mandarlo desde el modal; si no viene, se usa el título
+   * del proyecto (v1) o «título · vN» (v2+) para que dos versiones no nazcan
+   * con el mismo nombre. Editarlo después NO toca el proyecto. */
+  const nextVersion = (lastVersion.data?.version ?? 0) + 1;
+  const projectTitle = normalizeProjectTitle(owned.data.title) ?? 'Proyecto';
+  const linkTitle =
+    normalizeLinkTitle(body.title) ?? defaultLinkTitle(projectTitle, nextVersion);
 
   /* ── Storage (service-role): publicar, jamás editar (R1) ────────────────── */
   const texturePath = `${linkId}/design.${extForMime(textureMime)}`;
@@ -442,7 +453,8 @@ export async function POST(request: NextRequest) {
       link_id: linkId,
       project_id: body.projectId,
       user_id: user.id,
-      version: (lastVersion.data?.version ?? 0) + 1,
+      version: nextVersion,
+      title: linkTitle,
       payload,
       expires_at: payload.expiresAt,
       created_by_pro: true, // este route solo lo alcanza pro/pro_grace (402 arriba)
@@ -467,10 +479,11 @@ export async function POST(request: NextRequest) {
     ok: true as const,
     linkId: insert.data.link_id,
     version: insert.data.version,
+    title: linkTitle,
     expiresAt: insert.data.expires_at,
     url,
-    message: whatsappShareText(url),
-    whatsappHref: whatsappShareHref(url),
+    message: whatsappShareText(url, linkTitle),
+    whatsappHref: whatsappShareHref(url, linkTitle),
     activeCount: active.count + 1,
     activeLimit: ACTIVE_LINKS_LIMIT,
   });
@@ -496,10 +509,10 @@ export async function GET(request: NextRequest) {
   const service = createSupabaseServiceClient();
   const owned = await service
     .from('projects')
-    .select('id')
+    .select('id, title')
     .eq('id', projectId)
     .eq('user_id', user.id)
-    .maybeSingle<{ id: string }>();
+    .maybeSingle<{ id: string; title: string }>();
   if (owned.error) {
     // Misma visibilidad que el POST: grants faltantes jamás vuelven a 404 mudo.
     console.error('[links ownership]:', owned.error.message);
@@ -513,7 +526,7 @@ export async function GET(request: NextRequest) {
 
   const rows = await service
     .from('links')
-    .select('link_id, version, created_at, expires_at')
+    .select('link_id, version, title, created_at, expires_at')
     .eq('user_id', user.id)
     .eq('project_id', projectId)
     .order('created_at', { ascending: false })
@@ -567,6 +580,7 @@ export async function GET(request: NextRequest) {
     if (row.link_id) responseByLink.set(row.link_id, row);
   }
 
+  const fallbackTitle = normalizeProjectTitle(owned.data.title) ?? 'Proyecto';
   return NextResponse.json({
     ok: true as const,
     activeCount: active?.count ?? null,
@@ -576,6 +590,7 @@ export async function GET(request: NextRequest) {
       return {
         linkId: r.link_id,
         version: r.version,
+        title: normalizeLinkTitle(r.title) ?? fallbackTitle,
         createdAt: r.created_at,
         expiresAt: r.expires_at,
         approvalsCount: perLink.get(r.link_id)?.count ?? 0,
@@ -606,6 +621,8 @@ interface PublishDesignBody {
 }
 interface PublishBody {
   projectId?: unknown;
+  /** Nombre propio de esta versión (opcional: fallback al proyecto). */
+  title?: unknown;
   variants?: unknown;
   design?: PublishDesignBody;
 }

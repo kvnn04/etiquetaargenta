@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AlertTriangle, Box, Camera, FileDown, Link2, Lock } from 'lucide-react';
 import { gate, type Capability, type Plan } from '@/lib/permissions';
 import { resolveBranding } from '@/lib/branding';
@@ -142,6 +143,7 @@ export default function EditorShell({
   projectUnavailable = false,
   projectArchived = false,
   archivedProjectTitle = null,
+  newProject = false,
 }: {
   userId: string;
   profile: ShellProfile;
@@ -159,6 +161,8 @@ export default function EditorShell({
   projectArchived?: boolean;
   /** Título del proyecto archivado (para el aviso, sin cargar su estado). */
   archivedProjectTitle?: string | null;
+  /** «Nuevo diseño»: arranca un proyecto en blanco (sin reusar el último). */
+  newProject?: boolean;
 }) {
   const [price, setPrice] = useState<PriceInfo | null>(null);
   const [priceError, setPriceError] = useState(false);
@@ -186,6 +190,7 @@ export default function EditorShell({
    * en PASSTHROUGH por pos 9). */
   const [linkOpen, setLinkOpen] = useState(false);
   const [activeLinkId, setActiveLinkId] = useState<string | null>(null);
+  const [activeLinkTitle, setActiveLinkTitle] = useState<string | null>(null);
   /* R5 spec_escala + R7 10A: confirmación de desborde como mini-diálogo
    * REUTILIZABLE — los CTA los manda el llamador (foto: "Exportar de todas
    * formas"; publish del enlace: "Publicar de todas formas"). */
@@ -217,6 +222,7 @@ export default function EditorShell({
   );
 
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  const router = useRouter();
   const mateModel = useEditorStore((s) => s.mateModel);
   const setMateModel = useEditorStore((s) => s.setMateModel);
   const product = useMemo(() => resolveProduct(mateModel), [mateModel]);
@@ -296,9 +302,14 @@ export default function EditorShell({
       })
         .then((res) => {
           if (!res.ok) throw new Error(String(res.status));
+          /* El PATCH puede volver después de «Nuevo diseño»: no debe pisar
+           * el estado del proyecto nuevo. */
+          if (titleProjectRef.current !== targetProjectId) return;
           titleSavedRef.current = normalized;
         })
-        .catch(() => setTitleError(true))
+        .catch(() => {
+          if (titleProjectRef.current === targetProjectId) setTitleError(true);
+        })
         .finally(() => setTitleSaving(false));
     }, 700);
     return () => clearTimeout(timer);
@@ -329,7 +340,7 @@ export default function EditorShell({
    * (last-write-wins §6). El diseño original persistido se descarga aparte
    * con la URL firmada que el server entregó al dueño. */
   useEffect(() => {
-    if (devBypass) {
+    if (devBypass && !newProject) {
       // DEV ONLY: sin sesión no hay proyecto en Supabase; manda el draft local
       // aislado del bypass (el borrador real no se toca).
       const draft = loadLocalDraft(DEV_DRAFT_KEY);
@@ -337,6 +348,21 @@ export default function EditorShell({
         useEditorStore.getState().restoreState(draft.state, null);
         useEditorStore.getState().markDirty();
       }
+      return;
+    }
+
+    /* «Nuevo diseño»: el store puede conservar el proyecto anterior (SPA).
+     * Se limpia a un snapshot en blanco y el primer cambio crea un proyecto
+     * nuevo — jamás se reusa ni se pisa el último proyecto. */
+    if (newProject) {
+      const store = useEditorStore.getState();
+      store.restoreState(defaultSnapshot(), null);
+      titleProjectRef.current = null;
+      titleSavedRef.current = '';
+      titleTouchedRef.current = false;
+      setProjectTitle('');
+      setTitleSaving(false);
+      setTitleError(false);
       return;
     }
 
@@ -411,7 +437,19 @@ export default function EditorShell({
         store.restoreState(server.state, server.projectId);
       }
     })();
-  }, [initialProject, supabase, devBypass, projectArchived]);
+  }, [initialProject, supabase, devBypass, projectArchived, newProject]);
+
+  /* «Nuevo diseño»: el primer autosave crea el proyecto. En cuanto existe,
+   * la URL deja de pedir `nuevo=1` y pasa a apuntar a ESE proyecto: un
+   * refresh reabre lo creado en vez de arrancar otro en blanco.
+   * El guard contra el store evita navegar con el `projectId` VIEJO de una
+   * visita anterior (SPA): sólo cuenta el proyecto que el autosave acaba de
+   * crear, después de que el reset a blanco ya limpió el store. */
+  useEffect(() => {
+    if (!newProject || !projectId) return;
+    if (useEditorStore.getState().projectId !== projectId) return;
+    router.replace(`/editor?project=${projectId}`, { scroll: false });
+  }, [newProject, projectId, router]);
 
   /* Autosave (debounce 2 s, last-write-wins, borrador offline con backoff).
    * DEV ONLY: en bypass guarda solo el borrador local (sin Supabase). */
@@ -425,20 +463,26 @@ export default function EditorShell({
     const pid = useEditorStore.getState().projectId;
     if (!pid) {
       setActiveLinkId(null);
+      setActiveLinkTitle(null);
       return;
     }
     try {
       const res = await fetch(`/api/links?projectId=${pid}`);
       if (!res.ok) {
         setActiveLinkId(null);
+        setActiveLinkTitle(null);
         return;
       }
-      const data = (await res.json()) as { versions: Array<{ linkId: string; expiresAt: string }> };
+      const data = (await res.json()) as {
+        versions: Array<{ linkId: string; title?: string; expiresAt: string }>;
+      };
       const now = Date.now();
       const active = data.versions.find((v) => Date.parse(v.expiresAt) > now) ?? null;
       setActiveLinkId(active?.linkId ?? null);
+      setActiveLinkTitle(active?.title ?? null);
     } catch {
       setActiveLinkId(null); // sin red: la ficha sale sin enlace (honesto)
+      setActiveLinkTitle(null);
     }
   }, []);
 
@@ -900,6 +944,7 @@ export default function EditorShell({
         onClose={() => setQuoteOpen(false)}
         plan={profile.plan}
         linkId={activeLinkId}
+        linkTitle={activeLinkTitle}
         profile={{
           brandName: profile.brandName,
           baseName: profile.baseName,
@@ -924,6 +969,7 @@ export default function EditorShell({
           void loadActiveLinkId(); // un publish fresco queda ligado a la ficha
         }}
         projectId={projectId}
+        projectTitle={projectTitle}
         designAsset={designAsset}
         onPaywallRequest={() => setPaywallOpen(true)}
         onPublishConfirm={(check, ctas) => askOverflowConfirm(check, ctas)}

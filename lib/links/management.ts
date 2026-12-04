@@ -22,6 +22,8 @@ export interface LinkManagementRow {
   linkId: string;
   projectId: string;
   projectTitle: string;
+  /** Nombre propio de ESTA versión (independiente del proyecto). */
+  linkTitle: string;
   version: number;
   createdAt: string;
   expiresAt: string;
@@ -147,6 +149,7 @@ export function linkManagementMatches(
     row.linkId,
     row.projectId,
     row.projectTitle,
+    row.linkTitle,
     row.mateModel,
     row.variantLabel,
     decisionText,

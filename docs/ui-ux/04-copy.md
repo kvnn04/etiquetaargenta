@@ -30,6 +30,7 @@
 | publish | Publicar |
 | snapshot | Versión |
 | desborde | El diseño se sale del área grabable |
+| título del enlace | Nombre de esta propuesta |
 
 ## Reemplazos clave
 
@@ -63,3 +64,5 @@
 - Vacío de enlaces: "Todavía no compartiste ninguna propuesta."
 - Éxito de copia: "Enlace copiado".
 - Límite de plan: "Disponible en Plan PRO".
+- Nombre del enlace vacío: "El nombre del enlace no puede quedar vacío."
+- Error al guardar el nombre: "No se pudo guardar el nombre del enlace. Intentá de nuevo."

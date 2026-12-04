@@ -3,7 +3,7 @@
 **Versión:** 1.0 · **Fecha:** 04-dic-2026  
 **Ámbito:** comportamiento implementado en `main` (commit `5a56449`)  
 **Tipo:** spec técnica + operativa. Describe lo que el código hace hoy; no propone cambios.  
-**Fuentes de verdad:** `lib/links/*`, `lib/projects/cleanup.ts`, `app/api/links/*`, `app/enlaces/page.tsx`, `components/links/*`, `components/editor/editor-shell.tsx`, migraciones `0004`, `0010` y `0013`.
+**Fuentes de verdad:** `lib/links/*`, `lib/projects/cleanup.ts`, `app/api/links/*`, `app/enlaces/page.tsx`, `components/links/*`, `components/editor/editor-shell.tsx`, migraciones `0004`, `0010`, `0013` y `0014`.
 
 ---
 
@@ -72,7 +72,7 @@ Además:
 
 | Tabla | Rol | Campos relevantes |
 | :--- | :--- | :--- |
-| `links` | Versión publicada e inmutable | `link_id`, `project_id`, `user_id`, `version`, `payload`, `expires_at`, `created_at`, `created_by_pro` |
+| `links` | Versión publicada e inmutable | `link_id`, `project_id`, `user_id`, `version`, `title`, `payload`, `expires_at`, `created_at`, `created_by_pro` |
 | `link_responses` | Respuesta del cliente, una por link | `link_id` (PK), `decision`, `decision_variant_id`, `decided_at`, `decision_channel`, `observation`, `observed_at`, `observation_channel`, `*_email_sent_at`, `*_email_error` |
 | `link_approvals` | Aprobaciones legacy | `link_id`, `variant_id`, `approved_at` |
 | `projects` | Proyecto editable e historial | `id`, `user_id`, `title`, `state`, `editable_cleared_at` |
@@ -310,7 +310,7 @@ Si falla la lectura de `links`, `projects` o `link_responses`, muestra un banner
 
 Búsqueda tolerante a mayúsculas/espacios sobre:
 
-- `linkId`, `projectId`, título del proyecto.
+- `linkId`, `projectId`, título del proyecto y **nombre propio del enlace**.
 - Modelo del producto y label de la variante.
 - Decisión (`aprobado`, `rechazado`, `pendiente`).
 - Observación.
@@ -339,8 +339,9 @@ Orden:
 
 Cada fila muestra:
 
-- Badge de estado + título editable del proyecto + `#projectId` corto.
+- Badge de estado + **nombre editable del enlace** + `#projectId` corto.
 - Link `/v/{linkId}`, versión, modelo, variante y cantidad de aprobaciones legacy.
+- El nombre del enlace es independiente del proyecto y de las demás versiones; el proyecto se conserva como agrupador (orden «Por proyecto»).
 - `Creado … · Enlace público: vence … (tiempo restante)`. El tiempo restante se omite cuando el badge es VENCIDO; si el link está aprobado/rechazado pero ya venció, se muestra `(vencido)`.
 - Mensaje de respaldo editable o de proyecto archivado.
 - Decisión y fecha, si existe.
@@ -364,9 +365,9 @@ Si el link ya venció, el segundo mensaje dice “El enlace público ya venció.
 | :--- | :--- |
 | Abrir link `/v/{linkId}` | `target="_blank"`; si venció, título “Ver aviso de vencimiento” |
 | Copiar | Copia la URL canónica; deshabilitado si `!linkShareable` |
-| Compartir WhatsApp | Abre `wa.me/?text=…`; deshabilitado si `!linkShareable` |
+| Compartir WhatsApp | Abre `wa.me/?text=…` con el nombre propio del enlace; deshabilitado si `!linkShareable` |
 | Abrir proyecto | `/editor?project={projectId}`; si está archivado, el editor muestra el aviso |
-| Editar título | Inline, máximo 80 caracteres; disponible incluso archivado |
+| Editar nombre del enlace | Inline, máximo 80 caracteres; `PATCH /api/links/{id}/title`; disponible incluso archivado |
 | Eliminar | Confirmación “¿Eliminar /v/{id} y sus respuestas?”; luego `DELETE /api/links/{id}` |
 
 `Copiar`/`Compartir` deshabilitados se ven en gris, con `aria-disabled` y un `title` que explica el motivo:
@@ -394,19 +395,21 @@ Si el link ya venció, el segundo mensaje dice “El enlace público ya venció.
 - Tope PRO: **15 links activos**. Si el conteo falla ⇒ `503 LINKS_UNAVAILABLE` (fail-closed). Si `count >= 15` ⇒ `409 ACTIVE_LINKS_LIMIT`.
 - Genera `linkId` de 6 chars con reintentos de colisión; si se agota ⇒ `503 LINK_ID_EXHAUSTED`.
 - Versión = `max(version) + 1` del proyecto.
+- Título propio de la versión: el modal lo pide/confirma (máximo 80). Si no llega, el server usa el título del proyecto (v1) o «título · vN» (v2+). Editarlo después no toca `projects.title`.
 - Congela branding, configuración y variante en el payload; sube textura y logo a `link-assets`.
 - La textura es obligatoria: si falla la subida ⇒ `503 STORAGE_UNAVAILABLE`. El original y el logo son best-effort: si fallan, se loguea y el publish continúa (sin logo, el visor usa iniciales).
 - `expires_at = now + 48 h`; inserta la fila y devuelve URL, mensaje de WhatsApp, `activeCount` y `activeLimit`.
 
-El payload es **inmutable**: no hay update de una versión publicada. “Editar” un link significa publicar otra versión.
+El **payload** es inmutable: no hay update del contenido de una versión publicada. El único campo editable es `title` (metadata, fuera del payload). “Editar” el diseño de un link significa publicar otra versión.
 
 ### 8.2 Modal de enlaces
 
+- Pide el **nombre de esta propuesta** (prefill: título del proyecto para v1; «título · vN» para v2+). Se puede editar después en «Mis enlaces».
 - Muestra `Links activos esperando respuesta: X/15`.
 - Si `X >= 15`, bloquea “Publicar versión nueva” y explica: esperar respuesta, eliminar un enlace o dejar vencer uno.
 - Si el publish devuelve `PROJECT_ARCHIVED` (el proyecto se archivó mientras el editor estaba abierto), muestra el blocker “El respaldo editable de este proyecto ya se limpió…” y no publica.
 - Lista hasta **100 versiones** del proyecto, la más nueva primero.
-- Cada versión muestra badge, `vence … (tiempo)`, aprobaciones legacy y, si existe, observación/decisión.
+- Cada versión muestra su **nombre propio**, badge, `vence … (tiempo)`, aprobaciones legacy y, si existe, observación/decisión.
 - Acciones por versión: **Copiar** y **Eliminar**.
 - Al publicar, muestra la URL del link, “Copiar Enlace”, “Enviar por WhatsApp” y “Abrir vista del cliente”.
 
@@ -426,6 +429,13 @@ Cuando `/editor?project={id}` apunta a un proyecto archivado:
 - Si hay un link vivo entre las 100 versiones más recientes, la ficha se liga al más nuevo no vencido.
 - Si ningún link de esas 100 está vivo, la ficha sale **sin enlace activo** (honesto).
 - Si el proyecto está archivado, su estado no se carga en el editor (abre en blanco con el aviso), así que no hay Ficha Técnica de ese proyecto.
+
+### 8.5 Nuevo diseño
+
+- El CTA “Nuevo diseño” de «Mis enlaces» abre `/editor?nuevo=1`.
+- El server **no** carga el último proyecto: el editor arranca con un snapshot en blanco (`restoreState(defaultSnapshot(), null)`).
+- El primer cambio crea un **proyecto nuevo** (título default «Producto · DD/MM») y sus links quedan separados de los anteriores.
+- Sin `?nuevo=1`, el editor sigue restaurando el proyecto más reciente.
 
 ---
 
@@ -805,8 +815,11 @@ npm.cmd run build
 | `0004_shareable_links.sql` | Tabla `links`, `link_approvals`, Storage, TTL original de 30 días |
 | `0010_link_responses.sql` | `link_responses` + RPCs de decisión/observación |
 | `0013_project_retention.sql` | `editable_cleared_at` y contrato de retención |
+| `0014_link_titles.sql` | `links.title` (nombre propio de cada versión) + backfill |
 
-> `0013` se aplica **a mano** en el SQL Editor de Supabase (no hay `DATABASE_URL`).
+> `0013` y `0014` se aplican **a mano** en el SQL Editor de Supabase (no hay `DATABASE_URL`).
+>
+> **Estado de despliegue de `0014`:** mientras no esté aplicada, el `SELECT` de «Mis enlaces» y del panel de versiones falla porque `links.title` no existe. Aplicarla antes de desplegar este código.
 >
 > **Estado de despliegue:** mientras `0013` no esté aplicada, las consultas a `projects.editable_cleared_at` fallan. Efectos observables: «Mis enlaces» muestra el banner de error y pierde títulos/archivado; el editor no encuentra el proyecto pedido (redirige a `proyecto=no-disponible`); la limpieza perezosa no corre. Publicar, decidir, observar y eliminar siguen operativos porque no leen esa columna.
 
@@ -824,6 +837,8 @@ npm.cmd run build
 | 03-dic-2026 | Abrir cliente y Abrir proyecto siguen disponibles; muestran avisos si corresponde. |
 | 03-dic-2026 | El respaldo del proyecto es compartido por sus links y se limpia con el plazo más lejano. |
 | 03-dic-2026 | Al limpiar el respaldo se conservan título, links, respuestas, aprobaciones y assets públicos. |
+| 04-dic-2026 | Cada **enlace** tiene su propio nombre editable (independiente del proyecto y de las otras versiones); se define al publicar y se puede cambiar desde «Mis enlaces». |
+| 04-dic-2026 | «Nuevo diseño» crea un **proyecto nuevo** (`/editor?nuevo=1`) en vez de reusar el último. |
 
 ---
 
