@@ -5,7 +5,8 @@
 >
 > **Para quién:** para la IA que implementa y para el titular que aporta el prototipo y las decisiones.
 >
-> **Estado de este documento:** verificado contra el commit `1f4cecf` (Vaso Quencher 40 oz).
+> **Estado de este documento:** catálogo verificado contra `lib/catalog.ts` (`CATALOG_VERSION = 11`,
+> 13 productos); el resto de los contratos, contra el commit `1f4cecf`.
 > Si el código cambió, **manda el código**; actualizá esta guía cuando encuentres una diferencia.
 >
 > **Regla de oro:** el HTML es una referencia visual y funcional. **No se copia literal**: se traduce
@@ -1181,15 +1182,23 @@ feat(catalogo): agrega Mate Termico de Acero Inoxidable conico
 | `imperial` | mate | mates | Imperial | `IMPERIAL_SHAPE` |
 | `mate-recto-termico` | thermo | mates | Mate Recto Térmico | `RECTO_SPEC` |
 | `mate-acero-inoxidable` | thermo | mates | Mate Térmico de Acero Inoxidable | `ACERO_SPEC` |
-| `termo-media-manija-1l` | thermo | termos | Termo Matero Media Manija 1L | `THERMO_SPEC` |
-| `termo-system-1l` | thermo | termos | Termo Matero System 1L | `THERMO_SYSTEM_SPEC` |
-| `vaso-quencher-40oz` | thermo | vasos | Vaso Térmico Quencher 40 oz | `QUENCHER_SPEC` |
-| `botella-bowling-500ml` | thermo | botellas | Botella Térmica Bowling 500 ml | `BOTTLE_SPEC` |
-| `botella-deportiva-500ml` | thermo | botellas | Botella Deportiva con Pico y Mosquetón 500 ml | `SPORT_SPEC` |
+| `termo-media-manija-1l` | thermo | termos | Termo Matero Media Manija | `THERMO_SPEC` |
+| `termo-system-1l` | thermo | termos | Termo Matero System | `THERMO_SYSTEM_SPEC` |
+| `vaso-quencher-40oz` | thermo | vasos | Vaso Térmico Quencher | `QUENCHER_SPEC` |
+| `botella-bowling-500ml` | thermo | botellas | Botella Térmica Bowling | `BOTTLE_SPEC` |
+| `botella-deportiva-500ml` | thermo | botellas | Botella Deportiva con Pico y Mosquetón | `SPORT_SPEC` |
+| `tabla-asado` | board | tablas | Tabla de Asado | `BOARD_SPEC` |
 | `caja-presentacion-matera` | box | cajas | Caja de Presentación Matera | `BOX_SPEC` |
+| `caja-bolsa-mate-15x15x15` | matebox | cajas | Caja Bolsa Mate 15×15×15 | `MATEBOX_SPEC` |
+| `caja-bolsa-mate-21x21x12` | matebox | cajas | Caja Bolsa Mate 21×21×12 | `MATEBOX_21_SPEC` |
 
-`CATALOG_VERSION = 8`. Categorías: `mates`, `termos`, `vasos`, `botellas`, `tablas`, `cajas`.
-`tablas` todavía no tiene productos; `cajas` ya tiene la Caja de Presentación Matera.
+`CATALOG_VERSION = 11`. Categorías: `mates`, `termos`, `vasos`, `botellas`, `tablas`, `cajas`.
+`tablas` ya tiene la Tabla de Asado; `cajas` tiene la Caja de Presentación Matera y las dos Cajas
+Bolsa Mate.
+
+Las familias `board` y `matebox` se sumaron después de la revisión de los contratos de §7. Para sus
+piezas exactas, mandan `lib/board.ts`, `lib/matebox.ts` y las ramas correspondientes de
+`lib/catalog.ts`.
 
 ---
 

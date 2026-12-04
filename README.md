@@ -13,7 +13,7 @@ cliente por enlace y cierran la venta. Implementación del paquete de especifica
 
 **Posición 14 — decisión y observaciones del cliente (23-nov-2026)**: el cliente final puede **aprobar o rechazar** la propuesta desde `/v/[linkId]` y dejar **una observación** de 1–280 code points. La decisión es única e inmutable por link (`link_responses`, PK `link_id`), el rechazo exige motivo y canal, y la observación puede enviarse sola o antes/después de aprobar (aprobar no la consume). El aviso sale por **email al taller** (sin datos de contacto del cliente) o por **WhatsApp** con el texto pre-armado; la fila se guarda ANTES del envío y el email es fail-soft (si falla, queda el estado en el panel y el fallback por WhatsApp). El panel muestra badge `APROBADO`/`RECHAZADO`, observación completa, fecha, canal y estado del email. La aprobación legacy de `link_approvals` cuenta como decisión (R14.13) y la ruta `/approvals` queda como alias transaccional. Migración **`0010_link_responses.sql`** (tabla service-role + RPCs `link_register_decision`/`link_register_observation`) **aplicada el 23-nov-2026** en Supabase TEST y **QA de integración 12/12** (ver `docs/qa-posicion-14.md`).
 
-**394 tests** unitarios pasando en Vitest (+ **12/12** QA de integración de las posiciones 13 y 14), build de producción 32 rutas 100% verde y TypeScript strict 0 errores.
+**748 tests** unitarios pasando en Vitest (+ **12/12** QA de integración de las posiciones 13 y 14), build de producción 33 rutas 100% verde y TypeScript strict 0 errores.
 Mapa completo y evidencia: `PROYECTO.md`.
 
 ---
@@ -27,7 +27,7 @@ Mapa completo y evidencia: `PROYECTO.md`.
 | Backend | Supabase (Postgres + RLS + Auth + Realtime) vía `@supabase/ssr` |
 | Estado | Zustand 5 — store del editor (snapshot de `projects.state`) |
 | 3D | three 0.187 + @react-three/fiber 9.8 + drei 10.7 (catálogo lathe + virola 3 mallas + PBR pos 5 + grabado rotación/escala/espejo pos 6–7 + guías + pulso de desborde + auto-giro) |
-| Test unit | Vitest 4 (394 tests: matriz R2 + branding + catálogo + virola pos 4 + color pos 5 + diseño pos 6-7 + desborde pos 7 + ticket export pos 8 + ficha snapshot/textos pos 9 + links núcleo/visor pos 10A + **pagos core 32 + webhook/firma 11 pos 10B + sync/ventana/reparación/transporte 22 pos 11 + legal 25 pos 12 + reembolsos/contracargos 15 pos 13 + origin/back_url 6 pos 13 + respuestas del cliente 28 pos 14** en `tests/unit/`) |
+| Test unit | Vitest 4 (748 tests: matriz R2 + branding + catálogo + virola pos 4 + color pos 5 + diseño pos 6-7 + desborde pos 7 + ticket export pos 8 + ficha snapshot/textos pos 9 + links núcleo/visor pos 10A + **pagos core 32 + webhook/firma 11 pos 10B + sync/ventana/reparación/transporte 22 pos 11 + legal 25 pos 12 + reembolsos/contracargos 15 pos 13 + origin/back_url 6 pos 13 + respuestas del cliente 28 pos 14 + título de enlaces 6 (04-dic)** en `tests/unit/`) |
 | PDF | pdf-lib 1.17 (pos 9: envoltorio A4 de la ficha; carga diferida con `import()`, fuera del chunk inicial) |
 
 > Pinning deliberado: `next@15.5` (línea estable) por compatibilidad oficial con
@@ -36,6 +36,29 @@ Mapa completo y evidencia: `PROYECTO.md`.
 > ⚠️ Known issue menor: `npm audit` reporta vulnerabilidades de `postcss ≤8.5.22` **arrastradas por
 > Next 15.5** (build-time; no llegan a runtime con CSS propio). El fix de fuerza bruta salta a
 > `next@16` (breaking) — se revisa al llegar a la posición 8 o cuando estabilice Next 16.
+
+## Catálogo actual (13 productos)
+
+Fuente de verdad: `lib/catalog.ts` (`CATALOG_VERSION = 11`). Todos están disponibles en el plan
+demo (`pro: false`).
+
+| Categoría | Producto | id | Familia |
+| :--- | :--- | :--- | :--- |
+| Mates | Camionero | `camionero` | `mate` |
+| Mates | Imperial | `imperial` | `mate` |
+| Mates | Mate Recto Térmico | `mate-recto-termico` | `thermo` |
+| Mates | Mate Térmico de Acero Inoxidable | `mate-acero-inoxidable` | `thermo` |
+| Termos | Termo Matero Media Manija | `termo-media-manija-1l` | `thermo` |
+| Termos | Termo Matero System | `termo-system-1l` | `thermo` |
+| Vasos | Vaso Térmico Quencher | `vaso-quencher-40oz` | `thermo` |
+| Botellas | Botella Térmica Bowling | `botella-bowling-500ml` | `thermo` |
+| Botellas | Botella Deportiva con Pico y Mosquetón | `botella-deportiva-500ml` | `thermo` |
+| Tablas | Tabla de Asado | `tabla-asado` | `board` |
+| Cajas | Caja de Presentación Matera | `caja-presentacion-matera` | `box` |
+| Cajas | Caja Bolsa Mate 15×15×15 | `caja-bolsa-mate-15x15x15` | `matebox` |
+| Cajas | Caja Bolsa Mate 21×21×12 | `caja-bolsa-mate-21x21x12` | `matebox` |
+
+Para agregar uno nuevo, seguí `docs/AGREGAR-PRODUCTO.md`.
 
 ## Estructura (guia_de_tecnologias §7)
 
@@ -479,7 +502,7 @@ adjuntos, email al cliente, cambio de decisión y reapertura del mismo link.
 npm run dev         # editor + API
 npm run build       # build de producción (typecheck incluido)
 npm run typecheck   # tsc --noEmit
-npm run test        # Vitest unitario (matriz R2 + branding + catálogo + virola + color + diseño + desborde + ticket export + ficha snapshot/textos + links + respuestas del cliente + pagos + sync + legal + reembolsos, 394 tests)
+npm run test        # Vitest unitario (matriz R2 + branding + catálogo + virola + color + diseño + desborde + ticket export + ficha snapshot/textos + links + respuestas del cliente + pagos + sync + legal + reembolsos + título de enlaces, 748 tests)
 npm run test:qa     # QA de integración (Supabase TEST + MP TEST + Next dev; requiere QA_ALLOW_MUTATIONS=1)
 ```
 
