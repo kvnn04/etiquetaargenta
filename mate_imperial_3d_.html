@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mate Imperial 3D - Three.js</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #1a1a1d;
+      font-family: 'Inter', sans-serif;
+      color: #f4f4f6;
+    }
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    /* Custom scrollbar for small screens if needed */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="relative antialiased">
+
+  <!-- Contenedor principal del canvas 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- Encabezado superior discreto -->
+  <header class="pointer-events-none fixed top-0 left-0 right-0 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 z-10">
+    <div class="bg-[#232328]/80 backdrop-blur-md border border-white/10 rounded-2xl px-4 py-3 shadow-xl pointer-events-auto max-w-fit">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_#f59e0b]"></span>
+        <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white">Mate Imperial</h1>
+      </div>
+      <p class="text-xs text-zinc-400 mt-0.5">Modelo modular en 4 piezas • Arrastra para rotar</p>
+    </div>
+
+    <!-- Botones de vistas rápidas -->
+    <div class="bg-[#232328]/80 backdrop-blur-md border border-white/10 rounded-2xl p-1.5 shadow-xl pointer-events-auto flex items-center gap-1 self-start sm:self-auto">
+      <button id="btn-view-general" class="view-btn active px-3 py-1.5 rounded-xl text-xs font-medium transition-all bg-white/15 text-white shadow-sm">
+        General
+      </button>
+      <button id="btn-view-top" class="view-btn px-3 py-1.5 rounded-xl text-xs font-medium transition-all text-zinc-400 hover:text-white hover:bg-white/5">
+        Superior
+      </button>
+      <button id="btn-view-bottom" class="view-btn px-3 py-1.5 rounded-xl text-xs font-medium transition-all text-zinc-400 hover:text-white hover:bg-white/5">
+        Inferior
+      </button>
+    </div>
+  </header>
+
+  <!-- Panel lateral / inferior de control de las 4 partes -->
+  <aside class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 sm:w-80 bg-[#232328]/85 backdrop-blur-md border border-white/10 rounded-2xl p-4 shadow-2xl z-10">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Componentes del Mate</span>
+      <button id="btn-explode" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition-all flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+        </svg>
+        <span id="explode-label">Vista Explosionada</span>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-1 gap-2">
+      <!-- 1. Virola -->
+      <button data-part="virola" class="part-toggle flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all text-left">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-3 h-3 rounded-full bg-zinc-300 shrink-0 border border-white/20"></span>
+          <div class="truncate">
+            <div class="text-xs font-medium text-zinc-100 truncate">1. Virola</div>
+            <div class="text-[10px] text-zinc-400 truncate">Aro metálico pulido</div>
+          </div>
+        </div>
+        <span class="status-badge text-[10px] font-medium px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">Visible</span>
+      </button>
+
+      <!-- 2. Banda metálica lisa -->
+      <button data-part="guarda" class="part-toggle flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all text-left">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-3 h-3 rounded-full bg-zinc-400 shrink-0 border border-white/20"></span>
+          <div class="truncate">
+            <div class="text-xs font-medium text-zinc-100 truncate">2. Banda metálica</div>
+            <div class="text-[10px] text-zinc-400 truncate">Cuello superior liso</div>
+          </div>
+        </div>
+        <span class="status-badge text-[10px] font-medium px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">Visible</span>
+      </button>
+
+      <!-- 3. Cuerpo forrado de cuero + calabaza -->
+      <button data-part="cuerpo" class="part-toggle flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all text-left">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-3 h-3 rounded-full bg-neutral-900 shrink-0 border border-amber-700/70"></span>
+          <div class="truncate">
+            <div class="text-xs font-medium text-zinc-100 truncate">3. Cuerpo y calabaza</div>
+            <div class="text-[10px] text-zinc-400 truncate">Cuero cosido e interior liso</div>
+          </div>
+        </div>
+        <span class="status-badge text-[10px] font-medium px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">Visible</span>
+      </button>
+
+      <!-- 4. Base en cruz -->
+      <button data-part="base" class="part-toggle flex items-center justify-between p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all text-left">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-3 h-3 rounded-full bg-neutral-900 shrink-0 border border-amber-400/50"></span>
+          <div class="truncate">
+            <div class="text-xs font-medium text-zinc-100 truncate">4. Base en cruz</div>
+            <div class="text-[10px] text-zinc-400 truncate">Forrada en cuero y cosida</div>
+          </div>
+        </div>
+        <span class="status-badge text-[10px] font-medium px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">Visible</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Three.js y OrbitControls desde CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    /**
+     * Aplicación 3D: Mate Imperial Argentino en Three.js
+     * Dividido en 4 grupos independientes:
+     * 1. mateGroups.virola (Aro superior metálico ancho y redondeado)
+     * 2. mateGroups.guarda (Banda metálica cincelada con patrón guarda pampa procedural)
+     * 3. mateGroups.cuerpo (Cuerpo exterior forrado en cuero negro + interior de calabaza escalonada)
+     * 4. mateGroups.base   (Base en cruz de 4 patas rectangulares con disco central)
+     */
+
+    let scene, camera, renderer, controls;
+    let mateRoot;
+    const mateGroups = {
+      virola: null,
+      guarda: null,
+      cuerpo: null,
+      base: null
+    };
+
+    // Estado de animación para vista explosionada y transiciones de cámara
+    let isExploded = false;
+    const targetOffsets = {
+      virola: 0,
+      guarda: 0,
+      cuerpo: 0,
+      base: 0
+    };
+
+    let cameraTransition = null;
+
+    /**
+     * Función perfil del cuerpo exterior del mate (y -> radio r)
+     * Forma redondeada tipo globo/calabaza orgánica, con transición suave hacia la boca y la punta inferior.
+     * Compartida por el cuerpo de cuero y la base en cruz para un encastre continuo y exacto.
+     */
+    function getOuterBodyRadius(y) {
+      // y va desde -1.42 (polo inferior) hasta +0.76 (borde bajo la banda metálica)
+      if (y <= -1.42) return 0.0;
+      if (y >= 0.76) return 1.24;
+
+      // Curva esférica/orgánica suave en toda su altura
+      // Centro de la panza redondeada alrededor de y = -0.18 con radio máximo ~1.34
+      const yCenter = -0.18;
+      const rMax = 1.34;
+
+      if (y < yCenter) {
+        // Hemisferio inferior bien redondeado (desde y = -1.42 hasta y = -0.18)
+        const t = (y - (-1.42)) / (yCenter - (-1.42)); // 0 (polo inferior) -> 1 (ecuador)
+        // Perfil semicircular suave con leve afinamiento en el polo inferior
+        const sphere = Math.sqrt(Math.max(0, 1 - Math.pow(1 - t, 2)));
+        const taper = 0.88 + 0.12 * Math.sin(t * (Math.PI / 2));
+        return rMax * sphere * taper;
+      } else {
+        // Hemisferio superior que cierra suavemente desde el ecuador (1.34) hacia el cuello (1.24)
+        const t = (y - yCenter) / (0.76 - yCenter); // 0 -> 1
+        const smoothClose = 0.5 - 0.5 * Math.cos(t * Math.PI); // 0 -> 1 suave
+        return rMax - (rMax - 1.24) * smoothClose;
+      }
+    }
+
+    /**
+     * Genera un mapa de entorno procedural para reflejos realistas en metales (alpaca / acero)
+     */
+    function createStudioEnvMap() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      // Gradiente base equilibrado para que los metales reflejen tonos plata/alpaca nítidos
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0.0, '#9ca3af');
+      grad.addColorStop(0.35, '#4b5563');
+      grad.addColorStop(0.55, '#374151');
+      grad.addColorStop(0.85, '#6b7280');
+      grad.addColorStop(1.0, '#27272a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Softboxes de iluminación de estudio para reflejos especulares en la virola
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.fillRect(60, 25, 110, 45);
+      ctx.fillRect(320, 30, 130, 40);
+
+      ctx.fillStyle = 'rgba(229, 231, 235, 0.45)';
+      ctx.fillRect(190, 95, 120, 30);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.mapping = THREE.EquirectangularReflectionMapping;
+      return texture;
+    }
+
+    /**
+     * Genera textura procedural granulada para el cuero negro mate
+     */
+    function createLeatherBumpTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Grano sutil de cuero vacuno
+      for (let i = 0; i < 6500; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        const radius = 0.6 + Math.random() * 1.4;
+        const shade = Math.random() > 0.5 ? 145 : 110;
+        ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(6, 4);
+      return texture;
+    }
+
+    /**
+     * Crea el material compartido de cuero negro mate texturizado (usado en cuerpo y base en cruz)
+     */
+    let sharedLeatherMaterial = null;
+    function getLeatherMaterial() {
+      if (!sharedLeatherMaterial) {
+        const leatherBump = createLeatherBumpTexture();
+        sharedLeatherMaterial = new THREE.MeshStandardMaterial({
+          color: 0x121215,
+          roughness: 0.78,
+          metalness: 0.05,
+          bumpMap: leatherBump,
+          bumpScale: 0.006
+        });
+      }
+      return sharedLeatherMaterial;
+    }
+
+    /**
+     * Crea el material para las puntadas de hilo encerado crudo/tostado artesanal
+     */
+    let sharedStitchMaterial = null;
+    function getStitchMaterial() {
+      if (!sharedStitchMaterial) {
+        sharedStitchMaterial = new THREE.MeshStandardMaterial({
+          color: 0xd6c7b2,
+          roughness: 0.65,
+          metalness: 0.04
+        });
+      }
+      return sharedStitchMaterial;
+    }
+
+    /**
+     * Crea una puntada individual de hilo orientada según su dirección tangente
+     */
+    function createStitchMesh(position, tangent, stitchLength = 0.048, stitchRadius = 0.0068) {
+      const geo = new THREE.CylinderGeometry(stitchRadius, stitchRadius, stitchLength, 8);
+      const mesh = new THREE.Mesh(geo, getStitchMaterial());
+      mesh.position.copy(position);
+      const up = new THREE.Vector3(0, 1, 0);
+      const quat = new THREE.Quaternion().setFromUnitVectors(up, tangent.clone().normalize());
+      mesh.quaternion.copy(quat);
+      mesh.castShadow = true;
+      return mesh;
+    }
+
+    /**
+     * Genera textura procedural orgánica para el interior de calabaza curada
+     */
+    function createGourdTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0.0, '#96613d');
+      grad.addColorStop(0.5, '#7c4c2d');
+      grad.addColorStop(1.0, '#5a341c');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Vetas naturales suaves de la calabaza
+      for (let i = 0; i < 450; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        const w = 1 + Math.random() * 2;
+        const h = 8 + Math.random() * 24;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(55, 28, 12, 0.14)' : 'rgba(180, 125, 80, 0.10)';
+        ctx.fillRect(x, y, w, h);
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      return texture;
+    }
+
+    /**
+     * 1. Construye la VIROLA (aro superior metálico sólido, mismo color que la banda metálica)
+     */
+    function buildVirola(envMap) {
+      const group = new THREE.Group();
+      group.name = 'Virola';
+
+      // Perfil de revolución ordenado en sentido antihorario (CCW) para que todas las normales apunten hacia afuera
+      const profile = [
+        new THREE.Vector2(1.21, 1.145),
+        new THREE.Vector2(1.258, 1.145),
+        new THREE.Vector2(1.275, 1.195),
+        new THREE.Vector2(1.292, 1.232),
+        new THREE.Vector2(1.295, 1.260),
+        new THREE.Vector2(1.265, 1.280),
+        new THREE.Vector2(1.18, 1.290),
+        new THREE.Vector2(1.06, 1.292),
+        new THREE.Vector2(0.975, 1.285),
+        new THREE.Vector2(0.95, 1.265),
+        new THREE.Vector2(0.95, 1.23),
+        new THREE.Vector2(1.18, 1.215),
+        new THREE.Vector2(1.21, 1.145)
+      ];
+
+      const geometry = new THREE.LatheGeometry(profile, 96);
+      geometry.computeVertexNormals();
+
+      const material = new THREE.MeshStandardMaterial({
+        color: 0x8e929a,
+        metalness: 0.78,
+        roughness: 0.26,
+        envMap: envMap,
+        envMapIntensity: 0.95,
+        side: THREE.DoubleSide
+      });
+
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+
+      return group;
+    }
+
+    /**
+     * 2. Construye la BANDA METÁLICA SUPERIOR (lisa, alineada con la curva del cuerpo y mismo metal que la virola)
+     */
+    function buildGuardaCincelada(envMap) {
+      const group = new THREE.Group();
+      group.name = 'BandaMetalicaLisa';
+
+      // Banda lisa desde y = 0.755 hasta y = 1.15, continuando la línea del cuero (r = 1.24) sin escalón pronunciado
+      const profile = [
+        new THREE.Vector2(1.18, 0.755),
+        new THREE.Vector2(1.241, 0.755),
+        new THREE.Vector2(1.246, 0.88),
+        new THREE.Vector2(1.251, 1.02),
+        new THREE.Vector2(1.256, 1.15),
+        new THREE.Vector2(1.20, 1.15),
+        new THREE.Vector2(1.18, 0.755)
+      ];
+
+      const geometry = new THREE.LatheGeometry(profile, 96);
+      geometry.computeVertexNormals();
+
+      const material = new THREE.MeshStandardMaterial({
+        color: 0x8e929a,
+        metalness: 0.78,
+        roughness: 0.26,
+        envMap: envMap,
+        envMapIntensity: 0.95,
+        side: THREE.DoubleSide
+      });
+
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+
+      return group;
+    }
+
+    /**
+     * 3. Construye el CUERPO FORRADO DE CUERO REDONDEADO CON COSTURAS VERTICALES E INTERIOR DE CALABAZA LISO
+     */
+    function buildCuerpoYCalabaza() {
+      const group = new THREE.Group();
+      group.name = 'CuerpoCueroYCalabaza';
+
+      // --- 3A. Exterior forrado en cuero negro mate bien redondeado ---
+      const leatherPoints = [];
+      const steps = 64;
+      const yMin = -1.42;
+      const yMax = 0.76;
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const y = yMin + t * (yMax - yMin);
+        const r = getOuterBodyRadius(y);
+        leatherPoints.push(new THREE.Vector2(r, y));
+      }
+      // Cerrar borde superior hacia adentro donde se une con la calabaza
+      leatherPoints.push(new THREE.Vector2(0.96, 0.76));
+
+      const leatherGeo = new THREE.LatheGeometry(leatherPoints, 84);
+      leatherGeo.computeVertexNormals();
+
+      const leatherMesh = new THREE.Mesh(leatherGeo, getLeatherMaterial());
+      leatherMesh.castShadow = true;
+      leatherMesh.receiveShadow = true;
+      group.add(leatherMesh);
+
+      // --- 3A-bis. Doble costura artesanal vertical en el cuerpo del cuero ---
+      // Continúa exactamente las dos líneas diagonales de ambos flancos de la pata del soporte (ángulo PI/4)
+      const legAngle = Math.PI / 4;
+      const halfThick = 0.18 / 2 + 0.011; // Mismo desplazamiento lateral que las costuras de la pata de la base
+      const yStart = 0.735; // Justo bajo la banda metálica
+      const yEnd = -0.68;   // Empalma exactamente en yTopContact donde inician las costuras diagonales de la base
+      const numStitches = 36;
+
+      [-1, 1].forEach((sideSign) => {
+        const zOffset = sideSign * halfThick;
+
+        for (let s = 0; s < numStitches; s++) {
+          const t = (s + 0.5) / numStitches;
+          const y = yStart + t * (yEnd - yStart);
+          const dy = 0.01;
+
+          // Proyectar sobre la superficie curva del cuerpo manteniendo el desplazamiento lateral zOffset de la pata
+          const rSurface = getOuterBodyRadius(y) + 0.0035;
+          const rNextSurface = getOuterBodyRadius(y - dy) + 0.0035;
+          const xLocal = Math.sqrt(Math.max(0.01, rSurface * rSurface - zOffset * zOffset));
+          const xNextLocal = Math.sqrt(Math.max(0.01, rNextSurface * rNextSurface - zOffset * zOffset));
+
+          // Rotar el punto local (xLocal, y, zOffset) según el ángulo de la pata (legAngle)
+          const cosA = Math.cos(legAngle);
+          const sinA = Math.sin(legAngle);
+
+          const pos = new THREE.Vector3(
+            xLocal * cosA + zOffset * sinA,
+            y,
+            -xLocal * sinA + zOffset * cosA
+          );
+          const posNext = new THREE.Vector3(
+            xNextLocal * cosA + zOffset * sinA,
+            y - dy,
+            -xNextLocal * sinA + zOffset * cosA
+          );
+
+          const tangent = posNext.clone().sub(pos).normalize();
+          const sideVec = new THREE.Vector3(sinA, 0, cosA);
+          // Inclinación tipo pespunte artesanal que continúa el trazo diagonal de cada lado del soporte
+          tangent.addScaledVector(sideVec, sideSign * 0.28).normalize();
+
+          const stitch = createStitchMesh(pos, tangent, 0.044, 0.0062);
+          group.add(stitch);
+        }
+      });
+
+      // --- 3B. Interior hueco de calabaza curada completamente LISO y continuo ---
+      const gourdPoints = [];
+      const innerSteps = 48;
+      const yTopInner = 1.24;
+      const yBottomInner = -0.52;
+      const rTopInner = 0.95;
+
+      // Borde superior oculto bajo la virola
+      gourdPoints.push(new THREE.Vector2(0.99, yTopInner));
+      gourdPoints.push(new THREE.Vector2(rTopInner, yTopInner));
+
+      // Curva cóncava suave y continua (elipsoide/paraboloide sin escalones ni anillos)
+      for (let i = 1; i <= innerSteps; i++) {
+        const t = i / innerSteps; // 0 (boca) -> 1 (fondo)
+        const angle = t * (Math.PI / 2);
+        const y = yBottomInner + (yTopInner - yBottomInner) * Math.cos(angle);
+        // Perfil cóncavo natural que acompaña la redondez del mate
+        const r = rTopInner * Math.pow(Math.cos(angle), 0.62);
+        gourdPoints.push(new THREE.Vector2(Math.max(0, r), y));
+      }
+
+      const gourdGeo = new THREE.LatheGeometry(gourdPoints, 72);
+      gourdGeo.computeVertexNormals();
+
+      const gourdTex = createGourdTexture();
+      const gourdMat = new THREE.MeshStandardMaterial({
+        map: gourdTex,
+        color: 0x764628,
+        roughness: 0.82,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      });
+
+      const gourdMesh = new THREE.Mesh(gourdGeo, gourdMat);
+      gourdMesh.receiveShadow = true;
+      group.add(gourdMesh);
+
+      return group;
+    }
+
+    /**
+     * 4. Construye la BASE EN CRUZ FORRADA EN CUERO CON COSTURAS DE UNIÓN:
+     * Las 4 patas gruesas están forradas con el mismo cuero negro del cuerpo,
+     * con puntadas visibles en la unión curva con el cuerpo y en los cantos de cada pata.
+     */
+    function buildBaseEnCruz(envMap) {
+      const group = new THREE.Group();
+      group.name = 'BaseEnCruz';
+
+      const leatherMat = getLeatherMaterial();
+
+      const yBottom = -1.52;
+      // Altura exacta donde la curva del cuerpo tiene radio rOuter:
+      // El borde superior de la pata empieza justo en la superficie curva del cuerpo (sin escalón horizontal)
+      const yTopContact = -0.68;
+      const rOuter = getOuterBodyRadius(yTopContact);
+      const thickness = 0.18;
+
+      // Perfil 2D de una pata de la cruz en el plano (X, Y)
+      const shape = new THREE.Shape();
+
+      // Esquina inferior central
+      shape.moveTo(0, yBottom);
+      // Base plana inferior apoyada en el suelo hasta el borde exterior
+      shape.lineTo(rOuter, yBottom);
+      // Borde vertical exterior que sube hasta tocar exactamente la curva del cuerpo en (rOuter, yTopContact)
+      shape.lineTo(rOuter, yTopContact);
+
+      // Curva interior descendente que sigue el contorno redondeado del cuerpo desde (rOuter, yTopContact) hasta el fondo
+      const curveSteps = 36;
+      for (let i = 1; i <= curveSteps; i++) {
+        const t = i / curveSteps;
+        const y = yTopContact - t * (yTopContact - yBottom);
+        const rBody = Math.max(0.04, getOuterBodyRadius(y) - 0.012);
+        shape.lineTo(rBody, y);
+      }
+
+      shape.lineTo(0, yBottom);
+
+      const extrudeSettings = {
+        steps: 1,
+        depth: thickness,
+        bevelEnabled: true,
+        bevelThickness: 0.014,
+        bevelSize: 0.012,
+        bevelSegments: 3
+      };
+
+      const wingGeo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+      wingGeo.translate(0, 0, -thickness / 2);
+      wingGeo.computeVertexNormals();
+
+      // Colocar las 4 patas en cruz forradas en cuero (ángulos 45°, 135°, 225°, 315°)
+      // y añadir las costuras que unen cada pata de la base con el cuerpo y sus bordes
+      const halfThick = thickness / 2 + 0.011;
+
+      for (let i = 0; i < 4; i++) {
+        const legGroup = new THREE.Group();
+        legGroup.rotation.y = (Math.PI / 4) + i * (Math.PI / 2);
+
+        const wing = new THREE.Mesh(wingGeo, leatherMat);
+        wing.castShadow = true;
+        wing.receiveShadow = true;
+        legGroup.add(wing);
+
+        // --- Costuras diagonales de unión entre la pata de la base y la curva del cuerpo (en ambos lados de cada pata) ---
+        const unionStitches = 24;
+        const hubRadius = 0.24;
+        // Altura exacta donde la superficie del cuerpo (r = hubRadius) intersecta el cilindro central
+        const yJunction = -1.398;
+        for (let s = 0; s < unionStitches; s++) {
+          const t = (s + 0.5) / unionStitches;
+          const y = yTopContact - t * (yTopContact - yJunction);
+          const dy = 0.012;
+          const r = getOuterBodyRadius(y) + 0.004;
+          const rNext = getOuterBodyRadius(y - dy) + 0.004;
+
+          [-1, 1].forEach((sideSign) => {
+            const zOffset = sideSign * halfThick;
+            const p1 = new THREE.Vector3(r, y, zOffset);
+            const p2 = new THREE.Vector3(rNext, y - dy, zOffset);
+            const tangent = p2.clone().sub(p1).normalize();
+            // Puntada inclinada diagonalmente cruzando la unión cuero-base
+            tangent.z += sideSign * 0.35;
+            tangent.normalize();
+
+            const stitch = createStitchMesh(p1, tangent, 0.042, 0.0062);
+            legGroup.add(stitch);
+          });
+        }
+
+        // --- Puente de costura exactamente en la arista de unión entre el cuerpo y el cilindro central (puntos rojos) ---
+        const thetaStart = Math.asin(halfThick / hubRadius); // Ángulo exacto donde la pata derecha sale del disco
+        const thetaEnd = (Math.PI / 2) - thetaStart;        // Ángulo exacto donde entra la pata adyacente
+        const cornerStitches = 5;
+
+        for (let s = 0; s < cornerStitches; s++) {
+          const u = (s + 0.5) / cornerStitches;
+          const theta = thetaStart + u * (thetaEnd - thetaStart);
+          const rArc = hubRadius + 0.0045;
+
+          const p1 = new THREE.Vector3(
+            rArc * Math.cos(theta),
+            yJunction,
+            rArc * Math.sin(theta)
+          );
+          const tangent = new THREE.Vector3(
+            -Math.sin(theta),
+            0.0,
+            Math.cos(theta)
+          ).normalize();
+
+          const stitch = createStitchMesh(p1, tangent, 0.042, 0.0062);
+          legGroup.add(stitch);
+        }
+
+        group.add(legGroup);
+      }
+
+      // Disco/cilindro central inferior forrado en cuero donde convergen los 4 brazos de la cruz
+      const hubHeight = 0.14;
+      const hubRadius = 0.24;
+      const hubGeo = new THREE.CylinderGeometry(hubRadius, hubRadius, hubHeight, 36);
+      const hubMesh = new THREE.Mesh(hubGeo, leatherMat);
+      hubMesh.position.y = yBottom + hubHeight / 2;
+      hubMesh.castShadow = true;
+      hubMesh.receiveShadow = true;
+      group.add(hubMesh);
+
+      return group;
+    }
+
+    /**
+     * Inicializa la escena, luces, cámara, controles y las 4 partes del mate
+     */
+    function init() {
+      const container = document.getElementById('canvas-container');
+
+      // 1. Escena con fondo oscuro minimalista (#1a1a1d)
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1a1a1d);
+
+      // 2. Cámara
+      camera = new THREE.PerspectiveCamera(
+        38,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        100
+      );
+      camera.position.set(0, 0.85, 5.4);
+
+      // 3. Renderer con antialiasing y sombras suaves
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      container.appendChild(renderer.domElement);
+
+      // 4. OrbitControls para explorar desde cualquier ángulo (lateral, inferior, superior)
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.minDistance = 2.4;
+      controls.maxDistance = 12;
+      controls.target.set(0, -0.05, 0);
+      controls.update();
+
+      // 5. Iluminación de estudio
+      const envMap = createStudioEnvMap();
+
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+      scene.add(ambientLight);
+
+      // Luz principal superior-frontal (resalta virola, guarda cincelada e interior de calabaza)
+      const keyLight = new THREE.DirectionalLight(0xfffcf5, 1.35);
+      keyLight.position.set(3.2, 5.5, 4.0);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 1024;
+      keyLight.shadow.mapSize.height = 1024;
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 15;
+      keyLight.shadow.bias = -0.0005;
+      scene.add(keyLight);
+
+      // Luz de relleno lateral fría para perfilar el cuero negro y el metal
+      const fillLight = new THREE.DirectionalLight(0xdbe4ff, 0.65);
+      fillLight.position.set(-4.0, 2.0, -2.5);
+      scene.add(fillLight);
+
+      // Luz inferior sutil para apreciar claramente la base en cruz al rotar hacia abajo
+      const bottomLight = new THREE.DirectionalLight(0xe5e7eb, 0.55);
+      bottomLight.position.set(0.5, -4.5, 2.0);
+      scene.add(bottomLight);
+
+      // 6. Construcción y ensamblaje de las 4 partes del Mate Imperial
+      mateRoot = new THREE.Group();
+      mateRoot.name = 'MateImperial';
+
+      mateGroups.virola = buildVirola(envMap);
+      mateGroups.guarda = buildGuardaCincelada(envMap);
+      mateGroups.cuerpo = buildCuerpoYCalabaza();
+      mateGroups.base = buildBaseEnCruz(envMap);
+
+      mateRoot.add(mateGroups.base);
+      mateRoot.add(mateGroups.cuerpo);
+      mateRoot.add(mateGroups.guarda);
+      mateRoot.add(mateGroups.virola);
+
+      // Ligera inclinación inicial para replicar el encuadre elegante de referencia
+      mateRoot.rotation.y = -0.15;
+      scene.add(mateRoot);
+
+      // Configurar eventos de interfaz y redimensionamiento
+      setupUIEvents();
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    /**
+     * Configura los botones de vista explosionada, visibilidad de piezas y cámaras rápidas
+     */
+    function setupUIEvents() {
+      // Botón Vista Explosionada
+      const btnExplode = document.getElementById('btn-explode');
+      const explodeLabel = document.getElementById('explode-label');
+
+      btnExplode.addEventListener('click', () => {
+        isExploded = !isExploded;
+        if (isExploded) {
+          targetOffsets.virola = 0.85;
+          targetOffsets.guarda = 0.42;
+          targetOffsets.cuerpo = 0.0;
+          targetOffsets.base = -0.58;
+          explodeLabel.textContent = 'Unir Piezas';
+          btnExplode.classList.add('bg-amber-500/40', 'border-amber-400');
+        } else {
+          targetOffsets.virola = 0.0;
+          targetOffsets.guarda = 0.0;
+          targetOffsets.cuerpo = 0.0;
+          targetOffsets.base = 0.0;
+          explodeLabel.textContent = 'Vista Explosionada';
+          btnExplode.classList.remove('bg-amber-500/40', 'border-amber-400');
+        }
+      });
+
+      // Toggles individuales para las 4 partes
+      const partButtons = document.querySelectorAll('.part-toggle');
+      partButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const partKey = btn.getAttribute('data-part');
+          const group = mateGroups[partKey];
+          if (!group) return;
+
+          group.visible = !group.visible;
+          const badge = btn.querySelector('.status-badge');
+
+          if (group.visible) {
+            btn.classList.remove('opacity-50');
+            badge.textContent = 'Visible';
+            badge.className = 'status-badge text-[10px] font-medium px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300';
+          } else {
+            btn.classList.add('opacity-50');
+            badge.textContent = 'Oculto';
+            badge.className = 'status-badge text-[10px] font-medium px-2 py-0.5 rounded-md bg-zinc-700/60 text-zinc-400';
+          }
+        });
+      });
+
+      // Vistas rápidas de cámara (General, Superior, Inferior)
+      const viewButtons = document.querySelectorAll('.view-btn');
+      function setActiveViewBtn(activeBtn) {
+        viewButtons.forEach((b) => {
+          b.classList.remove('bg-white/15', 'text-white', 'shadow-sm');
+          b.classList.add('text-zinc-400');
+        });
+        activeBtn.classList.add('bg-white/15', 'text-white', 'shadow-sm');
+        activeBtn.classList.remove('text-zinc-400');
+      }
+
+      document.getElementById('btn-view-general').addEventListener('click', (e) => {
+        setActiveViewBtn(e.currentTarget);
+        startCameraTransition(new THREE.Vector3(0, 0.85, 5.4), new THREE.Vector3(0, -0.05, 0));
+      });
+
+      document.getElementById('btn-view-top').addEventListener('click', (e) => {
+        setActiveViewBtn(e.currentTarget);
+        startCameraTransition(new THREE.Vector3(0, 4.3, 2.7), new THREE.Vector3(0, 0.35, 0));
+      });
+
+      document.getElementById('btn-view-bottom').addEventListener('click', (e) => {
+        setActiveViewBtn(e.currentTarget);
+        startCameraTransition(new THREE.Vector3(0, -3.9, 3.2), new THREE.Vector3(0, -0.45, 0));
+      });
+    }
+
+    /**
+     * Inicia una transición suave de posición de cámara y punto de mira
+     */
+    function startCameraTransition(endPos, endTarget) {
+      cameraTransition = {
+        startPos: camera.position.clone(),
+        endPos: endPos,
+        startTarget: controls.target.clone(),
+        endTarget: endTarget,
+        progress: 0
+      };
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    /**
+     * Bucle principal de animación
+     */
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // Interpolación suave para la vista explosionada de las 4 piezas
+      const lerpSpeed = 0.1;
+      mateGroups.virola.position.y += (targetOffsets.virola - mateGroups.virola.position.y) * lerpSpeed;
+      mateGroups.guarda.position.y += (targetOffsets.guarda - mateGroups.guarda.position.y) * lerpSpeed;
+      mateGroups.cuerpo.position.y += (targetOffsets.cuerpo - mateGroups.cuerpo.position.y) * lerpSpeed;
+      mateGroups.base.position.y += (targetOffsets.base - mateGroups.base.position.y) * lerpSpeed;
+
+      // Interpolación de cámara cuando se selecciona una vista rápida
+      if (cameraTransition) {
+        cameraTransition.progress += 0.045;
+        const t = Math.min(1, cameraTransition.progress);
+        // Ease out cubic
+        const ease = 1 - Math.pow(1 - t, 3);
+
+        camera.position.lerpVectors(cameraTransition.startPos, cameraTransition.endPos, ease);
+        controls.target.lerpVectors(cameraTransition.startTarget, cameraTransition.endTarget, ease);
+
+        if (t >= 1) {
+          cameraTransition = null;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      init();
+      animate();
+    };
+  </script>
+</body>
+</html>
