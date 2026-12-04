@@ -158,8 +158,9 @@ export default async function LinksPage() {
     if (response.link_id) responseByLink.set(response.link_id, response);
   }
 
-  /* Respaldo editable del PROYECTO = máximo de sus links (un link aprobado
-   * conserva 15 días; uno pendiente/vencido, 7 desde el vencimiento). */
+  /* Respaldo editable del PROYECTO = máximo de sus links, cada uno con el tope
+   * global de 15 días desde su creación (aprobado 15 desde la aprobación;
+   * pendiente/vencido 7 desde el vencimiento). */
   const linksByProject = new Map<string, LinkRetentionInput[]>();
   for (const link of links) {
     const response = responseByLink.get(link.link_id);
@@ -169,6 +170,7 @@ export default async function LinksPage() {
         ? response.decision
         : null;
     const input: LinkRetentionInput = {
+      createdAtMs: Date.parse(link.created_at) || 0,
       expiresAtMs: Date.parse(link.expires_at) || 0,
       decision,
       decidedAtMs: response?.decided_at ? Date.parse(response.decided_at) : null,

@@ -96,6 +96,30 @@ export function linkManagementActive(
   return state === 'vigente' || state === 'por_vencer';
 }
 
+/**
+ * ¿El enlace ya venció para el cliente? Copiar/compartir solo tiene sentido
+ * mientras está vigente. Una fecha inválida se trata como vencida (fail-closed).
+ */
+export function linkExpired(
+  row: Pick<LinkManagementRow, 'expiresAt'>,
+  nowMs: number,
+): boolean {
+  const expiresMs = Date.parse(row.expiresAt);
+  return !Number.isFinite(expiresMs) || nowMs >= expiresMs;
+}
+
+/**
+ * ¿Se puede copiar/compartir el enlace? Solo mientras está vigente y el
+ * proyecto todavía tiene respaldo editable. Un proyecto archivado puede
+ * conservar un link viejo visible, pero ya no se comparte.
+ */
+export function linkShareable(
+  row: Pick<LinkManagementRow, 'expiresAt' | 'editableArchived'>,
+  nowMs: number,
+): boolean {
+  return !row.editableArchived && !linkExpired(row, nowMs);
+}
+
 /** ¿La fila entra con la búsqueda y el filtro actuales? */
 export function linkManagementMatches(
   row: LinkManagementRow,

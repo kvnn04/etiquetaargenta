@@ -3,7 +3,8 @@
 -- ----------------------------------------------------------------------------
 -- Reglas del titular (dic-2026):
 --   · Links públicos: 48 h de vigencia (el TTL lo aplica la app al publicar).
---   · Respaldo editable del proyecto:
+--   · Respaldo editable del proyecto (tope global: 15 días desde la creación
+--     del link):
 --       – Vigente / con observación sin decisión: mientras dura el link (48 h)
 --         y, al vencer, 7 días más como «Vencido».
 --       – Aprobado: 15 días desde la aprobación.

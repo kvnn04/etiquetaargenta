@@ -3,10 +3,14 @@
  * ----------------------------------------------------------------------------
  * Reglas PRO (decisión del titular, dic-2026):
  *   · El link público vive 48 h; el cliente decide u observa dentro de esa
- *     ventana. Una observación NO renueva las 48 h.
- *   · Reapertura en el editor: Vigentes y Con observación 48 h; Aprobados
- *     15 días desde la aprobación; Rechazados y Vencidos 7 días desde el
- *     rechazo o el vencimiento.
+ *     ventana. Una observación NO renueva las 48 h. Los links publicados
+ *     antes de esta regla conservan su `expires_at` (hasta 30 días).
+ *   · Reapertura en el editor: Vigentes y Con observación hasta el vencimiento
+ *     + 7 días; Aprobados 15 días desde la aprobación; Rechazados y Vencidos
+ *     7 días desde el rechazo o el vencimiento.
+ *   · Tope global: el respaldo editable nunca supera los 15 días desde la
+ *     creación del link. Un link viejo de 30 días se limpia a los 15 días,
+ *     aunque su enlace público siga vigente hasta los 30.
  *   · Terminada la ventana de respaldo se limpia `projects.state` y el archivo
  *     original, pero quedan título, links, respuestas y ficha histórica.
  *   · Tope PRO: 15 links activos a la vez. Activo = link vigente que todavía
@@ -23,6 +27,8 @@ export const ACTIVE_LINKS_LIMIT = 15;
 
 /** Respaldo editable de un link aprobado: 15 días desde la aprobación. */
 export const BACKUP_APPROVED_DAYS = 15;
+/** Tope global: ningún respaldo supera los 15 días desde la creación. */
+export const BACKUP_MAX_DAYS = 15;
 /** Respaldo editable de un rechazo: 7 días desde el rechazo. */
 export const BACKUP_REJECTED_DAYS = 7;
 /** Respaldo editable de un link vencido: 7 días desde el vencimiento. */
@@ -31,6 +37,8 @@ export const BACKUP_EXPIRED_DAYS = 7;
 export type LinkOutcome = 'aprobado' | 'rechazado' | 'pendiente';
 
 export interface LinkRetentionInput {
+  /** `created_at` del link en ms (null/0 si la fecha es inválida). */
+  createdAtMs?: number | null;
   /** `expires_at` del link en ms (0 si la fecha es inválida). */
   expiresAtMs: number;
   decision?: 'approved' | 'rejected' | null;
@@ -66,30 +74,39 @@ export function linkIsActive(input: LinkRetentionInput, nowMs: number): boolean 
   return linkOutcome(input) === 'pendiente' && input.expiresAtMs > nowMs;
 }
 
-/** Deadline del respaldo visual de UN link según su estado. */
+/** Deadline del respaldo visual de UN link según su estado y el tope global. */
 export function linkBackupDeadlineMs(input: LinkRetentionInput): number {
   const expires = validMs(input.expiresAtMs) ?? 0;
-  switch (linkOutcome(input)) {
-    case 'aprobado': {
-      /* La RPC legacy escribe `link_approvals` y `link_responses`: la marca
-       * más reciente es la aprobación real. */
-      const approved =
-        Math.max(
-          validMs(input.lastApprovedAtMs) ?? 0,
-          validMs(input.decidedAtMs) ?? 0,
-        ) || expires;
-      return approved + BACKUP_APPROVED_DAYS * DAY_MS;
+  const stateDeadline = (() => {
+    switch (linkOutcome(input)) {
+      case 'aprobado': {
+        /* La RPC legacy escribe `link_approvals` y `link_responses`: la marca
+         * más reciente es la aprobación real. */
+        const approved =
+          Math.max(
+            validMs(input.lastApprovedAtMs) ?? 0,
+            validMs(input.decidedAtMs) ?? 0,
+          ) || expires;
+        return approved + BACKUP_APPROVED_DAYS * DAY_MS;
+      }
+      case 'rechazado':
+        return (
+          (validMs(input.decidedAtMs) ?? validMs(input.lastApprovedAtMs) ?? expires) +
+          BACKUP_REJECTED_DAYS * DAY_MS
+        );
+      default:
+        /* Vigente/observation: la reapertura dura lo que dura el link (48 h);
+         * al vencer arranca la ventana de Vencido (7 días). */
+        return expires + BACKUP_EXPIRED_DAYS * DAY_MS;
     }
-    case 'rechazado':
-      return (
-        (validMs(input.decidedAtMs) ?? validMs(input.lastApprovedAtMs) ?? expires) +
-        BACKUP_REJECTED_DAYS * DAY_MS
-      );
-    default:
-      /* Vigente/observation: la reapertura dura lo que dura el link (48 h);
-       * al vencer arranca la ventana de Vencido (7 días). */
-      return expires + BACKUP_EXPIRED_DAYS * DAY_MS;
-  }
+  })();
+
+  /* Tope global: 15 días desde la creación. Sin `created_at` válido no se
+   * recorta (compatibilidad con llamadas viejas y datos dañados). */
+  const created = validMs(input.createdAtMs);
+  return created === null
+    ? stateDeadline
+    : Math.min(stateDeadline, created + BACKUP_MAX_DAYS * DAY_MS);
 }
 
 /**
@@ -117,23 +134,4 @@ export function backupRemainingLabel(deadlineMs: number, nowMs: number): string 
     return `${Math.max(1, Math.ceil(remaining / HOUR_MS))} h`;
   }
   return `${Math.ceil(remaining / DAY_MS)} días`;
-}
-
-/**
- * Texto de la ventana de reapertura editable según el estado visible del link.
- * Vigente/Por vencer = 48 h; Aprobado = 15 días; Rechazado/Vencido = 7 días.
- */
-export function editableWindowLabel(
-  state: 'vigente' | 'por_vencer' | 'vencido' | 'aprobado' | 'rechazado',
-): string {
-  switch (state) {
-    case 'aprobado':
-      return `${BACKUP_APPROVED_DAYS} días desde la aprobación`;
-    case 'rechazado':
-      return `${BACKUP_REJECTED_DAYS} días desde el rechazo`;
-    case 'vencido':
-      return `${BACKUP_EXPIRED_DAYS} días desde el vencimiento`;
-    default:
-      return '48 h de vigencia';
-  }
 }

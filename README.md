@@ -143,7 +143,8 @@ simulador-mates/
        total: `refund_requests` (auditoría e idempotencia). Aditiva e idempotente.
    13. `supabase/migrations/0013_project_retention.sql` — **retención del respaldo editable**:
        `projects.state` pasa a nullable, se agrega `editable_cleared_at` y el índice de la
-       limpieza perezosa (48 h vigente · 15 días aprobado · 7 días rechazado/vencido).
+       limpieza perezosa (tope global de 15 días desde la creación del link; dentro de
+       ese tope: 48 h vigente · 15 días aprobado · 7 días rechazado/vencido).
        ✅ Requerida por esta versión: sin ella el editor y «Mis enlaces» fallan en DB real.
 4. **Dashboard (Auth)**
    - Providers → **Google**: activarlo (Client ID/Secret de Google Cloud) + Redirect URLs:

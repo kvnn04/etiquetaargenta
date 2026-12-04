@@ -5,6 +5,11 @@
  * «Mis enlaces» (server-side, service-role, filtrada por dueño). Es idempotente
  * y fail-soft: cualquier error de lectura/escritura deja el proyecto intacto.
  *
+ * La ventana sale de `lib/links/retention.ts`: tope global de 15 días desde la
+ * creación de cada link (aprobado 15 desde la aprobación; rechazado/vencido 7
+ * desde el evento). Un link viejo de 30 días puede seguir público aunque su
+ * respaldo editable ya se haya limpiado.
+ *
  * Qué se limpia al vencer la ventana: `projects.state` (jsonb editable) y el
  * original privado `designs/{userId}/{projectId}.{ext}`. Qué se conserva:
  * título, fila del proyecto, links, respuestas, aprobaciones y assets públicos
@@ -24,6 +29,7 @@ interface ProjectRow {
 interface LinkRow {
   link_id: string;
   project_id: string;
+  created_at: string;
   expires_at: string;
 }
 
@@ -104,7 +110,7 @@ export async function cleanupExpiredProjectBackups(
   const projectIds = projectRows.map((row) => row.id);
   const links = await service
     .from('links')
-    .select('link_id, project_id, expires_at')
+    .select('link_id, project_id, created_at, expires_at')
     .eq('user_id', userId)
     .in('project_id', projectIds);
 
@@ -152,6 +158,7 @@ export async function cleanupExpiredProjectBackups(
   for (const row of linkRows) {
     const response = responseByLink.get(row.link_id);
     const input: LinkRetentionInput = {
+      createdAtMs: ms(row.created_at),
       expiresAtMs: ms(row.expires_at) ?? 0,
       decision:
         response?.decision === 'approved' || response?.decision === 'rejected'

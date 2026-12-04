@@ -655,8 +655,9 @@ export default function EditorShell({
               <span className="font-bold">
                 {archivedProjectTitle ? `«${archivedProjectTitle}»` : 'este proyecto'}
               </span>{' '}
-              ya se limpió. El registro histórico (título, enlaces, respuestas y ficha de cada
-              versión) sigue disponible en «Mis enlaces»; no se puede volver a editar.
+              ya se limpió. El registro histórico (título, enlaces y respuestas) sigue disponible
+              en «Mis enlaces»; no se puede volver a editar. Los enlaces ya publicados conservan
+              su propia vigencia.
             </p>
             <Link
               href="/enlaces"

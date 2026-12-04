@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   filterAndSortLinks,
+  linkExpired,
   linkManagementActive,
   linkManagementMatches,
   linkManagementState,
+  linkShareable,
   type LinkManagementRow,
 } from '@/lib/links/management';
 
@@ -125,6 +127,31 @@ describe('linkManagementActive (tope PRO de 15)', () => {
     expect(linkManagementActive(row({ approvalsCount: 1 }), NOW)).toBe(false);
     expect(
       linkManagementActive(row({ expiresAt: new Date(NOW - 1).toISOString() }), NOW),
+    ).toBe(false);
+  });
+});
+
+describe('linkExpired (copiar/compartir solo mientras está vigente)', () => {
+  it('vigente y por vencer se pueden compartir; vencido o fecha inválida no', () => {
+    expect(linkExpired(row(), NOW)).toBe(false);
+    expect(linkExpired(row({ expiresAt: new Date(NOW + 1).toISOString() }), NOW)).toBe(false);
+    expect(linkExpired(row({ expiresAt: new Date(NOW).toISOString() }), NOW)).toBe(true);
+    expect(linkExpired(row({ expiresAt: 'no-es-fecha' }), NOW)).toBe(true);
+  });
+});
+
+describe('linkShareable (vigente y con respaldo editable)', () => {
+  it('solo se comparte si el link vive y el proyecto no está archivado', () => {
+    expect(linkShareable(row(), NOW)).toBe(true);
+    expect(linkShareable(row({ editableArchived: true }), NOW)).toBe(false);
+    expect(
+      linkShareable(row({ expiresAt: new Date(NOW - 1).toISOString() }), NOW),
+    ).toBe(false);
+    expect(
+      linkShareable(
+        row({ editableArchived: true, expiresAt: new Date(NOW + DAY).toISOString() }),
+        NOW,
+      ),
     ).toBe(false);
   });
 });

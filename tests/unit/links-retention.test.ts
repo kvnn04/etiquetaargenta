@@ -3,9 +3,9 @@ import {
   ACTIVE_LINKS_LIMIT,
   BACKUP_APPROVED_DAYS,
   BACKUP_EXPIRED_DAYS,
+  BACKUP_MAX_DAYS,
   BACKUP_REJECTED_DAYS,
   backupRemainingLabel,
-  editableWindowLabel,
   linkBackupDeadlineMs,
   linkIsActive,
   linkOutcome,
@@ -24,6 +24,7 @@ const DAY = 86_400_000;
 
 function input(overrides: Partial<LinkRetentionInput> = {}): LinkRetentionInput {
   return {
+    createdAtMs: NOW,
     expiresAtMs: NOW + 24 * HOUR,
     decision: null,
     decidedAtMs: null,
@@ -56,7 +57,7 @@ describe('tope PRO de links activos', () => {
 });
 
 describe('ventana del respaldo editable por estado', () => {
-  it('aprobado: 15 días desde la aprobación (la marca más reciente)', () => {
+  it('aprobado: 15 días desde la aprobación (la marca más reciente), con tope global', () => {
     expect(BACKUP_APPROVED_DAYS).toBe(15);
     expect(
       linkBackupDeadlineMs(input({ decision: 'approved', decidedAtMs: NOW })) -
@@ -81,6 +82,17 @@ describe('ventana del respaldo editable por estado', () => {
         }),
       ) - NOW,
     ).toBe(15 * DAY);
+    // Si la aprobación llega tarde, manda el tope de 15 días desde la creación.
+    expect(
+      linkBackupDeadlineMs(
+        input({
+          createdAtMs: NOW - DAY,
+          expiresAtMs: NOW + HOUR,
+          decision: 'approved',
+          decidedAtMs: NOW,
+        }),
+      ) - NOW,
+    ).toBe(14 * DAY);
   });
 
   it('rechazado: 7 días desde el rechazo', () => {
@@ -94,6 +106,31 @@ describe('ventana del respaldo editable por estado', () => {
     expect(BACKUP_EXPIRED_DAYS).toBe(7);
     const expiresAtMs = NOW + 10 * HOUR;
     expect(linkBackupDeadlineMs(input({ expiresAtMs })) - expiresAtMs).toBe(7 * DAY);
+  });
+
+  it('tope global: nunca más de 15 días desde la creación', () => {
+    expect(BACKUP_MAX_DAYS).toBe(15);
+
+    // Link viejo de 30 días: el respaldo se corta a los 15 días.
+    const legacy = input({
+      createdAtMs: NOW - 20 * DAY,
+      expiresAtMs: NOW + 10 * DAY,
+    });
+    expect(linkBackupDeadlineMs(legacy)).toBe(NOW - 5 * DAY);
+
+    // Link nuevo: 48 h + 7 días = 9 días, por debajo del tope.
+    const fresh = input({
+      createdAtMs: NOW,
+      expiresAtMs: NOW + 2 * DAY,
+    });
+    expect(linkBackupDeadlineMs(fresh) - NOW).toBe(9 * DAY);
+
+    // Sin created_at válido no se recorta (compatibilidad).
+    const noCreated = input({
+      createdAtMs: null,
+      expiresAtMs: NOW + 10 * DAY,
+    });
+    expect(linkBackupDeadlineMs(noCreated) - (NOW + 10 * DAY)).toBe(7 * DAY);
   });
 
   it('proyecto: máximo de sus links; sin links no se limpia', () => {
@@ -114,13 +151,5 @@ describe('etiquetas de la ventana visible', () => {
     expect(backupRemainingLabel(NOW, NOW)).toBeNull();
     expect(backupRemainingLabel(NOW - 1, NOW)).toBeNull();
     expect(backupRemainingLabel(0, NOW)).toBeNull();
-  });
-
-  it('texto por estado: 48 h / 15 días / 7 días', () => {
-    expect(editableWindowLabel('vigente')).toBe('48 h de vigencia');
-    expect(editableWindowLabel('por_vencer')).toBe('48 h de vigencia');
-    expect(editableWindowLabel('aprobado')).toBe('15 días desde la aprobación');
-    expect(editableWindowLabel('rechazado')).toBe('7 días desde el rechazo');
-    expect(editableWindowLabel('vencido')).toBe('7 días desde el vencimiento');
   });
 });

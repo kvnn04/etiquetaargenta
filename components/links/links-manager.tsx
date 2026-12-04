@@ -26,15 +26,17 @@ import {
 } from '@/lib/links/states';
 import { formatLinkDate } from '@/lib/links/responses';
 import {
-  backupRemainingLabel,
-  editableWindowLabel,
   ACTIVE_LINKS_LIMIT,
+  BACKUP_MAX_DAYS,
+  backupRemainingLabel,
 } from '@/lib/links/retention';
 import { PROJECT_TITLE_MAX, normalizeProjectTitle } from '@/lib/projects/title';
 import {
   filterAndSortLinks,
+  linkExpired,
   linkManagementActive,
   linkManagementState,
+  linkShareable,
   type LinkManagementFilter,
   type LinkManagementRow,
   type LinkManagementSort,
@@ -388,6 +390,11 @@ export default function LinksManager({
             const badgeVariant =
               row.decision === 'approved' ? row.decisionVariantId : row.lastApprovedVariant;
             const timeLeft = linkTimeLeftLabel(Date.parse(row.expiresAt) || 0, nowMs);
+            const expired = linkExpired(row, nowMs);
+            /* Copiar/compartir solo mientras el link está vigente y el
+             * proyecto todavía se puede editar. Un proyecto archivado puede
+             * tener un link viejo aún visible, pero ya no se comparte. */
+            const shareable = linkShareable(row, nowMs);
             const backupMs = row.backupUntil ? Date.parse(row.backupUntil) : Number.NaN;
             const backupLabel = Number.isFinite(backupMs)
               ? backupRemainingLabel(backupMs, nowMs)
@@ -468,6 +475,7 @@ export default function LinksManager({
                         href={linkPath}
                         target="_blank"
                         rel="noreferrer"
+                        title={expired ? 'Ver aviso de vencimiento' : 'Abrir vista del cliente'}
                         className="font-mono text-sm font-semibold text-gold-soft hover:underline"
                       >
                         /v/{row.linkId}
@@ -491,14 +499,17 @@ export default function LinksManager({
                     </p>
                     {row.editableArchived ? (
                       <p className="mt-0.5 text-[9px] leading-relaxed text-sky-300/80">
-                        Respaldo visual eliminado · se conserva el historial (título, enlaces y
-                        respuestas). El respaldo se limpia al terminar la ventana del estado.
+                        Respaldo del proyecto eliminado · se conserva el historial (título, enlaces
+                        y respuestas).{' '}
+                        {expired
+                          ? 'El enlace publicado ya venció.'
+                          : `El enlace publicado sigue vigente hasta ${formatLinkDate(row.expiresAt)}, pero ya no se puede compartir.`}
                       </p>
                     ) : backupLabel ? (
                       <p className="mt-0.5 text-[9px] leading-relaxed text-stone-500">
-                        Respaldo visual disponible por {backupLabel} · este enlace:{' '}
-                        {editableWindowLabel(state)}. Descargá la Ficha Técnica (PDF/PNG) desde el
-                        editor antes de que se limpie.
+                        Respaldo del proyecto: {backupLabel} · tope {BACKUP_MAX_DAYS} días desde la
+                        creación de cada enlace. Este enlace: {timeLeft}. Descargá la Ficha Técnica
+                        (PDF/PNG) desde el editor antes de que se limpie.
                       </p>
                     ) : null}
                     {row.decision && (
@@ -512,12 +523,32 @@ export default function LinksManager({
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => void copyLink(row.linkId)}
-                      aria-label={`Copiar enlace ${row.linkId}`}
-                      title="Copiar enlace"
-                      className="rounded-md p-1.5 text-stone-500 hover:bg-white/5 hover:text-stone-200"
+                      onClick={() => {
+                        if (shareable) void copyLink(row.linkId);
+                      }}
+                      aria-disabled={!shareable}
+                      aria-label={
+                        row.editableArchived
+                          ? `Proyecto archivado: no se puede copiar ${row.linkId}`
+                          : expired
+                            ? `Enlace vencido: no se puede copiar ${row.linkId}`
+                            : `Copiar enlace ${row.linkId}`
+                      }
+                      title={
+                        row.editableArchived
+                          ? 'El respaldo del proyecto se limpió: no se puede compartir'
+                          : expired
+                            ? 'El enlace venció: generá uno nuevo para compartir'
+                            : 'Copiar enlace'
+                      }
+                      className={cn(
+                        'rounded-md p-1.5',
+                        !shareable
+                          ? 'cursor-not-allowed text-stone-700'
+                          : 'text-stone-500 hover:bg-white/5 hover:text-stone-200',
+                      )}
                     >
-                      {copiedId === row.linkId ? (
+                      {copiedId === row.linkId && shareable ? (
                         <Check className="size-3.5 text-emerald-400" />
                       ) : (
                         <Copy className="size-3.5" />
@@ -527,25 +558,57 @@ export default function LinksManager({
                       href={linkPath}
                       target="_blank"
                       rel="noreferrer"
-                      aria-label={`Abrir enlace ${row.linkId}`}
-                      title="Abrir vista del cliente"
+                      aria-label={
+                        expired
+                          ? `Ver aviso de vencimiento de ${row.linkId}`
+                          : `Abrir enlace ${row.linkId}`
+                      }
+                      title={expired ? 'Ver aviso de vencimiento' : 'Abrir vista del cliente'}
                       className="rounded-md p-1.5 text-stone-500 hover:bg-white/5 hover:text-stone-200"
                     >
                       <ExternalLink className="size-3.5" />
                     </a>
                     <button
                       type="button"
-                      onClick={() => shareWhatsApp(row.linkId)}
-                      aria-label={`Compartir enlace ${row.linkId} por WhatsApp`}
-                      title="Compartir por WhatsApp"
-                      className="rounded-md p-1.5 text-stone-500 hover:bg-white/5 hover:text-emerald-300"
+                      onClick={() => {
+                        if (shareable) shareWhatsApp(row.linkId);
+                      }}
+                      aria-disabled={!shareable}
+                      aria-label={
+                        row.editableArchived
+                          ? `Proyecto archivado: no se puede compartir ${row.linkId}`
+                          : expired
+                            ? `Enlace vencido: no se puede compartir ${row.linkId}`
+                            : `Compartir enlace ${row.linkId} por WhatsApp`
+                      }
+                      title={
+                        row.editableArchived
+                          ? 'El respaldo del proyecto se limpió: no se puede compartir'
+                          : expired
+                            ? 'El enlace venció: generá uno nuevo para compartir'
+                            : 'Compartir por WhatsApp'
+                      }
+                      className={cn(
+                        'rounded-md p-1.5',
+                        !shareable
+                          ? 'cursor-not-allowed text-stone-700'
+                          : 'text-stone-500 hover:bg-white/5 hover:text-emerald-300',
+                      )}
                     >
                       <MessageCircle className="size-3.5" />
                     </button>
                     <a
                       href={projectPath}
-                      aria-label={`Abrir proyecto de ${row.linkId}`}
-                      title="Abrir proyecto en el editor"
+                      aria-label={
+                        row.editableArchived
+                          ? `Ver aviso de proyecto archivado de ${row.linkId}`
+                          : `Abrir proyecto de ${row.linkId}`
+                      }
+                      title={
+                        row.editableArchived
+                          ? 'Ver aviso de proyecto archivado'
+                          : 'Abrir proyecto en el editor'
+                      }
                       className="rounded-md p-1.5 text-stone-500 hover:bg-white/5 hover:text-stone-200"
                     >
                       <FolderOpen className="size-3.5" />
