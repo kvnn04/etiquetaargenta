@@ -494,22 +494,27 @@ export default function LinksManager({
                       )}
                     </div>
                     <p className="mt-1 text-[10px] text-stone-600">
-                      Creado {formatLinkDate(row.createdAt)} · Vence {formatLinkDate(row.expiresAt)}
+                      Creado {formatLinkDate(row.createdAt)} · Enlace público: vence{' '}
+                      {formatLinkDate(row.expiresAt)}
                       {state !== 'vencido' && ` (${timeLeft})`}
                     </p>
                     {row.editableArchived ? (
                       <p className="mt-0.5 text-[9px] leading-relaxed text-sky-300/80">
-                        Respaldo del proyecto eliminado · se conserva el historial (título, enlaces
-                        y respuestas).{' '}
+                        Respaldo editable del proyecto eliminado · se conserva el historial (título,
+                        enlaces y respuestas).{' '}
                         {expired
-                          ? 'El enlace publicado ya venció.'
-                          : `El enlace publicado sigue vigente hasta ${formatLinkDate(row.expiresAt)}, pero ya no se puede compartir.`}
+                          ? 'El enlace público ya venció.'
+                          : `El enlace público sigue vigente hasta ${formatLinkDate(row.expiresAt)}, pero ya no se puede compartir.`}
                       </p>
                     ) : backupLabel ? (
                       <p className="mt-0.5 text-[9px] leading-relaxed text-stone-500">
-                        Respaldo del proyecto: {backupLabel} · tope {BACKUP_MAX_DAYS} días desde la
-                        creación de cada enlace. Este enlace: {timeLeft}. Descargá la Ficha Técnica
-                        (PDF/PNG) desde el editor antes de que se limpie.
+                        Respaldo editable del proyecto: {backupLabel} (hasta el{' '}
+                        {formatLinkDate(row.backupUntil ?? null)}) · tope {BACKUP_MAX_DAYS} días
+                        desde la creación de cada enlace. Es la copia privada para editar y
+                        descargar la ficha; el enlace público{' '}
+                        {expired ? 'venció' : 'vence'} el {formatLinkDate(row.expiresAt)} y no se
+                        borra al limpiar el respaldo. Descargá la Ficha Técnica (PDF/PNG) desde el
+                        editor antes de que se limpie.
                       </p>
                     ) : null}
                     {row.decision && (
