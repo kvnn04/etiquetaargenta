@@ -522,12 +522,11 @@ function GuidesLayer() {
 /* Grabado del diseño (posiciones 6–7) — CanvasTexture viva 2048² sobre la    */
 /* corona + mapa de relieve para la lectura de marca láser.                   */
 /* R1/R4 (marco canónico): el canvas de la corona proyecta UV polar centrada  */
-/* x/(2R)+0.5 (lathe-builder) ⇒ px = C+x·s / py = C−z·s con flipY del texture: */
-/* el +Z (Frente con la cámara por defecto) es el borde SUPERIOR del canvas y */
-/* por eso `rotate(+θ)` en canvas ≡ `rotateY(+θ)` en mundo ≡ giro visual      */
-/* horario: 0° Frente / 90° Der / 180° Dorso / 270° Izq (presets EXACTAMENTE   */
-/* como los nombra la spec R4). La costura lathe (ancla de guías pos 4) queda  */
-/* al DORSO — nota visual anotada: 0° del DISEÑO es el frente del canvas.     */
+/* x/(2R)+0.5 (lathe-builder) ⇒ px = C+x·s / py = C−z·s. El compositor        */
+/* invierte el eje V para que el diseño se lea derecho desde la cámara        */
+/* frontal y la costura lathe (ancla de guías pos 4) quede al DORSO.          */
+/* `rotate(+θ)` en canvas ≡ `rotateY(+θ)` en mundo ≡ giro visual horario:     */
+/* 0° Frente / 90° Der / 180° Dorso / 270° Izq (presets EXACTOS de la R4).    */
 /* R2 (pos 7 = spec_escala...): pipeline canónico ESCALA → ESPEJO → ROTACIÓN  */
 /* compositadas AL MISMO PIVOTE (centro del carril = origen X:50% Y:50%).     */
 /* R1 (pos 7): el ANCLAJE del 100 % ya vive en el ráster (contain-fit R8 de   */

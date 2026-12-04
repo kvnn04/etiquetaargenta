@@ -6,9 +6,9 @@
  *      solo marco vale para TODOS los productos del catálogo. La escena
  *      materializa el ancla con LATHE_SEAM_PHI_START (contrato de three/README);
  *      en el canvas polar de la corona superior el Frente (+Z) es el borde
- *      superior, así los presets aterrizan exactamente como los nombra la spec R4:
- *      0° Frente · 90° Der · 180° Dorso · 270° Izq (nota visual anotada: la
- *      costura de la lathe queda al dorso — ver engranador en studio-scene).
+ *      superior y el compositor invierte el eje V para que el diseño se lea
+ *      derecho desde la cámara frontal (la costura de la lathe queda al dorso).
+ *      Presets: 0° Frente · 90° Der · 180° Dorso · 270° Izq (spec R4).
  * R2 — Orden canónico de composite: ESCALA → ESPEJO → ROTACIÓN (pos 7 conecta
  *      las dos primeras: spec_escala_y_alerta_de_desborde.md R2). La rotación
  *      actúa SIEMPRE última (resp. al mismo pivote central) y gira exactamente

@@ -112,6 +112,10 @@ export default function EngravingPreview() {
       ctx.arc(C, C, rOut, 0, Math.PI * 2);
       ctx.arc(C, C, rIn, 0, Math.PI * 2, true);
       ctx.clip();
+      // El compositor entrega la textura del anillo (con su flip vertical de
+      // lectura); la vista previa lo deshace para mostrar el archivo tal cual.
+      ctx.translate(0, size);
+      ctx.scale(1, -1);
       ctx.drawImage(offscreen, 0, 0);
       ctx.restore();
     } else {

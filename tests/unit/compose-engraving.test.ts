@@ -58,6 +58,21 @@ describe('composeEngravingCanvas — re-proyección HD (R8)', () => {
      * la máscara anular lo recortaba a una astilla y el diseño no se veía. */
     expect(ctx.drawImage).toHaveBeenCalledWith(asset, 0, 0, 2048, 2048);
   });
+
+  it('invierte el eje V de la textura del anillo (lectura derecha en ficha/visor)', () => {
+    const { canvas, ctx } = fakeCanvas(2048);
+    const asset = { width: 2048, height: 2048 } as HTMLCanvasElement;
+
+    composeEngravingCanvas(canvas, asset, 90, false, 100, { color: '#000000' }, 40, 45);
+
+    /* La cámara cenital y el visor muestrean la textura con flipY: sin este
+     * flip el diseño sale boca abajo en la ficha (Camionero/Imperial). Debe
+     * ser la transformación MÁS EXTERNA: se aplica después de rotar el diseño. */
+    expect(ctx.scale).toHaveBeenCalledWith(1, -1);
+    expect(ctx.scale.mock.invocationCallOrder[0]).toBeLessThan(
+      ctx.rotate.mock.invocationCallOrder[0]!,
+    );
+  });
 });
 
 describe('composeEngravingHeightCanvas — relieve de marca láser', () => {

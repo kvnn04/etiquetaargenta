@@ -5,12 +5,11 @@
  * ficha.md R6/R8: re-proyección a ≥2048²).
  * ----------------------------------------------------------------------------
  * · Marco canónico R1: el canvas proyecta UV polar centrada x/(2R)+0.5
- *   (lathe-builder) ⇒ px = C+x·s / py = C−z·s con flipY del texture: el +Z
- *   (Frente con la cámara por defecto) es el borde SUPERIOR del canvas y por
- *   eso rotate(+θ) en canvas ≡ rotateY(+θ) en mundo ≡ giro visual horario:
- *   0° Frente / 90° Der / 180° Dorso / 270° Izq (presets EXACTOS de la R4).
- *   La costura lathe (ancla de guías pos 4) queda al DORSO — nota visual
- *   anotada: 0° del DISEÑO es el frente del canvas.
+ *   (lathe-builder) ⇒ px = C+x·s / py = C−z·s. El eje V se invierte al
+ *   componer para que el diseño se lea derecho desde la cámara frontal (la
+ *   costura lathe, ancla de guías pos 4, queda al DORSO) y rotate(+θ) en
+ *   canvas ≡ rotateY(+θ) en mundo ≡ giro visual horario: 0° Frente /
+ *   90° Der / 180° Dorso / 270° Izq (presets EXACTOS de la R4).
  * · R2 (pos 7 = spec_escala): pipeline canónico ESCALA → ESPEJO → ROTACIÓN
  *   compositadas AL MISMO PIVOTE (centro del carril = origen 50%/50%).
  * · R1 (pos 7): el ANCLAJE del 100 % ya vive en el ráster (contain-fit R8 de
@@ -65,6 +64,12 @@ export function composeEngravingCanvas(
   // en sentido visual horario).
   ctx.save();
   ctx.translate(C, C);
+  /* La textura vive en el espacio UV del anillo superior: el eje V de la
+   * textura crece hacia +Z (Frente) y la cámara frontal lo proyecta invertido.
+   * Este flip vertical hace que el diseño se lea derecho desde el frente (y en
+   * la ficha cenital). La vista previa 2D lo deshace para mostrar el archivo
+   * tal cual lo subió el tallerista (misma dupla flip ⇒ orientación original). */
+  ctx.scale(1, -1);
   ctx.rotate((rotationDeg * Math.PI) / 180);
   ctx.scale(mirror ? -1 : 1, 1);
   ctx.scale(scalePct / 100, scalePct / 100);
