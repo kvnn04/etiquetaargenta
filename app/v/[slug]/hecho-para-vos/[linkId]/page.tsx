@@ -65,7 +65,6 @@ export default async function PublicLinkPage({
       expiresAt={page.expiresAt}
       initialResponse={page.initialResponse}
       legacyApproval={page.legacyApproval}
-      workshopSlug={page.workshopSlug}
     />
   );
 }

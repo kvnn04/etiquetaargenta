@@ -336,10 +336,15 @@ describe('R14.1/R14.7 — una decisión, doble escritura legacy e inmutabilidad'
 
     const html = await page(linkId);
     expect(html.status).toBe(200);
-    expect(html.html).toContain('APROBADO');
-    expect(html.html).toContain('Contactar al taller por WhatsApp');
+    expect(html.html).toContain('Aprobado');
+    expect(html.html).not.toContain('Contactar al taller por WhatsApp');
+    expect(html.html).not.toContain('Copiar código de aprobación');
     expect(html.html).not.toContain('¡Aprobar este diseño!');
     expect(html.html).not.toContain('Rechazar diseño');
+    expect(html.html).toContain('Vigencia de la propuesta');
+    expect(html.html).not.toContain('Los enlaces nuevos duran');
+    expect(html.html).not.toContain('Virola (mm)');
+    expect(html.html).not.toContain('Superficie de Grabado');
 
     // Decisión del titular (23-nov-2026): el enlace del cliente final no muestra
     // el footer legal del SaaS (el taller es el consumidor, no su cliente).
@@ -443,8 +448,8 @@ describe('R14.3/R14.14 — rechazo con motivo obligatorio y 280 code points', ()
     expect(approve.data?.error).toBe('DECISION_TAKEN');
 
     const html = await page(linkId);
-    expect(html.html).toContain('RECHAZADO');
-    expect(html.html).toContain(emoji);
+    expect(html.html).toContain('Rechazado');
+    expect(html.html).not.toContain('TU OBSERVACIÓN');
     expect(html.html).not.toContain('¡Aprobar este diseño!');
     expect(capture.emails).toHaveLength(0); // el server de QA no tiene Resend
   });
@@ -508,7 +513,8 @@ describe('R14.4 — observación sola, una vez y antes/después de aprobar', () 
     expect(after.data?.already).toBe(true);
 
     const html = await page(linkId);
-    expect(html.html).toContain('TU OBSERVACIÓN');
+    expect(html.html).toContain('Observación enviada');
+    expect(html.html).not.toContain('TU OBSERVACIÓN');
     expect(html.html).not.toContain('¿Querés dejar una observación?');
     expect(capture.emails).toHaveLength(0);
   });
@@ -707,9 +713,10 @@ describe('R14.13 — compatibilidad legacy con link_approvals', () => {
     expect(await readApprovals(linkId)).toHaveLength(1);
 
     const html = await page(linkId);
-    expect(html.html).toContain('Aprobación registrada previamente');
-    expect(html.html).toContain('APROBADO');
-    expect(html.html).toContain('TU OBSERVACIÓN');
+    expect(html.html).toContain('Aprobado');
+    expect(html.html).not.toContain('Aprobación registrada previamente');
+    expect(html.html).toContain('Observación enviada');
+    expect(html.html).not.toContain('TU OBSERVACIÓN');
     expect(html.html).not.toContain('¡Aprobar este diseño!');
 
     const panel = (await linksPanel()).find((version) => version.linkId === linkId);

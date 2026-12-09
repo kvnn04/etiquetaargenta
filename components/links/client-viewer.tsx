@@ -6,16 +6,16 @@
  * CEROS de la spec (§6: "jamás expone numeraciones, margen, escala ni
  * herramientas de edición — ni en UI ni en DOM"): sin sliders, sin cargadores
  * de archivos, sin guías, SIN el riesgo congelado (R7: el panel del editor
- * puede verlo; el cliente JAMÁS). Solo: marca del taller, escena 3D, selector
- * A/B/C, acordeón (Modelo/Virola mm/Cuerpo) y las acciones de cierre.
+ * puede verlo; el cliente JAMÁS). Solo: marca del taller, vigencia, escena 3D
+ * y las acciones de cierre. Sin ficha técnica ni estados de envío: la
+ * confirmación es un rótulo corto (aprobado/rechazado/observación enviada).
  *
  * Posición 14 (spec_decision_y_observaciones_del_cliente.md):
  *   · UNA decisión inmutable por link: aprobar o rechazar (R14.1/R14.8);
  *   · UNA observación 1..280 code points, sola o como motivo del rechazo
  *     (R14.3/R14.4);
  *   · dos canales: email al taller o WhatsApp pre-armado (R14.5);
- *   · persistir ANTES de abrir WhatsApp; si el email falla, la fila queda y
- *     se ofrece WhatsApp/panel como respaldo (R14.6);
+ *   · persistir ANTES de abrir WhatsApp (R14.6);
  *   · links legacy con `link_approvals`: se muestran aprobados y no admiten
  *     una decisión nueva; la observación sigue disponible una vez (R14.13).
  * ============================================================================ */
@@ -26,7 +26,6 @@ import type { ReactNode } from 'react';
 import {
   Check,
   ChevronDown,
-  Copy,
   Info,
   Loader2,
   MessageCircle,
@@ -34,59 +33,25 @@ import {
   Repeat,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { canonicalSiteOrigin } from '@/lib/http/origin';
-import {
-  isBoardProduct,
-  isBoxProduct,
-  isMateBoxProduct,
-  isMateThermoGeometry,
-  isQuencherGeometry,
-  isThermoProduct,
-  isTorpedoProduct,
-  resolveProduct,
-} from '@/lib/catalog';
-import { normalizeThermoConfig, thermoColorName, thermoFinishLabel } from '@/lib/thermo';
-import { boxBodyColor, boxColorName, boxTintLabel } from '@/lib/box';
-import { boardWoodName, normalizeBoardConfig, formatBoardBurnLabel } from '@/lib/board';
-import {
-  formatMateBoxBurnLabel,
-  mateBoxColorName,
-  mateBoxHandleColorName,
-  mateBoxModeLabel,
-  normalizeMateBoxConfig,
-} from '@/lib/matebox';
 import type { PublicLinkView, PublicVariantView } from '@/lib/links/view-shape';
 import { isLinkVariantId, type LinkVariantId } from '@/lib/links/payload';
-import {
-  LINK_TTL_HOURS,
-  LINK_WARN_HOURS,
-  approvalCode,
-  canonicalLinkUrl,
-  whatsappApprovalHref,
-} from '@/lib/links/states';
+import { LINK_WARN_HOURS } from '@/lib/links/states';
 import {
   EMPTY_LINK_RESPONSE,
   OBSERVATION_MAX,
-  channelLabel,
-  emailStatusLabel,
-  formatLinkDate,
-  isLinkChannel,
   isLinkDecision,
   normalizeObservation,
   observationLength,
-  whatsappObservationHref,
-  whatsappRejectionHref,
   type LinkChannel,
   type PublicLinkResponse,
 } from '@/lib/links/responses';
-import { formatModeloCard, formatVirolaCard, formatCuerpoCard, formatMmCard } from '@/lib/quote/snapshot';
 
 /* La escena R3F NO puede SSR: lazy + client-only (mismo patrón de la shell). */
 const ViewerScene = dynamic(() => import('@/components/links/viewer-scene'), {
   ssr: false,
   loading: () => (
     <div className="absolute inset-0 flex items-center justify-center">
-      <p className="text-xs text-white/60">Cargando escena…</p>
+      <Loader2 className="size-5 animate-spin text-white/60" />
     </div>
   ),
 });
@@ -192,56 +157,24 @@ interface LinkActionBody {
   decision?: unknown;
   decisionVariantId?: unknown;
   decidedAt?: unknown;
-  decisionChannel?: unknown;
   observation?: unknown;
   observedAt?: unknown;
-  observationChannel?: unknown;
-  emailSent?: boolean;
-  emailError?: string;
   whatsappHref?: string;
 }
 
-/** Fusiona el body del API con el estado actual sin perder campos previos. */
+/** Fusiona el body del API con el estado actual (solo lo que muestra el visor). */
 function mergeResponse(
   prev: PublicLinkResponse | null,
   body: LinkActionBody,
-  kind: 'decision' | 'observation',
 ): PublicLinkResponse {
   const next: PublicLinkResponse = { ...(prev ?? EMPTY_LINK_RESPONSE) };
   if (isLinkDecision(body.decision)) next.decision = body.decision;
   if (isLinkVariantId(body.decisionVariantId)) next.decisionVariantId = body.decisionVariantId;
   if (typeof body.decidedAt === 'string') next.decidedAt = body.decidedAt;
-  if (isLinkChannel(body.decisionChannel)) next.decisionChannel = body.decisionChannel;
   if (typeof body.observation === 'string' && body.observation.trim().length > 0) {
     next.observation = body.observation;
   }
   if (typeof body.observedAt === 'string') next.observedAt = body.observedAt;
-  if (isLinkChannel(body.observationChannel)) next.observationChannel = body.observationChannel;
-
-  const now = new Date().toISOString();
-  if (kind === 'decision' && next.decisionChannel === 'email') {
-    if (body.emailSent === true) {
-      next.decisionEmailSentAt = now;
-      next.decisionEmailError = null;
-      /* El email del rechazo cubre también el motivo si nació en el mismo acto. */
-      if (next.observationChannel === 'email') {
-        next.observationEmailSentAt = now;
-        next.observationEmailError = null;
-      }
-    } else if (body.emailSent === false) {
-      const note = body.emailError ?? 'email-failed';
-      next.decisionEmailError = note;
-      if (next.observationChannel === 'email') next.observationEmailError = note;
-    }
-  }
-  if (kind === 'observation' && next.observationChannel === 'email') {
-    if (body.emailSent === true) {
-      next.observationEmailSentAt = now;
-      next.observationEmailError = null;
-    } else if (body.emailSent === false) {
-      next.observationEmailError = body.emailError ?? 'email-failed';
-    }
-  }
   return next;
 }
 
@@ -281,24 +214,6 @@ function observationErrorText(reason: 'not_string' | 'empty' | 'too_long'): stri
     : 'Escribí una observación (1 a 280 caracteres).';
 }
 
-function emailFailureText(
-  kind: 'decision' | 'observation',
-  code: string | undefined,
-  hasWhatsapp: boolean,
-): string {
-  const what = kind === 'decision' ? 'La decisión' : 'La observación';
-  const saved = `${what} quedó guardada`;
-  const reason =
-    code === 'workshop-email-missing'
-      ? ', pero el taller no tiene email configurado.'
-      : code === 'env-no-configurado'
-        ? ', pero el email no está configurado.'
-        : ', pero el email no salió.';
-  return hasWhatsapp
-    ? `${saved}${reason} Probá por WhatsApp.`
-    : `${saved}${reason} Quedó guardada en el panel del taller.`;
-}
-
 function InlineError({ children }: { children: ReactNode }) {
   return (
     <p
@@ -311,19 +226,6 @@ function InlineError({ children }: { children: ReactNode }) {
   );
 }
 
-function EmailStatus({
-  channel,
-  sentAt,
-  error,
-}: {
-  channel: LinkChannel | null;
-  sentAt: string | null;
-  error: string | null;
-}) {
-  const label = emailStatusLabel(channel, sentAt, error);
-  return label ? <span> · {label}</span> : null;
-}
-
 /* -------------------------------------------------------------------------- */
 /* Componente                                                                 */
 /* -------------------------------------------------------------------------- */
@@ -333,15 +235,12 @@ export default function ClientViewer({
   expiresAt,
   initialResponse,
   legacyApproval,
-  workshopSlug,
 }: {
   view: PublicLinkView;
   /** Vigencia pública (48 h desde el publish); ISO tomado de `links`. */
   expiresAt: string;
   initialResponse: PublicLinkResponse | null;
   legacyApproval: { variantId: string; approvedAt: string } | null;
-  /** Slug vigente del taller para armar la URL canónica de WhatsApp. */
-  workshopSlug: string;
 }) {
   /* Assets: URL ⇒ canvas rasterizado (null = la carga FALLÓ, no disponible). */
   const uniqueUrls = useMemo(
@@ -457,8 +356,6 @@ export default function ClientViewer({
   const [activeId, setActiveId] = useState<LinkVariantId | null>(null);
   const [fade, setFade] = useState<{ id: LinkVariantId; alpha: number } | null>(null);
   const rafRef = useRef<number | null>(null);
-  const [hint, setHint] = useState(true);
-  const [copied, setCopied] = useState(false);
 
   /* ── Posición 14: decisión + observación ───────────────────────────────── */
   const [response, setResponse] = useState<PublicLinkResponse | null>(initialResponse);
@@ -542,34 +439,12 @@ export default function ClientViewer({
   /* ── Derivados de la respuesta (R14) ───────────────────────────────────── */
   const decision = response?.decision ?? (legacy ? 'approved' : null);
   const decisionVariantId = response?.decisionVariantId ?? legacy?.variantId ?? null;
-  const decisionAt = response?.decidedAt ?? legacy?.approvedAt ?? null;
   const observation = response?.observation ?? null;
-  const observationAt = response?.observedAt ?? null;
-  const observationChannel = response?.observationChannel ?? null;
-  const observationEmailSentAt = response?.observationEmailSentAt ?? null;
-  const observationEmailError = response?.observationEmailError ?? null;
-  const decisionChannel = response?.decisionChannel ?? null;
-  const decisionEmailSentAt = response?.decisionEmailSentAt ?? null;
-  const decisionEmailError = response?.decisionEmailError ?? null;
-  const isApproved = decision === 'approved';
   const isRejected = decision === 'rejected';
-  const isLegacyOnly = Boolean(legacy) && !response?.decision;
   const decided = Boolean(decision);
   const hasWhatsapp = Boolean(view.workshop.whatsapp && view.workshop.whatsapp.length >= 6);
   const targetVariantId =
     activeVariant?.id ?? view.variants[0]?.id ?? decisionVariantId ?? null;
-  const approvedVariant = view.variants.find((v) => v.id === decisionVariantId) ?? null;
-  /* Label congelado del payload (R6): nunca el id interno. En publicaciones de
-   * una sola opción el label ya es "Diseño actual" y no lleva "Opción". */
-  const approvedLabel =
-    approvedVariant?.label ?? (decisionVariantId ? `Opción ${decisionVariantId}` : '');
-  const decisionCardLabel = approvedVariant
-    ? view.variants.length === 1
-      ? approvedVariant.label
-      : /^opci[oó]n\b/i.test(approvedVariant.label)
-        ? approvedVariant.label
-        : `Opción ${approvedVariant.label}`
-    : approvedLabel;
   const rejectLength = observationLength(rejectText);
   const observationLengthNow = observationLength(observationText);
   const rejectTooLong = rejectLength > OBSERVATION_MAX;
@@ -603,19 +478,12 @@ export default function ClientViewer({
 
       if (res.status === 200) {
         setDecisionStatus('idle');
-        setResponse((prev) => mergeResponse(prev, res.data ?? {}, 'decision'));
+        setResponse((prev) => mergeResponse(prev, res.data ?? {}));
         setRejectOpen(false);
         setRejectText('');
-        if (res.data?.emailSent === false) {
-          setDecisionError(emailFailureText('decision', res.data.emailError, hasWhatsapp));
-        }
-        /* WhatsApp: solo se abre solo cuando el canal ELEGIDO es WhatsApp o
-         * cuando la aprobación usa el CTA de siempre. Un email fallido deja
-         * un botón de respaldo, no un salto inesperado. */
-        if (
-          res.data?.whatsappHref &&
-          (nextDecision === 'approved' || channel === 'whatsapp')
-        ) {
+        /* WhatsApp solo si el cliente eligió ese canal para rechazar. La
+         * aprobación se confirma en la página y el taller recibe el aviso. */
+        if (channel === 'whatsapp' && res.data?.whatsappHref) {
           window.location.href = res.data.whatsappHref;
         }
         return;
@@ -642,13 +510,13 @@ export default function ClientViewer({
                 : new Date().toISOString(),
           });
         } else if (isLinkDecision(res.data.decision)) {
-          setResponse((prev) => mergeResponse(prev, res.data ?? {}, 'decision'));
+          setResponse((prev) => mergeResponse(prev, res.data ?? {}));
         }
         return;
       }
       if (res.status === 409 && res.data?.error === 'OBSERVATION_TAKEN') {
         setDecisionError('Ya registramos una observación en este enlace.');
-        setResponse((prev) => mergeResponse(prev, res.data ?? {}, 'decision'));
+        setResponse((prev) => mergeResponse(prev, res.data ?? {}));
         return;
       }
       if (res.status === 400 && res.data?.error === 'WHATSAPP_UNAVAILABLE') {
@@ -716,14 +584,9 @@ export default function ClientViewer({
 
       if (res.status === 200) {
         setObservationStatus('idle');
-        setResponse((prev) => mergeResponse(prev, res.data ?? {}, 'observation'));
+        setResponse((prev) => mergeResponse(prev, res.data ?? {}));
         setObservationText('');
         setObservationOpen(false);
-        if (res.data?.emailSent === false) {
-          setObservationError(
-            emailFailureText('observation', res.data.emailError, hasWhatsapp),
-          );
-        }
         if (channel === 'whatsapp' && res.data?.whatsappHref) {
           window.location.href = res.data.whatsappHref;
         }
@@ -744,7 +607,7 @@ export default function ClientViewer({
       if (res.status === 409 && res.data?.error === 'OBSERVATION_TAKEN') {
         setObservationOpen(false);
         setObservationError('Ya registramos una observación en este enlace.');
-        setResponse((prev) => mergeResponse(prev, res.data ?? {}, 'observation'));
+        setResponse((prev) => mergeResponse(prev, res.data ?? {}));
         return;
       }
       if (res.status === 400 && res.data?.error === 'WHATSAPP_UNAVAILABLE') {
@@ -759,49 +622,6 @@ export default function ClientViewer({
     },
     [observationStatus, observationText, view.linkId],
   );
-
-  const copyCode = useCallback(async () => {
-    if (!decisionVariantId) return;
-    const code = approvalCode(view.linkId, decisionVariantId);
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
-    } catch {
-      setCopied(false);
-    }
-  }, [decisionVariantId, view.linkId]);
-
-  /* WhatsApp de respaldo cuando la tarjeta se re-renderiza (página recargada):
-   * el href se arma en el click para no depender de `window` en SSR. */
-  const openApprovalWhatsapp = useCallback(() => {
-    const href = whatsappApprovalHref(
-      view.workshop.whatsapp,
-      canonicalLinkUrl(view.linkId, canonicalSiteOrigin(window.location.origin), workshopSlug),
-      approvedLabel,
-    );
-    if (href) window.location.href = href;
-  }, [approvedLabel, view.linkId, view.workshop.whatsapp, workshopSlug]);
-
-  const openRejectionWhatsapp = useCallback(() => {
-    if (!observation) return;
-    const href = whatsappRejectionHref(
-      view.workshop.whatsapp,
-      canonicalLinkUrl(view.linkId, canonicalSiteOrigin(window.location.origin), workshopSlug),
-      observation,
-    );
-    if (href) window.location.href = href;
-  }, [observation, view.linkId, view.workshop.whatsapp, workshopSlug]);
-
-  const openObservationWhatsapp = useCallback(() => {
-    if (!observation) return;
-    const href = whatsappObservationHref(
-      view.workshop.whatsapp,
-      canonicalLinkUrl(view.linkId, canonicalSiteOrigin(window.location.origin), workshopSlug),
-      observation,
-    );
-    if (href) window.location.href = href;
-  }, [observation, view.linkId, view.workshop.whatsapp, workshopSlug]);
 
   /* Payload dañado O (assets cargados y NINGUNO sano) ⇒ página amable (§6). */
   if (view.variants.length === 0 || (!loading && !anyAvailable)) {
@@ -833,97 +653,6 @@ export default function ClientViewer({
     );
   }
 
-  const product = resolveProduct(view.mate.modelId);
-  const isThermo = isThermoProduct(product);
-  const isBox = isBoxProduct(product);
-  const isBoard = isBoardProduct(product);
-  const isMateBox = isMateBoxProduct(product);
-  const isMateThermo = isThermo && isMateThermoGeometry(product.thermo.geometry);
-  const isQuencher = isThermo && isQuencherGeometry(product.thermo.geometry);
-  const thermoConfig = normalizeThermoConfig(view.mate.thermo);
-  const boxConfig = view.mate.box;
-  const boardConfig = normalizeBoardConfig(view.mate.board);
-  const mateboxConfig = normalizeMateBoxConfig(view.mate.matebox);
-  const modelo = formatModeloCard(view.mate.modelId);
-  const virola = formatVirolaCard(view.mate.metal, view.mate.virolaColor);
-  const cuerpo = formatCuerpoCard(view.mate.cupMaterial, view.mate.cupColor);
-  const boxMedidas = isBox
-    ? `${product.box.widthMm} × ${product.box.depthMm} × ${product.box.heightMm} mm`
-    : '';
-  const boxAcabado = isBox
-    ? `${boxColorName(boxBodyColor(boxConfig))} · Tinte ${boxTintLabel(boxConfig?.tint ?? 'auto')}`
-    : '';
-  const boardMedidas = isBoard ? product.board.dimensionsLabel : '';
-  const boardAcabado = isBoard
-    ? `${boardWoodName(boardConfig.wood)} · Quemado ${formatBoardBurnLabel(boardConfig.burnIntensity)}`
-    : '';
-  const mateboxMedidas = isMateBox ? product.matebox.dimensionsLabel : '';
-  const mateboxModo = isMateBox
-    ? `${mateBoxModeLabel(mateboxConfig.mode)} · ${formatMateBoxBurnLabel(mateboxConfig.burnIntensity)}`
-    : '';
-  const mateboxBoxName = mateBoxColorName(mateboxConfig.boxColor);
-  const mateboxHandleName = mateBoxHandleColorName(mateboxConfig.handleColor);
-  const mateboxAcabado = isMateBox
-    ? `${
-        mateboxBoxName === 'Color Libre' ? mateboxConfig.boxColor : mateboxBoxName
-      } · Manija ${
-        mateboxHandleName === 'Color Libre' ? mateboxConfig.handleColor : mateboxHandleName
-      }`
-    : '';
-  /* R7: el acordeón NO expone escala/rotación/margen; el termo cambia virola
-   * por sus medidas fijas y su acabado propio. Los mates térmicos no declaran
-   * capacidad: imprimen alto y diámetro, y suman su material. */
-  const thermoMedidas = isThermo
-    ? `${isMateThermo ? '' : `${product.thermo.capacityLabel} · `}${
-        formatMmCard(product.thermo.totalHeightMm) ?? '—'
-      } de alto · Ø ${formatMmCard(product.thermo.radiusMm * 2) ?? '—'} de cuerpo`
-    : '';
-  const summaryRows = isMateBox
-    ? [
-        { title: 'Modelo', body: modelo.etiqueta },
-        { title: 'Medidas', body: mateboxMedidas },
-        { title: 'Modo', body: mateboxModo },
-        { title: 'Acabado', body: mateboxAcabado },
-      ]
-    : isBoard
-      ? [
-        { title: 'Modelo', body: modelo.etiqueta },
-        { title: 'Medidas', body: boardMedidas },
-        { title: 'Superficie de Grabado', body: `${product.board.innerWidthMm} × ${product.board.innerDepthMm} mm` },
-        { title: 'Acabado', body: boardAcabado },
-      ]
-    : isBox
-      ? [
-          { title: 'Modelo', body: modelo.etiqueta },
-          { title: 'Medidas', body: boxMedidas },
-          { title: 'Acabado', body: boxAcabado },
-        ]
-      : isThermo
-      ? [
-        { title: 'Modelo', body: modelo.etiqueta },
-        { title: 'Medidas', body: thermoMedidas },
-        ...(isMateThermo
-          ? [{ title: 'Material', body: 'Acero inoxidable · cuerpo pintado' }]
-          : isQuencher
-            ? [{ title: 'Material', body: 'Acero inoxidable · cuerpo pintado · tapa acrílica' }]
-            : []),
-        {
-          title: 'Acabado',
-          body: `${thermoFinishLabel(thermoConfig.finish)} · ${thermoColorName(
-            view.mate.cupColor,
-            product.thermo,
-          )}`,
-        },
-      ]
-    : [
-        { title: 'Modelo', body: modelo.etiqueta },
-        {
-          /* Torpedo: la pieza metálica es una banda cónica, no una virola. */
-          title: isTorpedoProduct(product) ? 'Banda (mm)' : 'Virola (mm)',
-          body: `${virola} · Ø ${view.mate.extDiameter} mm ext. / Ø ${view.mate.intDiameter} mm int.`,
-        },
-        { title: 'Cuerpo', body: cuerpo },
-      ];
   const sendingDecision = decisionStatus === 'sending';
   const sendingObservation = observationStatus === 'sending';
 
@@ -950,14 +679,9 @@ export default function ClientViewer({
       {expiresLabel && (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-accent/20 bg-accent/[0.06] px-4 py-1.5 text-[11px] leading-relaxed text-muted-strong">
           <span>Vigencia de la propuesta: hasta el {expiresLabel}.</span>
-          {hoursLeft !== null && hoursLeft <= LINK_WARN_HOURS ? (
+          {hoursLeft !== null && hoursLeft <= LINK_WARN_HOURS && (
             <span className="font-bold text-warning">
               {hoursLeft <= 0 ? 'Vence en menos de 1 h' : `Vence en ${hoursLeft} h`}
-            </span>
-          ) : (
-            <span className="text-muted-soft">
-              Los enlaces nuevos duran {LINK_TTL_HOURS} horas y una observación no renueva la
-              vigencia.
             </span>
           )}
         </div>
@@ -976,25 +700,15 @@ export default function ClientViewer({
           imperialBodyCanvas={imperialAssets.body}
           imperialBandCanvas={imperialAssets.band}
           torpedoBodyCanvas={torpedoBodyCanvas}
-          onUserInteracted={() => setHint(false)}
         />
-        {hint && (
-          <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-line-strong bg-surface/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-muted-strong backdrop-blur">
-            {isMateBox
-              ? 'Arrastrá para explorar la caja'
-              : isBoard
-                ? 'Arrastrá para explorar la tabla'
-                : 'Arrastrá para girar 360°'}
-          </div>
-        )}
         {!canvasOf(activeVariant) && (
-          <div className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-line bg-surface/90 px-3 py-1.5 text-[11px] text-muted-strong backdrop-blur">
-            <Loader2 className="size-3 animate-spin" /> Cargando diseño…
+          <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-line bg-surface/90 p-2 backdrop-blur">
+            <Loader2 className="size-4 animate-spin text-muted-strong" />
           </div>
         )}
       </section>
 
-      {/* ── Barra inferior: selector + acordeón + decisión/observación ─────── */}
+      {/* ── Barra inferior: selector legacy + decisión/observación ─────────── */}
       <section className="max-h-[38vh] space-y-2.5 overflow-y-auto border-t border-line bg-surface px-4 pb-4 pt-3 backdrop-blur">
         {/* Selector plano de opciones: los links nuevos publican UNA sola. */}
         {view.variants.length > 1 && (
@@ -1029,114 +743,21 @@ export default function ClientViewer({
           </div>
         )}
 
-        {/* Acordeón de resumen: Modelo / Virola (mm) / Cuerpo — SOLO eso (R7) */}
-        <div className="text-[11px]">
-          {summaryRows.map((row) => (
-            <details key={row.title} className="group rounded-lg border border-line bg-foreground/[.03]">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 font-bold text-foreground/90 [&::-webkit-details-marker]:hidden">
-                {row.title}
-                <ChevronDown className="size-3.5 text-muted-soft transition-transform group-open:rotate-180" />
-              </summary>
-              <p className="border-t border-line px-3 py-2 text-muted">{row.body}</p>
-            </details>
-          ))}
-        </div>
-
         {/* ── Decisión (R14.1/R14.8) ─────────────────────────────────────── */}
         {decisionStatus === 'novigente' ? (
           <p className="rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-2 text-[11px] leading-relaxed text-warning">
             Esta propuesta ya no está vigente — pedile al taller un enlace nuevo.
           </p>
         ) : decided ? (
-          <>
-          {isRejected ? (
-            /* Tarjeta de RECHAZO: el motivo ES la observación (R14.3). */
-            <div className="space-y-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2">
-              <p className="text-[11px] font-bold text-danger">RECHAZADO</p>
-              <p className="text-[11px] text-danger/80">{formatLinkDate(decisionAt)}</p>
-              {observation && (
-                <p className="whitespace-pre-wrap break-words rounded-md border border-line bg-surface px-2 py-1.5 text-[11px] leading-relaxed text-foreground/90">
-                  {observation}
-                </p>
-              )}
-              <p className="text-[11px] text-muted-soft">
-                Observación: {channelLabel(observationChannel)}
-                <EmailStatus
-                  channel={observationChannel}
-                  sentAt={observationEmailSentAt}
-                  error={observationEmailError}
-                />
-              </p>
-              {decisionChannel && decisionChannel !== observationChannel && (
-                <p className="text-[11px] text-muted-soft">
-                  Aviso de rechazo: {channelLabel(decisionChannel)}
-                  <EmailStatus
-                    channel={decisionChannel}
-                    sentAt={decisionEmailSentAt}
-                    error={decisionEmailError}
-                  />
-                </p>
-              )}
-              {(decisionEmailError || observationEmailError) && hasWhatsapp && (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  className="min-h-11 w-full"
-                  onClick={openRejectionWhatsapp}
-                >
-                  <MessageCircle className="size-3.5" /> Avisar por WhatsApp
-                </Button>
-              )}
-            </div>
-          ) : (
-            /* Tarjeta de APROBACIÓN (nueva o legacy R14.13). */
-            <div className="space-y-1.5 rounded-lg border border-success/30 bg-success/10 px-3 py-2">
-              <p className="text-[11px] font-bold text-success">
-                <Check className="mr-1 inline size-3.5" />
-                APROBADO{decisionCardLabel ? ` · ${decisionCardLabel}` : ''}
-              </p>
-              <p className="text-[11px] text-success/80">
-                {formatLinkDate(decisionAt)}
-                {isLegacyOnly ? ' · Aprobación registrada previamente' : ''}
-              </p>
-              {hasWhatsapp ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  className="min-h-11 w-full"
-                  onClick={openApprovalWhatsapp}
-                >
-                  <MessageCircle className="size-3.5" /> Contactar al taller por WhatsApp
-                </Button>
-              ) : (
-                <div className="space-y-1.5">
-                  <code className="block rounded-md border border-line bg-surface px-2.5 py-1.5 text-center font-mono text-[12px] tracking-wide text-foreground">
-                    {approvalCode(view.linkId, decisionVariantId ?? 'A')}
-                  </code>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => void copyCode()}
-                  >
-                    {copied ? (
-                      <Check className="size-3.5 text-success" />
-                    ) : (
-                      <Copy className="size-3.5" />
-                    )}
-                    Copiar código de aprobación
-                  </Button>
-                  <p className="text-[11px] leading-relaxed text-muted-soft">
-                    {view.variants.length === 1
-                      ? 'Ponete en contacto con el taller indicando que aprobaste este diseño.'
-                      : `Ponete en contacto con el taller indicando que aprobaste la opción ${decisionVariantId ?? 'A'}.`}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-          {decisionError && <InlineError>{decisionError}</InlineError>}
-          </>
+          <p
+            className={`rounded-lg border px-3 py-2 text-[11px] font-bold ${
+              isRejected
+                ? 'border-danger/30 bg-danger/10 text-danger'
+                : 'border-success/30 bg-success/10 text-success'
+            }`}
+          >
+            {isRejected ? 'Rechazado' : 'Aprobado'}
+          </p>
         ) : (
           <div className="space-y-1.5">
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -1180,8 +801,8 @@ export default function ClientViewer({
               <div className="space-y-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2">
                 <p className="text-[11px] font-bold text-danger">Rechazar el diseño</p>
                 {observation ? (
-                  <p className="whitespace-pre-wrap break-words rounded-md border border-line bg-surface px-2 py-1.5 text-[11px] leading-relaxed text-foreground/90">
-                    {observation}
+                  <p className="text-[11px] leading-relaxed text-muted">
+                    Se enviará la observación que ya dejaste.
                   </p>
                 ) : (
                   <>
@@ -1266,30 +887,9 @@ export default function ClientViewer({
 
         {/* ── Observación sola (R14.4): antes o después de aprobar ────────── */}
         {!isRejected && observation && (
-          <div className="space-y-1.5 rounded-lg border border-info/30 bg-info/10 px-3 py-2">
-            <p className="text-[11px] font-bold text-info">TU OBSERVACIÓN</p>
-            <p className="whitespace-pre-wrap break-words rounded-md border border-line bg-surface px-2 py-1.5 text-[11px] leading-relaxed text-foreground/90">
-              {observation}
-            </p>
-            <p className="text-[11px] text-muted-soft">
-              {formatLinkDate(observationAt)} · {channelLabel(observationChannel)}
-              <EmailStatus
-                channel={observationChannel}
-                sentAt={observationEmailSentAt}
-                error={observationEmailError}
-              />
-            </p>
-            {observationEmailError && hasWhatsapp && (
-              <Button
-                variant="primary"
-                size="sm"
-                className="min-h-11 w-full"
-                onClick={openObservationWhatsapp}
-              >
-                <MessageCircle className="size-3.5" /> Enviar por WhatsApp
-              </Button>
-            )}
-          </div>
+          <p className="rounded-lg border border-info/30 bg-info/10 px-3 py-2 text-[11px] font-bold text-info">
+            Observación enviada
+          </p>
         )}
 
         {!isRejected && !observation && (

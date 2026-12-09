@@ -136,7 +136,7 @@ export interface LinkVariantDraft {
  * R7 (10A — desviación ADITIVA documentada): estado de margen CONGELADO al
  * publicar, para que el editor lo muestre en su panel de versiones ("la
  * variante queda marcada internamente como con riesgo"). El CLIENTE del link
- * JAMÁS lo lee (su acordeón solo trae Modelo/Virola/Cuerpo, la spec §3-R7).
+ * JAMÁS lo lee (el visor público no muestra ficha técnica, spec §3-R7).
  * Es un campo opcional: los payloads que no lo traen son compatibles al 100%.
  */
 export interface LinkVariantRisk {

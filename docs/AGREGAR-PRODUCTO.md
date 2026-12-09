@@ -356,7 +356,7 @@ repite a izquierda/derecha para cruzar la costura. Una tapa plana necesita:
 | `lib/links/asset-encode.ts` | Textura ≤300 KB y original ≤10 MB | Si cambia el canvas |
 | `app/api/links/route.ts` | Publicación server-side, config desde DB | Siempre |
 | `components/links/viewer-scene.tsx` | Escena 3D del visor público | Siempre |
-| `components/links/client-viewer.tsx` | UI del visor, datos, acordeón | Siempre |
+| `components/links/client-viewer.tsx` | UI del visor, datos y acciones | Siempre |
 | `tests/unit/catalog.test.ts` | Lista exacta del catálogo y persistencia | Siempre |
 | `tests/unit/<producto>.test.ts` | Test integral del producto nuevo | Siempre |
 
@@ -1447,7 +1447,7 @@ QA visual (Playwright, `DEV_AUTH_BYPASS=1`): editor con la caja seleccionada, ca
 Técnica actualizada con las tarjetas de caja y Foto HD. También se cargó un PNG negro con
 fondo transparente: con tinte Auto/Dorado se ve dorado sobre cartón negro y con Blanco sobre
 Kraft; “Original” conserva el negro. El visor público se verificó con un arnés temporal sobre
-`buildPublicView` (caja 3/4, acordeón Modelo/Medidas/Acabado y ausencia de “Virola”); publicar
+`buildPublicView` (caja 3/4 y ausencia de “Virola”); publicar
 un enlace real repite la misma vista sin arnés.
 
 ---

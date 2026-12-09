@@ -663,8 +663,6 @@ export interface ViewerSceneProps {
   imperialBandCanvas?: HTMLCanvasElement | null;
   /** Torpedo: fuente congelada del cuerpo de cuero. */
   torpedoBodyCanvas?: HTMLCanvasElement | null;
-  /** Pausa instantánea en OrbitControls 'start' (hint "Arrastrá…" sale acá). */
-  onUserInteracted?: () => void;
 }
 
 export default function ViewerScene({
@@ -674,7 +672,6 @@ export default function ViewerScene({
   imperialBodyCanvas = null,
   imperialBandCanvas = null,
   torpedoBodyCanvas = null,
-  onUserInteracted,
 }: ViewerSceneProps) {
   const groupRef = useRef<THREE.Group | null>(null);
   /* Pausa/reanudación por gesto (§4: "pausable por el dedo"): se frena con el
@@ -967,10 +964,7 @@ export default function ViewerScene({
         enablePan
         enableDamping
         target={orbitTarget}
-        onStart={() => {
-          setSpinning(false);
-          onUserInteracted?.();
-        }}
+        onStart={() => setSpinning(false)}
         onEnd={() => setSpinning(true)}
       />
     </Canvas>

@@ -138,7 +138,7 @@ Si existe, se despliega en un `<details>`:
 - Título “Motivo del rechazo” si la decisión es rechazo; “Observación del cliente” en el resto.
 - Texto completo con saltos de línea.
 - Fecha y hora.
-- El panel no muestra el canal ni el estado del email; eso vive en el modal de enlace y en el visor.
+- El panel no muestra el canal ni el estado del email; eso vive en el modal de enlace. El visor público tampoco los expone.
 
 ### 3.6 Borrado
 

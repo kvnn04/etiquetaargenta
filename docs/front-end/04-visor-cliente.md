@@ -2,7 +2,7 @@
 
 **Ruta:** `/v/[slug]/hecho-para-vos/[linkId]` (los links viejos `/v/[linkId]` redirigen)  
 **Componentes:** `app/v/[slug]/hecho-para-vos/[linkId]/page.tsx`, `app/v/[slug]/page.tsx` (legacy), `app/v/[slug]/not-found.tsx`, `components/links/client-viewer.tsx`, `components/links/viewer-scene.tsx`  
-**Estado del código:** `main` @ `f8435ba` (04-dic-2026) · **Auditoría:** 05-dic-2026
+**Estado del código:** `main` @ `ad6e11e` (09-dic-2026) · **Actualizado:** 09-dic-2026
 
 ---
 
@@ -63,10 +63,10 @@ El visor es público a propósito: **abrir, ver y responder no requiere sesión 
 | Franja | Contenido |
 | --- | --- |
 | Header | Logo o iniciales, nombre del taller, “Vista previa oficial” |
-| Escena | 3D a pantalla completa, con hint de arrastre y estado de carga |
-| Panel inferior | `max-h-[38vh]` con scroll propio: variantes legacy, acordeón, decisión y observación |
+| Escena | 3D a pantalla completa, con indicador de carga |
+| Panel inferior | `max-h-[38vh]` con scroll propio: variantes legacy y acciones de decisión/observación |
 
-El header es de vidrio oscuro: `bg-black/40`, `backdrop-blur`, borde inferior. No hay navegación de app ni logo de MOCAP: manda la marca del taller.
+El header es de vidrio oscuro (`bg-[#232120]/85`, `backdrop-blur`) con borde inferior. No hay navegación de app ni logo de MOCAP: manda la marca del taller.
 
 ### 2.2 Franja de vigencia
 
@@ -74,7 +74,7 @@ Debajo del header:
 
 - “Vigencia de la propuesta: hasta el dd/mm, hh:mm.”
 - En las últimas 6 h: “Vence en X h” en ámbar.
-- Si falta más: recuerda que los enlaces nuevos duran 48 h y que una observación no renueva la vigencia.
+- No hay textos auxiliares sobre la duración del enlace ni sobre observaciones.
 
 La etiqueta fija es determinista para SSR; las horas restantes se calculan en el cliente y se actualizan cada 60 s. Lo que no se reevalúa sola es la habilitación de la decisión: si el enlace vence con la página abierta, el bloque sigue disponible hasta que el cliente intenta una acción y recibe el aviso de que ya no está vigente.
 
@@ -97,8 +97,7 @@ Reutiliza la misma librería del editor, pero parametrizada por el payload conge
 - Crossfade de variante de 300 ms.
 - Fondo `#0b0b0d`, entorno de estudio, luz hemisférica cálida, dos direccionales (cálida y fría) y point light.
 - Piso circular invisible del mismo color del fondo, sin sombra de contacto.
-- Hint “Arrastrá para girar 360°”, “Arrastrá para explorar la tabla” o “Arrastrá para explorar la caja” hasta la primera interacción.
-- Chip “Cargando diseño…” mientras el canvas de la variante activa no está listo.
+- Indicador de carga (spinner) mientras el canvas de la variante activa no está listo.
 
 ### 2.4 Variantes
 
@@ -110,20 +109,9 @@ Los enlaces nuevos publican **una sola variante**. Solo los links legacy con A/B
 - Si la variante activa falla, el visor intenta pasar automáticamente a una sana.
 - El label es el congelado en el payload; nunca se inventa “Opción A” si el taller lo renombró.
 
-### 2.5 Acordeón de ficha
+### 2.5 Sin ficha técnica
 
-Solo muestra información comercial, nunca escala, rotación, margen ni herramientas. Los campos cambian por familia:
-
-| Familia | Filas |
-| --- | --- |
-| Mate | Modelo; Virola (mm) con metal y Ø externo/interno; Cuerpo |
-| Mate térmico | Modelo; Medidas (alto y Ø de cuerpo); Material “Acero inoxidable · cuerpo pintado”; Acabado |
-| Termo / vaso / botella | Modelo; Medidas (capacidad, alto y Ø de cuerpo); Material cuando aplica; Acabado |
-| Caja | Modelo; Medidas W×D×H; Acabado (cartón · tinte) |
-| Tabla | Modelo; Medidas; Superficie de grabado; Acabado (madera · quemado) |
-| Caja bolsa | Modelo; Medidas; Modo (grabado/sticker · intensidad); Acabado (color de caja · manija) |
-
-Cada fila es un `<details>` cerrado por defecto, con chevron que rota al abrir.
+El visor no muestra ficha técnica, acordeón, medidas ni datos comerciales del producto. El cliente solo ve el diseño 3D, la marca del taller, la vigencia y las acciones de cierre.
 
 ---
 
@@ -135,7 +123,7 @@ Cada fila es un `<details>` cerrado por defecto, con chevron que rota al abrir.
 - Aprobar no acepta observación ni canal en el mismo POST.
 - Rechazar exige un canal (`email` o `whatsapp`) y un motivo de 1–280 code points, nuevo o el ya observado.
 - La decisión se registra **antes** de abrir WhatsApp.
-- Si el email falla, la fila ya quedó guardada: se informa que está en el panel del taller y, si hay WhatsApp, se ofrece avisar por ese canal.
+- Si el email falla, la fila ya quedó guardada; el visor no muestra el estado del envío.
 - Los links legacy con `link_approvals` se muestran aprobados y no admiten una decisión nueva; la observación sigue disponible una vez.
 
 ### 3.2 Estado inicial
@@ -163,24 +151,17 @@ Formulario inline:
 
 ### 3.4 Aprobación
 
-Tarjeta verde:
+Confirmación mínima, sin fecha, label, canal, estado del email ni código:
 
-- “APROBADO · {label}”.
-- Fecha y hora.
-- “Aprobación registrada previamente” si es legacy.
-- Si hay WhatsApp: “Contactar al taller por WhatsApp” con mensaje que nombra la opción aprobada.
-- Si no hay WhatsApp: código `APROBADA-{VARIANTE}-{LINKID}` y “Copiar código de aprobación”, más una instrucción para contactar al taller.
+- “Aprobado” en verde.
+- Los links legacy con aprobación previa muestran la misma confirmación.
 
 ### 3.5 Rechazo registrado
 
-Tarjeta rosa:
+Confirmación mínima:
 
-- “RECHAZADO”.
-- Fecha.
-- Motivo en bloque de texto.
-- “Observación: Email/WhatsApp” y estado del email.
-- “Aviso de rechazo” si el canal de la decisión difiere del canal de la observación.
-- Si el email falló y hay WhatsApp: “Avisar por WhatsApp”.
+- “Rechazado” en rosa.
+- No se repite el motivo ni se muestran fecha, canal o estado del email.
 
 ### 3.6 Observación sola
 
@@ -190,17 +171,16 @@ Puede enviarse antes o después de aprobar, mientras no haya rechazo.
 - Textarea “Contale al taller qué te gustaría cambiar…” con contador `N/280`.
 - “Enviar por email” (outline) y “Enviar por WhatsApp” (primario, si hay).
 - Una sola observación por enlace; el mismo texto es idempotente.
-- Si ya existe, se muestra en tarjeta sky con fecha, canal y estado del email.
-- Si el email falló y hay WhatsApp: “Enviar por WhatsApp”.
+- Si ya existe, se muestra solo la confirmación “Observación enviada” en sky, sin fecha, texto, canal ni estado del email.
 
-### 3.7 Canales y estados del email
+### 3.7 Canales de envío
 
 | Canal | Comportamiento |
 | --- | --- |
-| Email | Envía aviso al taller; si falta email o falla el envío, la fila queda guardada y se ofrece WhatsApp |
+| Email | Envía aviso al taller; si falta email o falla el envío, la fila queda guardada |
 | WhatsApp | Guarda primero y luego abre `wa.me` con el texto pre-armado |
 
-Etiquetas del email: “Email enviado”, “El email no salió” o “Email pendiente”. En WhatsApp no se agrega estado de email; el canal se muestra como “WhatsApp”.
+Después de la acción, el visor solo confirma “Aprobado”, “Rechazado” u “Observación enviada”. No muestra canal, fecha, estado del email ni código.
 
 ### 3.8 Errores y reintentos
 
@@ -225,10 +205,10 @@ Los POST reintentan solo red o 5xx, con backoff `[0, 800, 2400]` ms. Los 4xx no 
 | Estado | Qué ve el cliente |
 | --- | --- |
 | Sin decisión ni observación | Aprobar / Rechazar + observación opcional |
-| Aprobado | Tarjeta verde con label, fecha y contacto/código |
-| Rechazado | Tarjeta rosa con motivo, fecha, canal y estado del email |
-| Aprobado + observación | Tarjeta verde + tarjeta sky con la observación |
-| Legacy aprobado | Tarjeta verde con “Aprobación registrada previamente”; sin nueva decisión |
+| Aprobado | Confirmación “Aprobado”; sin nueva decisión |
+| Rechazado | Confirmación “Rechazado” |
+| Aprobado + observación | Confirmación “Aprobado” + “Observación enviada” |
+| Legacy aprobado | Confirmación “Aprobado”; sin nueva decisión |
 | Vencido durante la sesión | Aviso ámbar “Esta propuesta ya no está vigente” después de intentar una acción; la franja de vigencia se actualiza cada 60 s |
 
 **Hallazgo:** cuando el cliente intenta una acción después de que el link venció, el bloque de decisión pasa a “ya no está vigente”, pero **el formulario de observación sigue visible** y puede intentar enviarse. La acción devuelve 410 y muestra el error, pero la UI no oculta el formulario.
@@ -273,8 +253,8 @@ El visor **no muestra**:
 - **No hay `<h1>` en el visor vigente:** el nombre del taller y “Vista previa oficial” son párrafos. Las pantallas amables de vencido, no disponible y error sí usan `<h1>`.
 - **Canvas sin nombre accesible:** la escena no es focusable ni tiene instrucciones para teclado; la órbita solo responde a puntero.
 - **Giro 3D ignora `prefers-reduced-motion`:** el CSS no detiene `useFrame`; el auto-giro sigue activo.
-- **Cambio de estado sin `aria-live`:** pasar de “Aprobar/Rechazar” a la tarjeta de resultado no se anuncia.
-- **Texto de 11 px** en franja de vigencia, chips, acordeón, tarjetas de estado y contadores; `stone-500` sobre `#0b0b0d` ronda 4:1, por debajo de AA para texto normal.
+- **Cambio de estado sin `aria-live`:** pasar de “Aprobar/Rechazar” a la confirmación no se anuncia.
+- **Texto de 11 px** en franja de vigencia, chips, confirmaciones y contadores; `stone-500` sobre `#0b0b0d` ronda 4:1, por debajo de AA para texto normal.
 - **Chips de variante de ~30 px** y botones de texto pequeños.
 - **`h-screen` y `max-h-[38vh]`** no usan `dvh` ni safe-area; en mobile con barra del navegador puede recortarse.
 - **Sin sombra de contacto:** el producto puede “flotar” sobre el fondo.
@@ -285,8 +265,8 @@ El visor **no muestra**:
 ## 7. Sistema visual observado
 
 - Dark editorial: casi negro `#090a0d`, panel `#131316`, crema `#f3eee5`, oro `#c49a60`, líneas doradas translúcidas.
-- Header de vidrio, franja dorada de vigencia, panel inferior de vidrio y acordeones.
-- Tarjetas de estado con tinte semántico: verde, rosa, sky, ámbar.
+- Header de vidrio, franja dorada de vigencia y panel inferior de vidrio.
+- Confirmaciones con tinte semántico: verde, rosa, sky, ámbar.
 - CTA principal con gradiente dorado y texto oscuro.
 - La serif editorial (`font-display`) no se usa en el visor.
 - El fondo del visor usa `#0b0b0d` directo en vez del token `panel-soft`.

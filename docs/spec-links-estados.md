@@ -186,9 +186,9 @@ Consecuencia importante: un link aprobado que ya venció **sigue mostrando APROB
 | **Vigente** | Sin decisión, faltan >6 h | `VIGENTE` | Diseño + formularios de decisión/observación | Pendiente: `expires + 7d`, con tope de 15d |
 | **Por vencer** | Sin decisión, faltan ≤6 h | `POR VENCER` | Diseño + banner “Vence en X h” + formularios | Igual que vigente |
 | **Vencido** | Sin decisión, `now >= expires` | `VENCIDO` | Aviso de propuesta finalizada; sin diseño | `expires + 7d`, con tope de 15d |
-| **Aprobado** | `approved` o aprobación legacy | `APROBADO [Opción X]` | Diseño + tarjeta de aprobación; sin formulario de decisión | `creación + 15d` (el tope recorta la aprobación + 15d) |
-| **Rechazado** | `rejected` | `RECHAZADO` | Diseño + tarjeta de rechazo con motivo; sin formulario de decisión | `rechazo + 7d`, con tope de 15d |
-| **Con observación** | `observation` no nula (ortogonal) | No cambia el badge; chip `CON OBSERVACIÓN` en el editor | Tarjeta azul “TU OBSERVACIÓN” (salvo rechazado, donde va dentro de la tarjeta de rechazo); puede seguir sin decidir o ya decidido | No cambia el deadline |
+| **Aprobado** | `approved` o aprobación legacy | `APROBADO [Opción X]` | Diseño + confirmación “Aprobado”; sin formulario de decisión | `creación + 15d` (el tope recorta la aprobación + 15d) |
+| **Rechazado** | `rejected` | `RECHAZADO` | Diseño + confirmación “Rechazado”; sin formulario de decisión | `rechazo + 7d`, con tope de 15d |
+| **Con observación** | `observation` no nula (ortogonal) | No cambia el badge; chip `CON OBSERVACIÓN` en el editor | Confirmación “Observación enviada” (no se repite si la decisión es rechazo); puede seguir sin decidir o ya decidido | No cambia el deadline |
 | **Proyecto archivado** | `editable_cleared_at` no nulo | El badge del link, pero la fila avisa “Respaldo editable eliminado” | Si el link sigue vivo, el diseño se ve igual | No hay respaldo |
 | **Link eliminado** | No existe la fila | No aparece en el panel | Página “No encontramos esta propuesta” | No aplica |
 | **ID inválido** | `canonicalizeLinkId` devuelve `null` | No aparece | Misma página de “No encontramos” | No aplica |
@@ -273,16 +273,16 @@ Notas:
 
 ### 6.2 Acciones del cliente
 
-| Estado | Ver diseño | Aprobar / Rechazar | Observar | WhatsApp | Copiar código de aprobación |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| Vigente | Sí | Sí, una vez | Sí, una vez | Sí, como canal de rechazo/observación (si hay número) | Solo si aprobó y no hay WhatsApp |
-| Por vencer | Sí | Sí, una vez | Sí, una vez | Sí, como canal de rechazo/observación (si hay número) | Solo si aprobó y no hay WhatsApp |
-| Vencido | **No**, aviso | **No** (410) | **No** (410) | Sí, CTA de contacto del aviso (si hay número) | No |
-| Aprobado (vivo) | Sí | **No** (409) | Sí, una vez si no observó | Sí, botón “Contactar al taller” (si hay número) | Solo si no hay WhatsApp |
-| Rechazado (vivo) | Sí | **No** (409) | **No** (la observación es el motivo) | Solo fallback si el email falló (si hay número) | No |
-| Proyecto archivado + link vivo | Sí | Sí, una vez | Sí, una vez | Sí, como canal de rechazo/observación (si hay número) | Solo si aprobó y no hay WhatsApp |
-| Proyecto archivado + link vencido | **No**, aviso | **No** | **No** | Sí, CTA del aviso (si hay número) | No |
-| Link eliminado | **No**, 404 | **No** | **No** | No | No |
+| Estado | Ver diseño | Aprobar / Rechazar | Observar | WhatsApp |
+| :--- | :---: | :---: | :---: | :---: |
+| Vigente | Sí | Sí, una vez | Sí, una vez | Sí, canal de rechazo/observación (si hay número) |
+| Por vencer | Sí | Sí, una vez | Sí, una vez | Sí, canal de rechazo/observación (si hay número) |
+| Vencido | **No**, aviso | **No** (410) | **No** (410) | Sí, CTA de contacto del aviso (si hay número) |
+| Aprobado (vivo) | Sí | **No** (409) | Sí, una vez si no observó | Sí, canal de la observación (si hay número) |
+| Rechazado (vivo) | Sí | **No** (409) | **No** (la observación es el motivo) | No |
+| Proyecto archivado + link vivo | Sí | Sí, una vez | Sí, una vez | Sí, canal de rechazo/observación (si hay número) |
+| Proyecto archivado + link vencido | **No**, aviso | **No** | **No** | Sí, CTA del aviso (si hay número) |
+| Link eliminado | **No**, 404 | **No** | **No** | No |
 
 ---
 
@@ -464,7 +464,7 @@ linkId no canónico (no es 6 chars [a-z0-9]) → notFound()
 - Banner de vigencia: “Vigencia de la propuesta: hasta el …”. En las últimas 6 h: “Vence en X h” o “Vence en menos de 1 h”.
 - Escena 3D del diseño congelado.
 - Selector de variantes solo si el payload tiene más de una (links legacy A/B/C). Los links nuevos publican una sola.
-- Acordeón por producto: mate → **Modelo / Virola (mm) / Cuerpo**; termo → **Modelo / Medidas / [Material] / Acabado** (Material en mate-termo y quencher); caja → **Modelo / Medidas / Acabado**; tabla → **Modelo / Medidas / Superficie de Grabado / Acabado**; matebox → **Modelo / Medidas / Modo / Acabado**.
+- Sin ficha técnica ni acordeón: el cliente no ve medidas ni datos comerciales del producto.
 - Formulario de decisión y observación.
 
 ### 9.3 Decisión
@@ -506,16 +506,15 @@ La decisión **no cambia** `expires_at`: el link sigue vivo hasta su fecha origi
 
 La observación **no renueva** la vigencia del link.
 
-### 9.5 Tarjetas de respuesta
+### 9.5 Confirmaciones de respuesta
 
 | Situación | Qué muestra la vista del cliente |
 | :--- | :--- |
-| Aprobado con WhatsApp | Tarjeta verde `APROBADO · Opción X`, fecha y botón “Contactar al taller por WhatsApp” |
-| Aprobado sin WhatsApp | Código `APROBADA-{VARIANTE}-{LINKID}` + “Copiar código de aprobación” + instrucción de contacto |
-| Aprobado legacy | Misma tarjeta + “Aprobación registrada previamente” |
-| Rechazado | Tarjeta roja `RECHAZADO`, fecha, motivo, canal de la observación y estado del email; si el email falló y hay WhatsApp, botón “Avisar por WhatsApp” |
-| Observación sola | Tarjeta azul `TU OBSERVACIÓN`, texto, fecha, canal y estado del email; si el email falló y hay WhatsApp, botón “Enviar por WhatsApp” |
-| Sin respuesta | Con una sola variante: “¡Aprobar este diseño!” y “Rechazar diseño”; con varias: “¡Aprobar Opción Seleccionada!”. Formulario de rechazo con motivo y canal |
+| Aprobado | Confirmación “Aprobado”, sin fecha, canal, estado del email ni código |
+| Aprobado legacy | La misma confirmación “Aprobado” |
+| Rechazado | Confirmación “Rechazado”, sin motivo, fecha ni canal |
+| Observación sola | Confirmación “Observación enviada”, sin texto, fecha ni canal |
+| Sin respuesta | Con una sola variante: “Aprobar este diseño” y “Rechazar diseño”; con varias: “Aprobar la opción elegida”. Formulario de rechazo con motivo y canal |
 | Link vencido | `ExpiredNotice`: “Esta propuesta finalizó su vigencia”, marca del taller y CTA de WhatsApp si hay número |
 
 ### 9.6 Errores en la vista del cliente
