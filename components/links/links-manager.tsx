@@ -26,6 +26,7 @@ import {
   linkTimeLeftLabel,
   whatsappShareHref,
 } from '@/lib/links/states';
+import { publicLinkPath } from '@/lib/links/path';
 import { formatLinkDate } from '@/lib/links/responses';
 import { ACTIVE_LINKS_LIMIT, backupRemainingLabel } from '@/lib/links/retention';
 import { LINK_TITLE_MAX, normalizeLinkTitle } from '@/lib/links/title';
@@ -81,6 +82,7 @@ export default function LinksManager({
   baseName,
   logoThumbUrl,
   plan,
+  workshopSlug,
 }: {
   rows: LinkManagementRow[];
   /** Instante del render server: evita saltos de hidratación en los badges. */
@@ -89,6 +91,8 @@ export default function LinksManager({
   baseName: string;
   logoThumbUrl?: string | null;
   plan: Plan;
+  /** Slug público vigente del taller (la ruta legacy redirige igual). */
+  workshopSlug: string;
 }) {
   const [rows, setRows] = useState(initialRows);
   const [query, setQuery] = useState('');
@@ -132,7 +136,11 @@ export default function LinksManager({
 
   async function copyLink(linkId: string): Promise<void> {
     try {
-      const url = canonicalLinkUrl(linkId, canonicalSiteOrigin(window.location.origin));
+      const url = canonicalLinkUrl(
+        linkId,
+        canonicalSiteOrigin(window.location.origin),
+        workshopSlug,
+      );
       await navigator.clipboard.writeText(url);
       setCopiedId(linkId);
       window.setTimeout(() => {
@@ -144,7 +152,11 @@ export default function LinksManager({
   }
 
   function shareWhatsApp(linkId: string, title: string): void {
-    const url = canonicalLinkUrl(linkId, canonicalSiteOrigin(window.location.origin));
+    const url = canonicalLinkUrl(
+      linkId,
+      canonicalSiteOrigin(window.location.origin),
+      workshopSlug,
+    );
     window.open(whatsappShareHref(url, title), '_blank', 'noopener,noreferrer');
   }
 
@@ -416,7 +428,7 @@ export default function LinksManager({
             const backupLabel = Number.isFinite(backupMs)
               ? backupRemainingLabel(backupMs, nowMs)
               : null;
-            const linkPath = `/v/${row.linkId}`;
+            const linkPath = publicLinkPath(row.linkId, workshopSlug);
             const projectPath = `/editor?project=${row.projectId}`;
             const observationTitle =
               row.decision === 'rejected' ? 'Motivo del rechazo' : 'Observación del cliente';
@@ -492,7 +504,7 @@ export default function LinksManager({
                         title={expired ? 'Ver aviso de vencimiento' : 'Abrir vista del cliente'}
                         className="font-mono text-base font-semibold text-accent hover:underline"
                       >
-                        /v/{row.linkId}
+                        {linkPath}
                       </a>
                       <span className="text-sm text-muted">v{row.version}</span>
                       {row.mateModel && (
@@ -662,7 +674,7 @@ export default function LinksManager({
                 {confirmDeleteId === row.linkId && (
                   <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2">
                     <span className="text-base text-danger">
-                      ¿Eliminar /v/{row.linkId} y sus respuestas?
+                      ¿Eliminar {linkPath} y sus respuestas?
                     </span>
                     <button
                       type="button"

@@ -1,5 +1,5 @@
 /* ============================================================================
- * not-found de /v/[linkId] — enlace INEXISTENTE (posición 10A, §6)
+ * not-found del visor público — enlace INEXISTENTE (posición 10A, §6)
  * "No encontramos esta propuesta": amable y limpia, jamás un 404 técnico
  * pelado. CTA de contacto NO hay: un linkId inexistente no sabe de qué taller
  * es — el texto invita a pedir el enlace correcto.

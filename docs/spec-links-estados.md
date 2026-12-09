@@ -11,7 +11,7 @@
 
 Un enlace tiene **dos relojes distintos** y no hay que mezclarlos:
 
-1. **Enlace público** (`/v/{linkId}`): es lo que ve el cliente. Los enlaces nuevos viven **48 h** desde la publicación. Los enlaces publicados antes del cambio de TTL conservan su fecha vieja (hasta **30 días**). Al vencer, el cliente ve una página amable de “propuesta finalizada”; el diseño ya no se muestra.
+1. **Enlace público** (`/v/{taller}/hecho-para-vos/{linkId}`; el formato viejo `/v/{linkId}` redirige): es lo que ve el cliente. Los enlaces nuevos viven **48 h** desde la publicación. Los enlaces publicados antes del cambio de TTL conservan su fecha vieja (hasta **30 días**). Al vencer, el cliente ve una página amable de “propuesta finalizada”; el diseño ya no se muestra.
 2. **Respaldo editable del proyecto**: es la copia privada que permite abrir el proyecto en el editor, seguir editándolo y descargar la Ficha Técnica. Tiene un **tope global de 15 días desde la creación de cada enlace**. Dentro de ese tope: aprobado = 15 días desde la aprobación (en la práctica, el tope global lo recorta a creación + 15 días); rechazado o vencido = 7 días desde el rechazo/vencimiento; pendiente = 48 h + 7 días. Al limpiarse el respaldo **no se borra el enlace público**: el link sigue visible hasta su propia fecha de vencimiento.
 
 Además:
@@ -33,7 +33,7 @@ Además:
 | Publicación | `POST /api/links`, TTL, versionado, tope PRO, plan, proyecto archivado |
 | «Mis enlaces» | `/enlaces`: estados, filtros, búsqueda, acciones, borrado, título |
 | Editor | Modal de enlaces, versiones, tope activo, proyecto archivado, Ficha Técnica |
-| Vista del cliente | `/v/[linkId]`: diseño, decisión, observación, vencimiento, errores |
+| Vista del cliente | `/v/[slug]/hecho-para-vos/[linkId]`: diseño, decisión, observación, vencimiento, errores |
 | Retención | Cálculo del respaldo editable y limpieza perezosa |
 | API | Contratos de publicación, listado, borrado, decisión y observación |
 
@@ -52,7 +52,7 @@ Además:
 | Término | Significado |
 | :--- | :--- |
 | **Link / enlace** | Fila de `links` con un `link_id` de 6 caracteres `[a-z0-9]`. Es una versión inmutable de un proyecto. |
-| **Vista del cliente** | Página pública `/v/{linkId}`, sin sesión. El link es la credencial. |
+| **Vista del cliente** | Página pública `/v/{taller}/hecho-para-vos/{linkId}`, sin sesión. El link es la credencial. |
 | **Respaldo editable** | `projects.state` + original privado en `designs/{userId}/{projectId}.{ext}`. Permite abrir el editor y exportar la ficha. |
 | **Proyecto archivado** | Proyecto cuyo respaldo editable ya se limpió (`editable_cleared_at` no nulo, `state` nulo). |
 | **Enlace vivo / vigente** | `now < expires_at` y fecha parseable. |
@@ -340,7 +340,7 @@ Orden:
 Cada fila muestra:
 
 - Badge de estado + **nombre editable del enlace** + `#projectId` corto.
-- Link `/v/{linkId}`, versión, modelo, variante y cantidad de aprobaciones legacy.
+- Link `/v/{taller}/hecho-para-vos/{linkId}`, versión, modelo, variante y cantidad de aprobaciones legacy.
 - El nombre del enlace es independiente del proyecto y de las demás versiones; el proyecto se conserva como agrupador (orden «Por proyecto»).
 - `Creado … · Enlace público: vence … (tiempo restante)`. El tiempo restante se omite cuando el badge es VENCIDO; si el link está aprobado/rechazado pero ya venció, se muestra `(vencido)`.
 - Mensaje de respaldo editable o de proyecto archivado.
@@ -363,12 +363,12 @@ Si el link ya venció, el segundo mensaje dice “El enlace público ya venció.
 
 | Acción | Comportamiento |
 | :--- | :--- |
-| Abrir link `/v/{linkId}` | `target="_blank"`; si venció, título “Ver aviso de vencimiento” |
+| Abrir link `/v/{taller}/hecho-para-vos/{linkId}` | `target="_blank"`; si venció, título “Ver aviso de vencimiento” |
 | Copiar | Copia la URL canónica; deshabilitado si `!linkShareable` |
 | Compartir WhatsApp | Abre `wa.me/?text=…` con el nombre propio del enlace; deshabilitado si `!linkShareable` |
 | Abrir proyecto | `/editor?project={projectId}`; si está archivado, el editor muestra el aviso |
 | Editar nombre del enlace | Inline, máximo 80 caracteres; `PATCH /api/links/{id}/title`; disponible incluso archivado |
-| Eliminar | Confirmación “¿Eliminar /v/{id} y sus respuestas?”; luego `DELETE /api/links/{id}` |
+| Eliminar | Confirmación “¿Eliminar /v/{taller}/hecho-para-vos/{id} y sus respuestas?”; luego `DELETE /api/links/{id}` |
 
 `Copiar`/`Compartir` deshabilitados se ven en gris, con `aria-disabled` y un `title` que explica el motivo:
 
@@ -439,7 +439,7 @@ Cuando `/editor?project={id}` apunta a un proyecto archivado:
 
 ---
 
-## 9. Superficie vista del cliente (`/v/[linkId]`)
+## 9. Superficie vista del cliente (`/v/[slug]/hecho-para-vos/[linkId]`)
 
 ### 9.1 Árbol de decisión del server
 
@@ -454,7 +454,7 @@ linkId no canónico (no es 6 chars [a-z0-9]) → notFound()
         link vivo   → buildPublicView(payload) + ClientViewer
 ```
 
-- El `linkId` es case-insensitive y tolera URLs pegadas (`/v/3a8f9b`, `dominio.com/v/3a8f9b`).
+- El `linkId` es case-insensitive y tolera URLs pegadas (`/v/3a8f9b`, `/v/taller/hecho-para-vos/3a8f9b`, `dominio.com/v/3a8f9b`).
 - La página es `noindex, nofollow`: el link es privado por oscuridad, no por login.
 - No muestra footer legal: el cliente final del taller no contrata el SaaS.
 

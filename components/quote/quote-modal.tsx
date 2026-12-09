@@ -64,6 +64,8 @@ export interface QuoteModalProfile {
   brandName: string | null;
   /** Nombre de cuenta derivado (R1, siempre presente). */
   baseName: string;
+  /** Slug vigente del taller para la URL pública del enlace. */
+  workshopSlug: string;
   /** Thumb del logo ya firmado (white-label resuelto en snapshot, no acá). */
   logoThumbUrl: string | null;
   /** E.164 del Perfil (pie con CTA WhatsApp, R4). */
@@ -480,7 +482,11 @@ export default function QuoteModal({
       onGenerateLink(); // sin versión no hay nada que compartir: se publica primero
       return;
     }
-    const url = canonicalLinkUrl(linkId, canonicalSiteOrigin(window.location.origin));
+    const url = canonicalLinkUrl(
+      linkId,
+      canonicalSiteOrigin(window.location.origin),
+      profile.workshopSlug,
+    );
     setPosHint(null);
     /* El share NO lleva número: WhatsApp abre el selector y el taller elige al
      * cliente. El E.164 del Perfil es el destino de la aprobación (R6). */

@@ -45,6 +45,17 @@ function channelOrDash(channel: LinkChannel | null): string {
   return channel ? channelLabel(channel) : '—';
 }
 
+/** Path legible del enlace para asunto/cuerpo (la URL puede ser la nueva). */
+function linkPathLabel(linkUrl: string, linkId: string): string {
+  try {
+    const path = new URL(linkUrl).pathname.replace(/\/+$/, '');
+    if (path) return path;
+  } catch {
+    // URL relativa o inválida: se cae al formato mínimo histórico.
+  }
+  return `/v/${linkId}`;
+}
+
 export interface LinkDecisionMailInput {
   to: string;
   linkId: string;
@@ -65,12 +76,13 @@ export interface LinkDecisionMailInput {
 export function mailDecisionCliente(input: LinkDecisionMailInput): MailContent {
   const workshop = escapeHtml(input.workshopName);
   const linkUrl = escapeHtml(input.linkUrl);
+  const linkPath = linkPathLabel(input.linkUrl, input.linkId);
   const variant = input.variantLabel ? escapeHtml(input.variantLabel) : null;
   const motive = escapeHtmlMultiline(input.observation);
   const observedAt = formatDateTimeAR(input.observedAtMs);
   const decisionChannel = channelOrDash(input.decisionChannel);
   const observationChannel = channelOrDash(input.observationChannel);
-  const subject = `Tu cliente rechazó la propuesta /v/${input.linkId} — ${subjectSafe(input.workshopName)}`;
+  const subject = `Tu cliente rechazó la propuesta ${linkPath} — ${subjectSafe(input.workshopName)}`;
 
   return {
     kind: 'decision_cliente',
@@ -78,7 +90,7 @@ export function mailDecisionCliente(input: LinkDecisionMailInput): MailContent {
     subject,
     html: `<div style="${MAIL_STYLE}">
       <h2 style="margin:0 0 8px">Tu cliente rechazó la propuesta</h2>
-      <p><strong>${workshop}</strong> · <a href="${linkUrl}">/v/${input.linkId}</a></p>
+      <p><strong>${workshop}</strong> · <a href="${linkUrl}">${escapeHtml(linkPath)}</a></p>
       ${variant ? `<p><strong>Opción:</strong> ${variant}</p>` : ''}
       <p><strong>Motivo informado por el cliente:</strong></p>
       <blockquote style="${QUOTE_STYLE}">${motive}</blockquote>
@@ -113,6 +125,7 @@ export interface LinkObservationMailInput {
 export function mailObservationCliente(input: LinkObservationMailInput): MailContent {
   const workshop = escapeHtml(input.workshopName);
   const linkUrl = escapeHtml(input.linkUrl);
+  const linkPath = linkPathLabel(input.linkUrl, input.linkId);
   const observation = escapeHtmlMultiline(input.observation);
   const observedAt = formatDateTimeAR(input.observedAtMs);
   const channel = channelOrDash(input.observationChannel);
@@ -128,10 +141,10 @@ export function mailObservationCliente(input: LinkObservationMailInput): MailCon
   return {
     kind: 'observacion_cliente',
     to: input.to,
-    subject: `Nueva observación de tu cliente — /v/${input.linkId}`,
+    subject: `Nueva observación de tu cliente — ${linkPath}`,
     html: `<div style="${MAIL_STYLE}">
       <h2 style="margin:0 0 8px">Nueva observación de tu cliente</h2>
-      <p><strong>${workshop}</strong> · <a href="${linkUrl}">/v/${input.linkId}</a></p>
+      <p><strong>${workshop}</strong> · <a href="${linkUrl}">${escapeHtml(linkPath)}</a></p>
       <p>${decisionLine}</p>
       <blockquote style="${QUOTE_STYLE}">${observation}</blockquote>
       <p><strong>Fecha:</strong> ${observedAt || '—'}<br/><strong>Enviada por:</strong> ${channel}</p>

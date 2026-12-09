@@ -15,6 +15,7 @@ import {
 import { loadProjectDesignSource } from '@/lib/projects/design-source';
 import { cleanupExpiredProjectBackups } from '@/lib/projects/cleanup';
 import type { DesignSourceRef } from '@/lib/design';
+import { workshopSlugOrFallback } from '@/lib/links/path';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,6 +63,7 @@ export default async function EditorPage({
           exists: true,
           baseName: 'Taller Dev',
           brandName: 'Taller Dev',
+          workshopSlug: 'taller',
           plan: 'pro',
           graceExpiresAt: null,
           logoThumbUrl: null,
@@ -104,7 +106,7 @@ export default async function EditorPage({
   const { data } = await supabase
     .from('users')
     .select(
-      'id, base_name, plan, grace_expires_at, brand_name, logo_thumb_url, deleted_at, whatsapp_e164, instagram_handle',
+      'id, base_name, plan, grace_expires_at, brand_name, workshop_slug, logo_thumb_url, deleted_at, whatsapp_e164, instagram_handle',
     )
     .eq('id', user.id)
     .maybeSingle<UserRecord>();
@@ -125,6 +127,7 @@ export default async function EditorPage({
     exists: Boolean(data),
     baseName: data?.base_name || 'MI TALLER',
     brandName: data?.brand_name ?? null,
+    workshopSlug: workshopSlugOrFallback(data?.workshop_slug),
     plan,
     graceExpiresAt: data?.grace_expires_at ?? null,
     logoThumbUrl,

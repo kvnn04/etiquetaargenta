@@ -37,6 +37,7 @@ import {
 import { normalizeImperialBandDesign, normalizeImperialBodyDesign } from '@/lib/imperial-design';
 import { normalizeTorpedoBodyDesign } from '@/lib/torpedo-design';
 import { generateUniqueLinkId } from '@/lib/links/identity';
+import { workshopSlugOrFallback } from '@/lib/links/path';
 import { defaultLinkTitle, normalizeLinkTitle } from '@/lib/links/title';
 import { normalizeProjectTitle } from '@/lib/projects/title';
 import { canonicalLinkUrl, LINK_TTL_MS, whatsappShareHref, whatsappShareText } from '@/lib/links/states';
@@ -123,6 +124,7 @@ function decodeBase64(raw: unknown): Buffer | null {
 interface ProfileRow {
   base_name?: string | null; // nombre derivado del email (pos 1)
   brand_name?: string | null; // nombre comercial (pos 2)
+  workshop_slug?: string | null; // slug único para la URL pública (migración 0015)
   /** PATH guardado en la DB dentro del bucket branding (columna real: logo_url). */
   logo_url?: string | null;
   whatsapp_e164?: string | null; // E.164 (pos 9)
@@ -340,7 +342,7 @@ export async function POST(request: NextRequest) {
   /* ── Branding del taller → workshop (cada versión congela SU marca, R1) ── */
   const profileRes = await service
     .from('users')
-    .select('base_name, brand_name, logo_url, whatsapp_e164, instagram_handle')
+    .select('base_name, brand_name, workshop_slug, logo_url, whatsapp_e164, instagram_handle')
     .eq('id', user.id)
     .maybeSingle<ProfileRow>();
   if (profileRes.error) {
@@ -349,6 +351,7 @@ export async function POST(request: NextRequest) {
   }
   const profile = profileRes.data;
   const workshopName = (profile?.brand_name?.trim() || profile?.base_name || '').trim();
+  const workshopSlug = workshopSlugOrFallback(profile?.workshop_slug);
   const origin = request.nextUrl.origin;
 
   /* ── linkId R2 sin colisión (consulta live sobre links) ─────────────────── */
@@ -604,7 +607,7 @@ export async function POST(request: NextRequest) {
 
   /* El link se comparte fuera del editor: si hay dominio canónico configurado
    * (NEXT_PUBLIC_SITE_URL), ese gana sobre el origin del dev server (:3000). */
-  const url = canonicalLinkUrl(insert.data.link_id, canonicalSiteOrigin(origin));
+  const url = canonicalLinkUrl(insert.data.link_id, canonicalSiteOrigin(origin), workshopSlug);
   return NextResponse.json({
     ok: true as const,
     linkId: insert.data.link_id,
@@ -612,6 +615,7 @@ export async function POST(request: NextRequest) {
     title: linkTitle,
     expiresAt: insert.data.expires_at,
     url,
+    workshopSlug,
     message: whatsappShareText(url, linkTitle),
     whatsappHref: whatsappShareHref(url, linkTitle),
     activeCount: active.count + 1,

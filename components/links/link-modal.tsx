@@ -23,6 +23,7 @@ import {
   linkTimeLeftLabel,
   type LinkEditionState,
 } from '@/lib/links/states';
+import { publicLinkPath } from '@/lib/links/path';
 import { ACTIVE_LINKS_LIMIT } from '@/lib/links/retention';
 import {
   encodeLinkTexture,
@@ -116,6 +117,7 @@ export default function LinkModal({
   projectId,
   projectTitle,
   designAsset,
+  workshopSlug,
   onPaywallRequest,
   onPublishConfirm,
 }: {
@@ -125,6 +127,8 @@ export default function LinkModal({
   /** Nombre del proyecto: prefill del nombre propio de la versión. */
   projectTitle: string;
   designAsset: DesignAsset | null;
+  /** Slug vigente del taller para las URLs de versiones y el portapapeles. */
+  workshopSlug: string;
   onPaywallRequest: () => void;
   /** Confirmación de desborde con los CTA de la shell (Promise-based). */
   onPublishConfirm: (check: OverflowCheck, ctas: readonly string[]) => Promise<boolean>;
@@ -722,7 +726,9 @@ export default function LinkModal({
                     const url = canonicalLinkUrl(
                       v.linkId,
                       canonicalSiteOrigin(window.location.origin),
+                      workshopSlug,
                     );
+                    const linkPath = publicLinkPath(v.linkId, workshopSlug);
                     return (
                       <li
                         key={v.linkId}
@@ -736,7 +742,7 @@ export default function LinkModal({
                           >
                             {v.title}
                           </span>
-                          <code className="text-accent">/v/{v.linkId}</code>
+                          <code className="text-accent">{linkPath}</code>
                           <span
                             className={`ml-auto rounded-full border px-2 py-0.5 text-sm font-bold uppercase ${
                               state === 'rechazado'
@@ -819,7 +825,7 @@ export default function LinkModal({
                         {confirmDeleteId === v.linkId && (
                           <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-danger/30 bg-danger/10 px-2.5 py-2">
                             <span className="text-base text-danger">
-                              ¿Eliminar /v/{v.linkId} y sus respuestas?
+                              ¿Eliminar {linkPath} y sus respuestas?
                             </span>
                             <button
                               type="button"

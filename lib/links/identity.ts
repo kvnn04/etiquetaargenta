@@ -6,8 +6,8 @@
  *     consultas sin distinción de mayúsculas).
  *   · Generación aleatoria con reintentos ante colisión (el loop vive acá con
  *     el predicado inyectable: route_handler async, módulo puro testeable).
- *   · URL canónica `{base}/v/{linkId}` (R2: `simulador.com/v/{linkId}` — la
- *     base la resuelve el server con el origin del request que acomode).
+ *   · URL canónica `{base}/v/{taller}/hecho-para-vos/{linkId}` (la base y el
+ *     slug los resuelve `lib/links/path.ts`; el origin, el server).
  * El DB defiende el formato con CHECK `^[a-z0-9]{6}$` (migración 0004): acá
  * está la primera y última línea de defensa lógica.
  * ============================================================================ */
@@ -21,7 +21,7 @@ export const LINK_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 /** Patrón canónico de un linkId emitido (R2; igual al CHECK de la migración 0004). */
 export const LINK_ID_PATTERN = /^[a-z0-9]{6}$/;
 
-/** Ruta pública del Modo Cliente (R2: `/v/{linkId}`). */
+/** Prefijo público del Modo Cliente (`/v/{taller}/hecho-para-vos/{linkId}`). */
 export const PUBLIC_LINK_PATH = '/v';
 
 /**
@@ -31,10 +31,16 @@ export const PUBLIC_LINK_PATH = '/v';
  */
 export function canonicalizeLinkId(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
-  const lower = raw.trim().toLowerCase();
-  // Eliminar decoraciones de URL pegada ('/v/3a8f9b', 'simulador.com/v/3a8f9b')
-  const tail = lower.split('/v/').pop() ?? '';
-  const candidate = tail.replace(/[?&].*$/, '').trim();
+  // Acepta el id pelado, el path viejo (`/v/3a8f9b`) y el nuevo
+  // (`/v/taller/hecho-para-vos/3a8f9b`), con o sin query/hash.
+  const candidate = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[?#].*$/, '')
+    .replace(/^\/+|\/+$/g, '')
+    .split('/')
+    .pop()
+    ?.trim() ?? '';
   return LINK_ID_PATTERN.test(candidate) ? candidate : null;
 }
 

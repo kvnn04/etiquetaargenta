@@ -260,6 +260,21 @@ afterAll(async () => {
   }
 });
 
+describe('URL pública — slug del taller', () => {
+  it('el link viejo /v/{id} redirige a /v/{slug}/hecho-para-vos/{id}', async () => {
+    const linkId = await seedLink();
+    const legacy = await fetch(`${BASE_URL}/v/${linkId}`, { redirect: 'manual' });
+    expect([307, 308]).toContain(legacy.status);
+
+    const location = legacy.headers.get('location') ?? '';
+    expect(location).toMatch(new RegExp(`/v/[a-z0-9-]+/hecho-para-vos/${linkId}$`));
+
+    const canonical = await fetch(new URL(location, BASE_URL));
+    expect(canonical.status).toBe(200);
+    expect(await canonical.text()).toContain('Taller QA 14');
+  });
+});
+
 describe('R14.1/R14.7 — una decisión, doble escritura legacy e inmutabilidad', () => {
   it('aprueba una vez, reintenta idempotente y bloquea variante/rechazo', async () => {
     const linkId = await seedLink({ variants: ['A', 'B'] });
@@ -572,7 +587,11 @@ describe('R14.5/R14.6 — email de observación posterior a la aprobación', () 
 
     expect(capture.emails).toHaveLength(1);
     const email = capture.emails[0];
-    expect(email.subject).toBe(`Nueva observación de tu cliente — /v/${linkId}`);
+    expect(email.subject).toMatch(
+      new RegExp(
+        `^Nueva observación de tu cliente — /v/[a-z0-9-]+/hecho-para-vos/${linkId}$`,
+      ),
+    );
     expect(email.html).toContain('aprobada');
     expect(email.html).toContain('Más grande');
 

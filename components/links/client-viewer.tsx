@@ -333,12 +333,15 @@ export default function ClientViewer({
   expiresAt,
   initialResponse,
   legacyApproval,
+  workshopSlug,
 }: {
   view: PublicLinkView;
   /** Vigencia pública (48 h desde el publish); ISO tomado de `links`. */
   expiresAt: string;
   initialResponse: PublicLinkResponse | null;
   legacyApproval: { variantId: string; approvedAt: string } | null;
+  /** Slug vigente del taller para armar la URL canónica de WhatsApp. */
+  workshopSlug: string;
 }) {
   /* Assets: URL ⇒ canvas rasterizado (null = la carga FALLÓ, no disponible). */
   const uniqueUrls = useMemo(
@@ -774,31 +777,31 @@ export default function ClientViewer({
   const openApprovalWhatsapp = useCallback(() => {
     const href = whatsappApprovalHref(
       view.workshop.whatsapp,
-      canonicalLinkUrl(view.linkId, canonicalSiteOrigin(window.location.origin)),
+      canonicalLinkUrl(view.linkId, canonicalSiteOrigin(window.location.origin), workshopSlug),
       approvedLabel,
     );
     if (href) window.location.href = href;
-  }, [approvedLabel, view.linkId, view.workshop.whatsapp]);
+  }, [approvedLabel, view.linkId, view.workshop.whatsapp, workshopSlug]);
 
   const openRejectionWhatsapp = useCallback(() => {
     if (!observation) return;
     const href = whatsappRejectionHref(
       view.workshop.whatsapp,
-      canonicalLinkUrl(view.linkId, canonicalSiteOrigin(window.location.origin)),
+      canonicalLinkUrl(view.linkId, canonicalSiteOrigin(window.location.origin), workshopSlug),
       observation,
     );
     if (href) window.location.href = href;
-  }, [observation, view.linkId, view.workshop.whatsapp]);
+  }, [observation, view.linkId, view.workshop.whatsapp, workshopSlug]);
 
   const openObservationWhatsapp = useCallback(() => {
     if (!observation) return;
     const href = whatsappObservationHref(
       view.workshop.whatsapp,
-      canonicalLinkUrl(view.linkId, canonicalSiteOrigin(window.location.origin)),
+      canonicalLinkUrl(view.linkId, canonicalSiteOrigin(window.location.origin), workshopSlug),
       observation,
     );
     if (href) window.location.href = href;
-  }, [observation, view.linkId, view.workshop.whatsapp]);
+  }, [observation, view.linkId, view.workshop.whatsapp, workshopSlug]);
 
   /* Payload dañado O (assets cargados y NINGUNO sano) ⇒ página amable (§6). */
   if (view.variants.length === 0 || (!loading && !anyAvailable)) {

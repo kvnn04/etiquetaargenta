@@ -7,6 +7,7 @@ import LinksManager from '@/components/links/links-manager';
 import type { Plan } from '@/lib/permissions';
 import type { LinkManagementRow } from '@/lib/links/management';
 import { normalizeLinkTitle } from '@/lib/links/title';
+import { workshopSlugOrFallback } from '@/lib/links/path';
 import {
   projectBackupDeadlineMs,
   type LinkRetentionInput,
@@ -69,7 +70,7 @@ export default async function LinksPage() {
    * muestran los valores por defecto y el listado sigue funcionando. */
   const { data: headerRow } = await service
     .from('users')
-    .select('base_name, brand_name, logo_thumb_url, plan')
+    .select('base_name, brand_name, logo_thumb_url, plan, workshop_slug')
     .eq('id', user.id)
     .maybeSingle();
   const headerBaseName =
@@ -77,6 +78,7 @@ export default async function LinksPage() {
     (headerRow?.base_name as string | null)?.trim() ||
     'Mi taller';
   const headerPlan = ((headerRow?.plan as Plan | undefined) ?? 'free') as Plan;
+  const headerWorkshopSlug = workshopSlugOrFallback(headerRow?.workshop_slug);
   const headerLogo = await signedBrandingUrl(
     (headerRow?.logo_thumb_url as string | null) ?? null,
   );
@@ -266,6 +268,7 @@ export default async function LinksPage() {
       baseName={headerBaseName}
       logoThumbUrl={headerLogo}
       plan={headerPlan}
+      workshopSlug={headerWorkshopSlug}
     />
   );
 }

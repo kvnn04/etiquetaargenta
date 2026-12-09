@@ -18,7 +18,7 @@
  * Módulo PURO: el route pasa el request origin para la URL canónica.
  * ============================================================================ */
 
-import { PUBLIC_LINK_PATH, canonicalizeLinkId } from '@/lib/links/identity';
+import { publicLinkPath } from '@/lib/links/path';
 
 /** Vigencia EXACTA de la regla PRO: 48 horas (2 días corridos). */
 export const LINK_TTL_HOURS = 48;
@@ -92,13 +92,17 @@ export function editionBadgeText(state: LinkEditionState, lastVariant: string | 
 /* -------------------------------------------------------------------------- */
 
 /**
- * URL canónica de la versión: `{origin}{PUBLIC_LINK_PATH}/{linkId}` (R2).
+ * URL canónica de la versión:
+ * `{origin}/v/{workshopSlug}/hecho-para-vos/{linkId}`.
  * El server la resuelve con el origin canónico (`NEXT_PUBLIC_SITE_URL` si está
- * configurado; si no, el origin del request: dev :3000 / prod dominio).
+ * configurado; si no, el origin del request) y el slug vigente del taller.
  */
-export function canonicalLinkUrl(linkId: string, origin: string): string {
-  const id = canonicalizeLinkId(linkId) ?? '';
-  return `${origin.replace(/\/+$/, '')}${PUBLIC_LINK_PATH}/${id}`;
+export function canonicalLinkUrl(
+  linkId: string,
+  origin: string,
+  workshopSlug?: unknown,
+): string {
+  return `${origin.replace(/\/+$/, '')}${publicLinkPath(linkId, workshopSlug)}`;
 }
 
 /**

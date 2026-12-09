@@ -1,6 +1,6 @@
 # Legales, setup y estados públicos
 
-**Rutas:** `/terminos`, `/privacidad`, `/arrepentimiento`, `/baja`, `/baja/confirmar`, `/setup`, `/v/[linkId]` no encontrado  
+**Rutas:** `/terminos`, `/privacidad`, `/arrepentimiento`, `/baja`, `/baja/confirmar`, `/setup`, `/v/[slug]/hecho-para-vos/[linkId]` no encontrado  
 **Componentes:** `components/legal/*`  
 **Estado del código:** `main` @ `f8435ba` (04-dic-2026) · **Auditoría:** 05-dic-2026
 
@@ -216,7 +216,7 @@ Comprueba URL/anon key, service role, `MP_ACCESS_TOKEN + MP_WEBHOOK_SECRET`, MP 
 
 ## 8. Visor no encontrado
 
-`app/v/[linkId]/not-found.tsx` cubre enlaces inexistentes o con id inválido con un mensaje amable y sin detalles internos. Los enlaces vencidos y los errores de lectura tienen pantallas propias dentro de `app/v/[linkId]/page.tsx`. Se documenta en detalle en `04-visor-cliente.md`.
+`app/v/[slug]/not-found.tsx` cubre enlaces inexistentes o con id inválido con un mensaje amable y sin detalles internos. Los enlaces vencidos y los errores de lectura tienen pantallas propias dentro de `app/v/[slug]/hecho-para-vos/[linkId]/page.tsx`; `/v/[slug]` queda como redirección compatible. Se documenta en detalle en `04-visor-cliente.md`.
 
 ---
 

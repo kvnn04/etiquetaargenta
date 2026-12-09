@@ -94,7 +94,7 @@ El botón primario usa `#c9a26a`, `#b88a4e` y `#1a1208`; el CTA del header repit
 
 ### 5.1 La fila de “Mis enlaces” acumula demasiada información
 
-Cada tarjeta puede mostrar: badge, título editable, `/v/{id}`, versión, modelo, variante, aprobaciones, creación, vencimiento, tiempo restante, respaldo editable o archivado, decisión, cinco acciones y un `<details>` de observación.
+Cada tarjeta puede mostrar: badge, título editable, `/v/{slug}/hecho-para-vos/{id}`, versión, modelo, variante, aprobaciones, creación, vencimiento, tiempo restante, respaldo editable o archivado, decisión, cinco acciones y un `<details>` de observación.
 
 **Consecuencia:** en desktop se tolera; en mobile la tarjeta se convierte en un bloque denso donde las acciones de 28–32 px compiten con el texto. No hay un menú secundario que ordene lo que no es principal.
 
@@ -378,7 +378,7 @@ Las páginas legales generan canonical solo si existe `NEXT_PUBLIC_SITE_URL`; el
 
 ### 12.3 El visor sí está bien protegido
 
-`/v/[linkId]` usa `noindex, nofollow` y las propuestas son privadas por diseño. La protección es correcta y conviene conservarla.
+`/v/[slug]/hecho-para-vos/[linkId]` usa `noindex, nofollow` y las propuestas son privadas por diseño. La protección es correcta y conviene conservarla.
 
 ### 12.4 La tipografía también es un tema de marca
 

@@ -36,8 +36,9 @@ Los documentos de `docs/ui-ux/` son otra capa: registran el diagnóstico previo,
 | `/editor` | Con sesión | Estudio 3D, guardado, ficha, exportación y enlaces | `02` |
 | `/enlaces` | Con sesión | Listado, filtros, versiones, respuestas y acciones | `03` |
 | `/perfil` | Con sesión | Marca, contacto, logo, suscripción, derechos y baja | `05` |
-| `/v/[linkId]` | Pública | Propuesta 3D, decisión y observación del cliente | `04` |
-| `/v/[linkId]` no encontrado | Pública | Pantalla amable para id inválido o inexistente | `04`, `06` |
+| `/v/[slug]/hecho-para-vos/[linkId]` | Pública | Propuesta 3D, decisión y observación del cliente | `04` |
+| `/v/[slug]` | Pública | Redirección compatible de los links viejos `/v/{id}` al slug vigente | `04` |
+| Visor no encontrado | Pública | Pantalla amable para id inválido o inexistente | `04`, `06` |
 | `/setup` | Pública | Diagnóstico de configuración faltante | `06` |
 | `/terminos` | Pública | Términos y Condiciones | `06` |
 | `/privacidad` | Pública | Política de Privacidad y formulario de derechos | `06` |

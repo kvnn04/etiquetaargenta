@@ -44,7 +44,7 @@ La primera ola (posiciones 1–10B) está cerrada y con QA en vivo del sandbox d
 aceptación en checkout y derechos del consumidor** (23-nov), la posición
 **13 — reembolsos y contracargos del Plan PRO** (23-nov) y la posición
 **14 — decisión y observaciones del cliente** (23-nov): el cliente aprueba o
-rechaza desde `/v/[linkId]`, el rechazo exige un motivo de 1–280 code points y
+rechaza desde `/v/{slug}/hecho-para-vos/{linkId}` (el link viejo `/v/{id}` redirige), el rechazo exige un motivo de 1–280 code points y
 la observación única puede ir sola o antes/después de aprobar. El aviso sale por
 email al taller o por WhatsApp; la fila se guarda antes del envío y el email es
 fail-soft. El panel muestra badge, observación, fecha, canal y estado del email;
@@ -77,7 +77,7 @@ El orden de construcción (`orden_de_implementacion.md`) manda **perchas primero
 7. ✅ Editor 3D: escala fina 70–110 % + motor de desborde "chorreo" + espejo (botón Auto retirado por decisión del titular 05-nov)
 8. ✅ Protección FREE: watermark cocida al render + bloqueo de rutas DOM + 402 en la API de export
 9. ✅ Ficha técnica: snapshot inmutable + grilla de 9 tarjetas + PNG HD + PDF A4 + Foto HD + registro QA
-10. ✅ 10A — Enlace Comercial compartible + Modo Cliente /v/[linkId]
+10. ✅ 10A — Enlace Comercial compartible + Modo Cliente /v/[slug]/hecho-para-vos/[linkId]
 11. ✅ 10B — Mercado Pago: caja + webhook + dunning (07-nov: QA en vivo del sandbox
     completo — evidencias y desviaciones del modo TEST de MP en §8)
 12. ✅ 11 — Sync de pagos + "Verifico de nuevo" real (22–23-nov: migración
@@ -633,7 +633,7 @@ para Mercado Pago (`spec_pagos.md`).
 | :--- | :--- | :--- | :--- |
 | R1 | Links versionados inmutables: cada regeneración crea `linkId` NUEVO (`version=max+1`), jamás UPDATE de payload; panel de versiones con historial y agregados de aprobaciones | tabla `links` insert-only (0004 con RLS owner) + `POST /api/links` + `GET /api/links?projectId=` (desc, con counts de aprobaciones por versión) | ✅ |
 | Título | Cada versión publicada tiene un nombre propio e independiente (`links.title`), editable después sin tocar el proyecto ni el payload; el share de WhatsApp usa ese nombre | migración `0014_link_titles.sql` + `lib/links/title.ts` + `PATCH /api/links/[linkId]/title` (service-role con filtro `user_id`) + input «Nombre de esta propuesta» y edición inline en «Mis enlaces» | ✅ |
-| R2 | `linkId` 6 chars `[a-z0-9]`, canónico case-insensitive, colisiones con reintentos; URL `/v/{id}` canónica desde el origin del request | `lib/links/identity.ts` (`generateUniqueLinkId` inyectable) + `canonicalLinkUrl` | ✅ |
+| R2 | `linkId` 6 chars `[a-z0-9]`, canónico case-insensitive, colisiones con reintentos; URL `/v/{slug}/hecho-para-vos/{id}` canónica desde el origin del request (slug único del taller; legacy `/v/{id}` redirige) | `lib/links/identity.ts` (`generateUniqueLinkId` inyectable) + `lib/links/path.ts` + `canonicalLinkUrl` | ✅ |
 | R4 | Payload `schemaVersion 2` por variante: label ≤40 truncado elegante, escala %⇒fracción 0–1.10 (3 dec), rotación módulo 360°, espejo; legacy inline ⇒ renderiza 1:1 | `lib/links/payload.ts` + `buildPublicView` (`view-shape.ts`) re-arbitra TODOS los contratos server-side al leer el jsonb (23 tests core + 10 de visor) | ✅ |
 | R3 | Assets re-encodados ≤1024²/≤300 KB en URLs de larga vida (adiós al base64 de MB); original preservado; brand congelado POR VERSIÓN de link | textura: PNG escalera 1024/768/512 (alpha intacto) → `link-assets/{id}/` público + original ≤10 MB → `designs/{user}/{project}` privado + logo del taller copiado a `{id}/logo.png` (fallo ⇒ degrada a iniciales); `mateConfig` armado SERVER-SIDE desde `projects.state` (el cliente no manda config) | ✅ |
 | R5 | Vigencia 48 h + "por vencer" ≤6 h (badge ámbar + sugerir regenerar); prioridad aprobado>vencido>por_vencer>vigente; vencido ⇒ página amable (jamás redirect a otra versión) | `lib/links/states.ts` (`linkEditionState`/`editionBadgeText`) + aviso en el visor + `ExpiredNotice` en `/v` (marca del taller + CTA de contacto) | ✅ |
@@ -644,7 +644,7 @@ para Mercado Pago (`spec_pagos.md`).
 | Límite | **Tope PRO: 15 links activos** (vigentes esperando respuesta; una observación sola no libera el cupo). En 15/15 el modal bloquea el publish y el server responde `409 ACTIVE_LINKS_LIMIT`; el panel pide hasta 100 por proyecto y FREE no publica (402). El borrado propio o una decisión del cliente libera lugar | `lib/links/retention.ts` + `countActiveLinks` server-side en `POST/GET /api/links` + `DELETE /api/links/[linkId]` | ✅ |
 | §4 | Modal de generación: URL + `[Copiar Enlace]` + `[Enviar por WhatsApp]` con mensaje EXACTO de la spec; panel de versiones con estado vigente/por vencer/vencido/aprobado, fechas, regeneración y **borrado de una versión propia** | `link-modal.tsx` — share via `whatsappShareHref` a `wa.me/?text=` SIN destinatario (selector de contactos; el E.164 del Perfil es el destino de la aprobación, no del envío) + badges del panel + `DELETE /api/links/{id}` (service-role: ownership, `link_approvals` por cascade y limpieza de `link-assets/{id}`) | ✅ |
 | §4 | Modo Cliente: top bar glassmorphism (logo+nombre+“Vista Previa Oficial”), giro 0.5 RPM pausable por el dedo (reanuda al soltar), crossfade ≤300 ms sin resetear cámara/giro, chips A/B/C solo si el payload legacy trae varias + acordeón Modelo/Virola (mm)/Cuerpo — JAMÁS margen/medidas técnicas/marca de agua | `client-viewer.tsx` + `viewer-scene.tsx` (misma librería 3D del editor — lathe/PBR/compositor/cámara por silueta — parameterizada por payload; fade por capas de la MISMA textura) | ✅ |
-| §6 | Páginas amables del visor: inexistente/vencido/no disponible; variante con asset caído queda deshabilitada y las demás siguen operando | `app/v/[linkId]/page.tsx` (service-role, `expires_at` ANTES de servir contenido) + `not-found.tsx` propio del segmento + gating de assets en el visor | ✅ |
+| §6 | Páginas amables del visor: inexistente/vencido/no disponible; variante con asset caído queda deshabilitada y las demás siguen operando | `app/v/[slug]/hecho-para-vos/[linkId]/page.tsx` (service-role, `expires_at` ANTES de servir contenido) + `app/v/[slug]/page.tsx` (redirect legacy) + `not-found.tsx` propio del segmento + gating de assets en el visor | ✅ |
 | Passthrough | La Ficha técnica imprime `Enlace comercial {linkId}` del enlace VIGENTE (hueco dejado en pos 9) | la shell consulta `GET /api/links` al abrir `#quoteModal` y estampa `captureFichaSnapshot.linkId` | ✅ |
 
 Desviaciones documentadas (todas MÁS estrictas que la spec): lectura del link con **service-role**

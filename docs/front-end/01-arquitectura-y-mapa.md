@@ -18,7 +18,7 @@ La superficie se divide en cinco experiencias:
 | Editor | `/editor` | Taller con sesión | Protegida |
 | Mis enlaces | `/enlaces` | Taller con sesión | Protegida |
 | Perfil y suscripción | `/perfil` | Taller con sesión | Protegida |
-| Visor del cliente | `/v/[linkId]` | Cliente final | Pública |
+| Visor del cliente | `/v/[slug]/hecho-para-vos/[linkId]` | Cliente final | Pública |
 
 A ellas se suman las páginas legales públicas (`/terminos`, `/privacidad`, `/arrepentimiento`, `/baja`, `/baja/confirmar`), la pantalla de configuración faltante (`/setup`) y las rutas de API que sostienen los flujos.
 
@@ -64,8 +64,9 @@ No hay fuentes web cargadas: `--font-sans` apunta a `Inter` y `--font-display` a
 | `/editor` | `app/(editor)/editor/page.tsx` | Protegida | Experiencia principal de diseño 3D, guardado, exportación y publicación. |
 | `/enlaces` | `app/enlaces/page.tsx` | Protegida | Listado, filtros, versiones, respuestas y acciones sobre enlaces. |
 | `/perfil` | `app/perfil/page.tsx` | Protegida | Marca del taller, datos de contacto, logo, suscripción y baja. |
-| `/v/[linkId]` | `app/v/[linkId]/page.tsx` | Pública | Visor de la propuesta para el cliente final. |
-| `/v/[linkId]` (no encontrado) | `app/v/[linkId]/not-found.tsx` | Pública | Mensaje amable para enlaces inexistentes o con id inválido. Los vencidos y los errores de lectura tienen pantallas propias dentro de la misma ruta. |
+| `/v/[slug]/hecho-para-vos/[linkId]` | `app/v/[slug]/hecho-para-vos/[linkId]/page.tsx` | Pública | Visor de la propuesta para el cliente final; el slug del taller se valida contra el vigente y se redirige al canónico. |
+| `/v/[slug]` | `app/v/[slug]/page.tsx` | Pública | Compatibilidad: resuelve el linkId viejo y redirige a `/v/{slug}/hecho-para-vos/{id}`. |
+| Visor no encontrado | `app/v/[slug]/not-found.tsx` | Pública | Mensaje amable para enlaces inexistentes o con id inválido. Los vencidos y los errores de lectura tienen pantallas propias dentro de la ruta. |
 | `/setup` | `app/setup/page.tsx` | Pública | Diagnóstico de configuración faltante. En producción muestra un mensaje amable. |
 | `/terminos` | `app/(legal)/terminos/page.tsx` | Pública | Términos y Condiciones. |
 | `/privacidad` | `app/(legal)/privacidad/page.tsx` | Pública | Política de Privacidad y formulario de derechos. |
@@ -83,7 +84,7 @@ El middleware (`lib/supabase/middleware.ts`) aplica este orden:
 2. **Variables de entorno faltantes:** todo redirige a `/setup`, salvo `/setup`.
 3. **Sin sesión en ruta protegida:** `/editor`, `/perfil` y `/enlaces` redirigen a `/auth`.
 4. **Con sesión en `/auth`:** redirige a `/editor`.
-5. `/v/[linkId]` y las páginas legales son públicas de forma deliberada.
+5. `/v/[slug]/hecho-para-vos/[linkId]` (y la redirección legacy `/v/[slug]`) y las páginas legales son públicas de forma deliberada.
 
 ### 3.3 Parámetros del editor
 

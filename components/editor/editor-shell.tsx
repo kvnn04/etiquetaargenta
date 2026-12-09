@@ -77,6 +77,8 @@ export interface ShellProfile {
   baseName: string;
   /** Nombre comercial definido en el Perfil (posición 2). */
   brandName: string | null;
+  /** Slug único del nombre comercial para la URL pública (sin fila ⇒ `taller`). */
+  workshopSlug: string;
   plan: Plan;
   graceExpiresAt: string | null;
   /** URL firmada del thumb del logo (solo para el header del propio taller). */
@@ -988,6 +990,7 @@ export default function EditorShell({
         profile={{
           brandName: profile.brandName,
           baseName: profile.baseName,
+          workshopSlug: profile.workshopSlug,
           logoThumbUrl: profile.logoThumbUrl ?? null,
           whatsappE164: profile.whatsappE164,
           instagramHandle: profile.instagramHandle,
@@ -1011,6 +1014,7 @@ export default function EditorShell({
         projectId={projectId}
         projectTitle={projectTitle}
         designAsset={designAsset}
+        workshopSlug={profile.workshopSlug}
         onPaywallRequest={() => setPaywallOpen(true)}
         onPublishConfirm={(check, ctas) => askOverflowConfirm(check, ctas)}
       />

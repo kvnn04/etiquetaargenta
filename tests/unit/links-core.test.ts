@@ -1,7 +1,7 @@
 /* ============================================================================
  * TESTS POSICIÓN 10A — NÚCLEO DE LINKS (ÚNICA FUENTE:
  * spec_ficha_comercial_interactiva_shareable_link.md):
- * R2 (linkId 6 chars [a-z0-9] + URL canónica `/v/`), R4 (payload
+ * R2 (linkId 6 chars [a-z0-9] + URL canónica `/v/{slug}/hecho-para-vos/{id}`), R4 (payload
  * schemaVersion 2: fracción 0–1.10 / grados módulo 360 / labels ≤40),
  * R5 (vigencia 48 h + por-vencer ≤6 h) y R8 (mensaje wa.me pre-armado).
  * Módulos PUROS: el `rand` y el `isTaken` se inyectan (sin DB, sin envs).
@@ -111,10 +111,13 @@ describe('R2 — linkId: alfabeto [a-z0-9], 6 chars, reintentos', () => {
 });
 
 describe('R2 — canonicalizeLinkId: consultas sin distinción de mayúsculas', () => {
-  it('acepta mayúsculas y trozos pegados de URL (`/v/3A8F9B`)', () => {
+  it('acepta mayúsculas y trozos pegados de URL (`/v/3A8F9B` y la ruta nueva)', () => {
     expect(canonicalizeLinkId('3A8F9B')).toBe('3a8f9b');
     expect(canonicalizeLinkId('  https://simulador.com/v/3A8F9B?utm=x ')).toBe('3a8f9b');
     expect(canonicalizeLinkId('/v/abcdef')).toBe('abcdef');
+    expect(
+      canonicalizeLinkId('https://simulador.com/v/khantani/hecho-para-vos/3A8F9B?utm=x'),
+    ).toBe('3a8f9b');
   });
 
   it('rechaza basura: corto, largo, alfabeto raro, no-string, vacío', () => {
@@ -312,9 +315,16 @@ describe('R5 — vigencia: 48 h exactas con umbral por-venir de 6 h', () => {
 });
 
 describe('R2/R8 — URL canónica + cierre por WhatsApp', () => {
-  it('URL canónica `{origin}/v/{id}` normalizada (2 inclusive)', () => {
-    expect(canonicalLinkUrl('3A8F9B', 'https://simulador.com')).toBe('https://simulador.com/v/3a8f9b');
-    expect(canonicalLinkUrl('3a8f9b', 'https://simulador.com/')).toBe('https://simulador.com/v/3a8f9b');
+  it('URL canónica `{origin}/v/{slug}/hecho-para-vos/{id}` normalizada', () => {
+    expect(canonicalLinkUrl('3A8F9B', 'https://simulador.com')).toBe(
+      'https://simulador.com/v/taller/hecho-para-vos/3a8f9b',
+    );
+    expect(canonicalLinkUrl('3a8f9b', 'https://simulador.com/')).toBe(
+      'https://simulador.com/v/taller/hecho-para-vos/3a8f9b',
+    );
+    expect(canonicalLinkUrl('3a8f9b', 'https://simulador.com', 'Khan-Tani')).toBe(
+      'https://simulador.com/v/khan-tani/hecho-para-vos/3a8f9b',
+    );
   });
 
   it('texto pre-armado EXACTO de la spec §4 + aviso de 48 h', () => {

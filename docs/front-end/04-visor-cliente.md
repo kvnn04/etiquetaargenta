@@ -1,7 +1,7 @@
 # Visor del cliente
 
-**Ruta:** `/v/[linkId]`  
-**Componentes:** `app/v/[linkId]/page.tsx`, `app/v/[linkId]/not-found.tsx`, `components/links/client-viewer.tsx`, `components/links/viewer-scene.tsx`  
+**Ruta:** `/v/[slug]/hecho-para-vos/[linkId]` (los links viejos `/v/[linkId]` redirigen)  
+**Componentes:** `app/v/[slug]/hecho-para-vos/[linkId]/page.tsx`, `app/v/[slug]/page.tsx` (legacy), `app/v/[slug]/not-found.tsx`, `components/links/client-viewer.tsx`, `components/links/viewer-scene.tsx`  
 **Estado del código:** `main` @ `f8435ba` (04-dic-2026) · **Auditoría:** 05-dic-2026
 
 ---
@@ -312,8 +312,9 @@ El visor **no muestra**:
 
 | Función | Archivo |
 | --- | --- |
-| Página pública | `app/v/[linkId]/page.tsx` |
-| No encontrado | `app/v/[linkId]/not-found.tsx` |
+| Página pública | `app/v/[slug]/hecho-para-vos/[linkId]/page.tsx` |
+| Redirección legacy `/v/{id}` | `app/v/[slug]/page.tsx` |
+| No encontrado | `app/v/[slug]/not-found.tsx` |
 | Visor cliente | `components/links/client-viewer.tsx` |
 | Escena 3D | `components/links/viewer-scene.tsx` |
 | Normalización del payload | `lib/links/view-shape.ts` |

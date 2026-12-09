@@ -15,6 +15,8 @@ export interface UserRecord {
   plan: Plan | string | null;
   grace_expires_at: string | null;
   brand_name: string | null;
+  /** Slug único del nombre comercial (migración 0015); sin fila/slug ⇒ `taller`. */
+  workshop_slug: string | null;
   logo_url: string | null;
   logo_thumb_url: string | null;
   whatsapp_e164: string | null;

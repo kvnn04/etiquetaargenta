@@ -9,6 +9,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildPublicView, type PublicLinkView } from '@/lib/links/view-shape';
 import { isLegacyPayload, type LinkPayload } from '@/lib/links/payload';
+import { workshopSlugOrFallback } from '@/lib/links/path';
 
 export interface PublicLinkRow {
   link_id: string;
@@ -18,12 +19,39 @@ export interface PublicLinkRow {
 }
 
 export type LoadPublicLinkResult =
-  | { ok: true; link: PublicLinkRow; view: PublicLinkView }
+  | {
+      ok: true;
+      link: PublicLinkRow;
+      view: PublicLinkView;
+      /** Slug vigente del taller (la URL puede haber cambiado desde el publish). */
+      workshopSlug: string;
+    }
   | {
       ok: false;
       status: 404 | 410 | 503;
       error: 'NOT_FOUND' | 'LINK_EXPIRED' | 'LINK_UNAVAILABLE';
     };
+
+/**
+ * Slug público vigente del taller. Fail-soft: si la columna todavía no existe
+ * (migración 0015 pendiente) o la lectura falla, cae a `taller` — el link
+ * sigue resolviendo por linkId.
+ */
+export async function loadWorkshopSlug(
+  service: SupabaseClient,
+  userId: string,
+): Promise<string> {
+  const { data, error } = await service
+    .from('users')
+    .select('workshop_slug')
+    .eq('id', userId)
+    .maybeSingle<{ workshop_slug: string | null }>();
+  if (error) {
+    console.error('[link workshop slug]:', error.message);
+    return workshopSlugOrFallback(null);
+  }
+  return workshopSlugOrFallback(data?.workshop_slug);
+}
 
 /**
  * Lee una versión por linkId y valida existencia/vigencia. La página y las
@@ -52,7 +80,13 @@ export async function loadPublicLink(
     return { ok: false, status: 410, error: 'LINK_EXPIRED' };
   }
 
-  return { ok: true, link: link.data, view: buildPublicView(link.data.payload) };
+  const workshopSlug = await loadWorkshopSlug(service, link.data.user_id);
+  return {
+    ok: true,
+    link: link.data,
+    view: buildPublicView(link.data.payload),
+    workshopSlug,
+  };
 }
 
 /**

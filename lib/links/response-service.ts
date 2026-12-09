@@ -224,7 +224,7 @@ export async function registerDecision(
     return fail(503, 'UNAVAILABLE');
   }
 
-  const url = canonicalLinkUrl(input.linkId, input.origin);
+  const url = canonicalLinkUrl(input.linkId, input.origin, loaded.workshopSlug);
   const label = variantLabelOf(loaded.link, input.variantId);
   let whatsappHref: string | null = null;
   let emailSent: boolean | undefined;
@@ -360,7 +360,7 @@ export async function registerObservation(
     return fail(503, 'UNAVAILABLE');
   }
 
-  const url = canonicalLinkUrl(input.linkId, input.origin);
+  const url = canonicalLinkUrl(input.linkId, input.origin, loaded.workshopSlug);
   let whatsappHref: string | null = null;
   let emailSent: boolean | undefined;
   let emailError: string | null = null;

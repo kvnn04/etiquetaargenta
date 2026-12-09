@@ -79,7 +79,7 @@ Cada versión se muestra como una tarjeta `rounded-xl border-line bg-panel p-4`.
 | --- | --- |
 | Badge de estado | Rechazado, Aprobado Opción X, Vencido, Por vencer o Vigente |
 | Título | Nombre propio de la versión; editable inline |
-| Enlace | `/v/{linkId}` en mono, abre el visor en otra pestaña |
+| Enlace | `/v/{slug}/hecho-para-vos/{linkId}` en mono, abre el visor en otra pestaña |
 | Versión | `vN` |
 | Modelo | Etiqueta legible del producto congelado |
 | Variante | Label publicado |
@@ -124,7 +124,7 @@ Una observación sola no libera cupo ni renueva la vigencia. Aprobar o rechazar 
 | Acción | Comportamiento | Restricción |
 | --- | --- | --- |
 | Copiar | Copia la URL canónica; check verde durante 1,8 s | Deshabilitada si venció o el proyecto está archivado |
-| Abrir visor | Abre `/v/{linkId}` en otra pestaña | Siempre disponible; un vencido muestra su aviso |
+| Abrir visor | Abre `/v/{slug}/hecho-para-vos/{linkId}` en otra pestaña | Siempre disponible; un vencido muestra su aviso |
 | WhatsApp | Abre `wa.me/?text=` con el mensaje pre-armado y el título | Deshabilitada si venció o está archivado |
 | Abrir proyecto | Va a `/editor?project={projectId}` | Siempre disponible; un archivado muestra su aviso |
 | Eliminar | Confirmación inline | Siempre disponible |
@@ -144,7 +144,7 @@ Si existe, se despliega en un `<details>`:
 
 Confirmación inline:
 
-> “¿Eliminar /v/{linkId} y sus respuestas?”
+> “¿Eliminar /v/{slug}/hecho-para-vos/{linkId} y sus respuestas?”
 >
 > “Sí, eliminar” / “Cancelar”
 
@@ -212,7 +212,7 @@ WhatsApp abre el selector de contactos (`wa.me/?text=`), sin destinatario. El n�
 
 Cada versión muestra:
 
-- Número, título, `/v/{id}`.
+- Número, título, `/v/{slug}/hecho-para-vos/{id}`.
 - Badge de estado y chip “CON OBSERVACIÓN”.
 - Vencimiento y tiempo restante.
 - Aprobaciones legacy (`N ✓`).

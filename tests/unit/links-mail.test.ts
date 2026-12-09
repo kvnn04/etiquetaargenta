@@ -37,6 +37,24 @@ describe('R14.5 — email de RECHAZO', () => {
     expect(mail.html).toContain('no incluye datos de contacto del cliente');
   });
 
+  it('nombra el path nuevo completo en el asunto y el cuerpo', () => {
+    const mail = mailDecisionCliente({
+      to: 'taller@example.com',
+      linkId: '3a8f9b',
+      linkUrl: 'https://simulador.com/v/khantani/hecho-para-vos/3a8f9b',
+      workshopName: 'Khan Tani',
+      variantLabel: 'Opción A',
+      observation: 'Motivo',
+      observedAtMs: T0,
+      observationChannel: 'email',
+      decisionChannel: 'whatsapp',
+    });
+    expect(mail.subject).toBe(
+      'Tu cliente rechazó la propuesta /v/khantani/hecho-para-vos/3a8f9b — Khan Tani',
+    );
+    expect(mail.html).toContain('/v/khantani/hecho-para-vos/3a8f9b');
+  });
+
   it('escapa HTML del taller y del motivo (XSS)', () => {
     const mail = mailDecisionCliente({
       to: 'taller@example.com',
