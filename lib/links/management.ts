@@ -6,8 +6,9 @@
  * `links` + `projects` + respuestas con la sesión del dueño.
  *
  * Reglas:
- *   · El estado visible reutiliza `linkEditionState` (R5/R14.10): rechazado >
- *     aprobado > vencido > por vencer > vigente.
+ *   · El estado visible reutiliza `linkEditionState` (R5/R14.10): aprobado >
+ *     por vencer > vigente. Los vencidos sin aprobación se borran (o se
+ *     ocultan como fallback) y no tienen filtro propio.
  *   · La búsqueda es tolerante a mayúsculas/espacios y cubre linkId, proyecto,
  *     modelo, variante, decisión, observación y fechas.
  *   · El orden por defecto es el más reciente primero.
@@ -51,9 +52,7 @@ export type LinkManagementFilter =
   | 'todos'
   | 'vigente'
   | 'por_vencer'
-  | 'vencido'
   | 'aprobado'
-  | 'rechazado'
   | 'observacion';
 
 export type LinkManagementSort = 'recientes' | 'vence_pronto' | 'proyecto';
@@ -120,6 +119,19 @@ export function linkShareable(
   nowMs: number,
 ): boolean {
   return !row.editableArchived && !linkExpired(row, nowMs);
+}
+
+/**
+ * ¿El link debe borrarse? Solo los vencidos SIN aprobación. Los aprobados
+ * (incluida la aprobación legacy) quedan como historial en «Mis enlaces».
+ */
+export function linkShouldBeDeleted(
+  row: Pick<LinkManagementRow, 'expiresAt' | 'decision' | 'approvalsCount'>,
+  nowMs: number,
+): boolean {
+  const approved =
+    row.decision === 'approved' || (row.decision == null && row.approvalsCount > 0);
+  return !approved && linkExpired(row, nowMs);
 }
 
 /** ¿La fila entra con la búsqueda y el filtro actuales? */

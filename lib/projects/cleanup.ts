@@ -24,6 +24,7 @@ import {
 
 interface ProjectRow {
   id: string;
+  backup_until: string | null;
 }
 
 interface LinkRow {
@@ -94,17 +95,34 @@ export async function cleanupExpiredProjectBackups(
 ): Promise<number> {
   const projects = await service
     .from('projects')
-    .select('id')
+    .select('id, backup_until')
     .eq('user_id', userId)
     .is('editable_cleared_at', null)
     .not('state', 'is', null)
     .limit(200);
 
+  let projectRows: ProjectRow[];
   if (projects.error) {
-    console.error('[projects cleanup read]:', projects.error.message);
-    return 0;
+    /* Compatibilidad pre-0017: sin `backup_until`, la ventana se calcula solo
+     * desde los links (comportamiento anterior a la limpieza de vencidos). */
+    const legacy = await service
+      .from('projects')
+      .select('id')
+      .eq('user_id', userId)
+      .is('editable_cleared_at', null)
+      .not('state', 'is', null)
+      .limit(200);
+    if (legacy.error) {
+      console.error('[projects cleanup read]:', legacy.error.message);
+      return 0;
+    }
+    projectRows = ((legacy.data ?? []) as Array<{ id: string }>).map((row) => ({
+      id: row.id,
+      backup_until: null,
+    }));
+  } else {
+    projectRows = (projects.data ?? []) as ProjectRow[];
   }
-  const projectRows = (projects.data ?? []) as ProjectRow[];
   if (projectRows.length === 0) return 0;
 
   const projectIds = projectRows.map((row) => row.id);
@@ -119,20 +137,21 @@ export async function cleanupExpiredProjectBackups(
     return 0; // fail-soft: sin links no se puede calcular la ventana
   }
   const linkRows = (links.data ?? []) as LinkRow[];
-  if (linkRows.length === 0) return 0; // borradores sin publicar: no se tocan
-
   const linkIds = linkRows.map((row) => row.link_id);
-  const [responses, approvals] = await Promise.all([
-    service
-      .from('link_responses')
-      .select('link_id, decision, decided_at')
-      .in('link_id', linkIds),
-    service
-      .from('link_approvals')
-      .select('link_id, approved_at')
-      .in('link_id', linkIds)
-      .order('approved_at', { ascending: false }),
-  ]);
+
+  const responses = linkIds.length
+    ? await service
+        .from('link_responses')
+        .select('link_id, decision, decided_at')
+        .in('link_id', linkIds)
+    : { data: [] as ResponseRow[], error: null };
+  const approvals = linkIds.length
+    ? await service
+        .from('link_approvals')
+        .select('link_id, approved_at')
+        .in('link_id', linkIds)
+        .order('approved_at', { ascending: false })
+    : { data: [] as ApprovalRow[], error: null };
 
   if (responses.error || approvals.error) {
     console.error(
@@ -175,8 +194,10 @@ export async function cleanupExpiredProjectBackups(
 
   let cleared = 0;
   for (const project of projectRows) {
-    const deadline = projectBackupDeadlineMs(linksByProject.get(project.id) ?? []);
-    if (deadline === null || nowMs < deadline) continue;
+    const computed = projectBackupDeadlineMs(linksByProject.get(project.id) ?? []);
+    const stored = ms(project.backup_until);
+    const deadline = Math.max(computed ?? 0, stored ?? 0);
+    if (deadline === 0 || nowMs < deadline) continue;
 
     /* Update condicionado: si otra pestaña ya limpió, no se pisa nada. */
     const updated = await service

@@ -228,8 +228,8 @@ describe('R14.10 — badge del panel: rechazo gana y no se pierde al vencer', ()
   });
 
   it('texto RECHAZADO sin opción', () => {
-    expect(editionBadgeText('rechazado', 'A')).toBe('RECHAZADO');
-    expect(editionBadgeText('rechazado', null)).toBe('RECHAZADO');
+    expect(editionBadgeText('rechazado')).toBe('RECHAZADO');
+    expect(editionBadgeText('aprobado')).toBe('APROBADO');
   });
 });
 

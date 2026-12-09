@@ -6,6 +6,7 @@ import {
   linkManagementMatches,
   linkManagementState,
   linkShareable,
+  linkShouldBeDeleted,
   type LinkManagementRow,
 } from '@/lib/links/management';
 
@@ -157,6 +158,53 @@ describe('linkShareable (vigente y con respaldo editable)', () => {
   });
 });
 
+describe('linkShouldBeDeleted (solo vencidos sin aprobación)', () => {
+  it('vencido sin decisión se borra, incluso con comentario', () => {
+    expect(
+      linkShouldBeDeleted(
+        { expiresAt: new Date(NOW - 1).toISOString(), decision: null, approvalsCount: 0 },
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      linkShouldBeDeleted(
+        {
+          expiresAt: new Date(NOW - 1).toISOString(),
+          decision: null,
+          approvalsCount: 0,
+          observation: 'Cambiar el color',
+        } as LinkManagementRow,
+        NOW,
+      ),
+    ).toBe(true);
+  });
+
+  it('aprobado (nuevo o legacy) se conserva; vigente no se toca', () => {
+    expect(
+      linkShouldBeDeleted(
+        {
+          expiresAt: new Date(NOW - 1).toISOString(),
+          decision: 'approved',
+          approvalsCount: 1,
+        },
+        NOW,
+      ),
+    ).toBe(false);
+    expect(
+      linkShouldBeDeleted(
+        { expiresAt: new Date(NOW - 1).toISOString(), decision: null, approvalsCount: 1 },
+        NOW,
+      ),
+    ).toBe(false);
+    expect(
+      linkShouldBeDeleted(
+        { expiresAt: new Date(NOW + DAY).toISOString(), decision: null, approvalsCount: 0 },
+        NOW,
+      ),
+    ).toBe(false);
+  });
+});
+
 describe('linkManagementMatches (búsqueda + filtros)', () => {
   const base = row();
 
@@ -203,9 +251,16 @@ describe('linkManagementMatches (búsqueda + filtros)', () => {
 
   it('el filtro por estado respeta la prioridad y descarta el resto', () => {
     const expired = row({ expiresAt: new Date(NOW - DAY).toISOString() });
+    const approved = row({
+      expiresAt: new Date(NOW - DAY).toISOString(),
+      decision: 'approved',
+      approvalsCount: 1,
+    });
     expect(linkManagementMatches(base, { query: '', filter: 'vigente', nowMs: NOW })).toBe(true);
     expect(linkManagementMatches(expired, { query: '', filter: 'vigente', nowMs: NOW })).toBe(false);
-    expect(linkManagementMatches(expired, { query: '', filter: 'vencido', nowMs: NOW })).toBe(true);
+    expect(linkManagementMatches(approved, { query: '', filter: 'aprobado', nowMs: NOW })).toBe(
+      true,
+    );
   });
 
   it('el filtro "observacion" solo muestra filas con texto', () => {

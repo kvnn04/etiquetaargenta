@@ -8,10 +8,9 @@ import type { Plan } from '@/lib/permissions';
 import type { LinkManagementRow } from '@/lib/links/management';
 import { normalizeLinkTitle } from '@/lib/links/title';
 import { workshopSlugOrFallback } from '@/lib/links/path';
-import {
-  projectBackupDeadlineMs,
-  type LinkRetentionInput,
-} from '@/lib/links/retention';
+import { projectBackupDeadlineMs, type LinkRetentionInput } from '@/lib/links/retention';
+import { cleanupExpiredLinks } from '@/lib/links/cleanup';
+import { linkShouldBeDeleted } from '@/lib/links/management';
 import { cleanupExpiredProjectBackups } from '@/lib/projects/cleanup';
 import {
   toPublicLinkResponse,
@@ -42,6 +41,11 @@ interface ProjectRow {
   id: string;
   title: string;
   editable_cleared_at: string | null;
+}
+
+interface ProjectBackupRow {
+  id: string;
+  backup_until: string | null;
 }
 
 interface ApprovalRow {
@@ -83,10 +87,12 @@ export default async function LinksPage() {
     (headerRow?.logo_thumb_url as string | null) ?? null,
   );
 
-  /* Retención perezosa: antes de listar, limpia los respaldos editables cuya
-   * ventana terminó (48 h / 15 días / 7 días). Fail-soft: el listado sigue. */
+  /* Limpieza perezosa de links vencidos sin aprobación y de respaldos
+   * editables cuya ventana terminó. Fail-soft: el listado sigue. */
+  const nowMs = Date.now();
   try {
-    await cleanupExpiredProjectBackups(service, user.id);
+    await cleanupExpiredLinks(service, user.id, nowMs);
+    await cleanupExpiredProjectBackups(service, user.id, nowMs);
   } catch (e) {
     console.error('[enlaces cleanup]:', e instanceof Error ? e.message : e);
   }
@@ -107,35 +113,48 @@ export default async function LinksPage() {
   const linkIds = links.map((link) => link.link_id);
   const projectIds = Array.from(new Set(links.map((link) => link.project_id)));
 
-  const [projectsResult, approvalsResult, responsesResult] = await Promise.all([
-    projectIds.length
-      ? service
-          .from('projects')
-          .select('id, title, editable_cleared_at')
-          .eq('user_id', user.id)
-          .in('id', projectIds)
-      : Promise.resolve({ data: [] as ProjectRow[], error: null }),
-    linkIds.length
-      ? service
-          .from('link_approvals')
-          .select('link_id, variant_id, approved_at')
-          .in('link_id', linkIds)
-          .order('approved_at', { ascending: false })
-          .limit(5000)
-      : Promise.resolve({ data: [] as ApprovalRow[], error: null }),
-    linkIds.length
-      ? service
-          .from('link_responses')
-          .select(
-            'link_id, decision, decision_variant_id, decided_at, decision_channel, decision_email_sent_at, decision_email_error, observation, observed_at, observation_channel, observation_email_sent_at, observation_email_error',
-          )
-          .in('link_id', linkIds)
-      : Promise.resolve({ data: [] as LinkResponseRow[], error: null }),
-  ]);
+  const [projectsResult, backupUntilResult, approvalsResult, responsesResult] =
+    await Promise.all([
+      projectIds.length
+        ? service
+            .from('projects')
+            .select('id, title, editable_cleared_at')
+            .eq('user_id', user.id)
+            .in('id', projectIds)
+        : Promise.resolve({ data: [] as ProjectRow[], error: null }),
+      projectIds.length
+        ? service
+            .from('projects')
+            .select('id, backup_until')
+            .eq('user_id', user.id)
+            .in('id', projectIds)
+        : Promise.resolve({ data: [] as ProjectBackupRow[], error: null }),
+      linkIds.length
+        ? service
+            .from('link_approvals')
+            .select('link_id, variant_id, approved_at')
+            .in('link_id', linkIds)
+            .order('approved_at', { ascending: false })
+            .limit(5000)
+        : Promise.resolve({ data: [] as ApprovalRow[], error: null }),
+      linkIds.length
+        ? service
+            .from('link_responses')
+            .select(
+              'link_id, decision, decision_variant_id, decided_at, decision_channel, decision_email_sent_at, decision_email_error, observation, observed_at, observation_channel, observation_email_sent_at, observation_email_error',
+            )
+            .in('link_id', linkIds)
+        : Promise.resolve({ data: [] as LinkResponseRow[], error: null }),
+    ]);
 
   if (projectsResult.error) {
     console.error('[enlaces projects]:', projectsResult.error.message);
     loadError = true;
+  }
+  /* `backup_until` llega con 0017; si aún no está aplicada, el respaldo se
+   * calcula solo desde los links y el listado no se degrada. */
+  if (backupUntilResult.error) {
+    console.error('[enlaces backup_until]:', backupUntilResult.error.message);
   }
   if (approvalsResult.error) {
     // Fail-soft: el badge legacy cae a "sin aprobaciones", igual que el modal.
@@ -155,6 +174,12 @@ export default async function LinksPage() {
       .filter((project) => project.editable_cleared_at !== null)
       .map((project) => project.id),
   );
+  const storedBackupByProject = new Map<string, string>();
+  for (const project of (backupUntilResult.data ?? []) as ProjectBackupRow[]) {
+    if (project.backup_until) {
+      storedBackupByProject.set(project.id, project.backup_until);
+    }
+  }
 
   const approvalByLink = new Map<
     string,
@@ -178,6 +203,24 @@ export default async function LinksPage() {
   for (const response of (responsesResult.data ?? []) as LinkResponseRow[]) {
     if (response.link_id) responseByLink.set(response.link_id, response);
   }
+
+  /* Defensa extra: si la limpieza no pudo borrar un vencido sin aprobación,
+   * jamás se lista ni se muestra su aviso de vencimiento. */
+  const visibleLinks = links.filter((link) => {
+    const response = responseByLink.get(link.link_id);
+    const approvals = approvalByLink.get(link.link_id);
+    return !linkShouldBeDeleted(
+      {
+        expiresAt: link.expires_at,
+        decision:
+          response?.decision === 'approved' || response?.decision === 'rejected'
+            ? response.decision
+            : null,
+        approvalsCount: approvals?.count ?? 0,
+      },
+      nowMs,
+    );
+  });
 
   /* Respaldo editable del PROYECTO = máximo de sus links, cada uno con el tope
    * global de 15 días desde su creación (aprobado 15 desde la aprobación;
@@ -204,13 +247,19 @@ export default async function LinksPage() {
   }
   const backupUntilByProject = new Map<string, string>();
   for (const [projectId, projectLinks] of linksByProject) {
-    const deadline = projectBackupDeadlineMs(projectLinks);
-    if (deadline !== null) {
+    const stored = storedBackupByProject.get(projectId);
+    const storedBackup = stored ? Date.parse(stored) : 0;
+    const computedBackup = projectBackupDeadlineMs(projectLinks) ?? 0;
+    const deadline = Math.max(
+      Number.isFinite(storedBackup) ? storedBackup : 0,
+      computedBackup,
+    );
+    if (deadline > 0) {
       backupUntilByProject.set(projectId, new Date(deadline).toISOString());
     }
   }
 
-  const rows: LinkManagementRow[] = links.map((link) => {
+  const rows: LinkManagementRow[] = visibleLinks.map((link) => {
     const payload =
       link.payload !== null && typeof link.payload === 'object'
         ? (link.payload as {
@@ -260,15 +309,48 @@ export default async function LinksPage() {
     };
   });
 
+  /* Proyectos que siguen editables aunque su link temporal ya se borró. La
+   * única acción que sobrevive es abrirlos en el editor. */
+  const linkedProjectIds = new Set(rows.map((row) => row.projectId));
+  const editableProjectsResult = await service
+    .from('projects')
+    .select('id, title, backup_until')
+    .eq('user_id', user.id)
+    .is('editable_cleared_at', null)
+    .not('state', 'is', null)
+    .not('backup_until', 'is', null)
+    .gt('backup_until', new Date(nowMs).toISOString())
+    .order('backup_until', { ascending: true })
+    .limit(100);
+
+  if (editableProjectsResult.error) {
+    console.error('[enlaces editable projects]:', editableProjectsResult.error.message);
+  }
+
+  const editableProjects = (
+    (editableProjectsResult.data ?? []) as Array<{
+      id: string;
+      title: string;
+      backup_until: string | null;
+    }>
+  )
+    .filter((project) => !linkedProjectIds.has(project.id) && project.backup_until)
+    .map((project) => ({
+      projectId: project.id,
+      title: project.title,
+      backupUntil: project.backup_until as string,
+    }));
+
   return (
     <LinksManager
       rows={rows}
-      nowMs={Date.now()}
+      nowMs={nowMs}
       loadError={loadError}
       baseName={headerBaseName}
       logoThumbUrl={headerLogo}
       plan={headerPlan}
       workshopSlug={headerWorkshopSlug}
+      editableProjects={editableProjects}
     />
   );
 }

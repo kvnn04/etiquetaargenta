@@ -1,9 +1,23 @@
 # Spec — Ciclo de vida y estados de los enlaces
 
-**Versión:** 1.0 · **Fecha:** 04-dic-2026  
-**Ámbito:** comportamiento implementado en `main` (commit `5a56449`)  
-**Tipo:** spec técnica + operativa. Describe lo que el código hace hoy; no propone cambios.  
-**Fuentes de verdad:** `lib/links/*`, `lib/projects/cleanup.ts`, `app/api/links/*`, `app/enlaces/page.tsx`, `components/links/*`, `components/editor/editor-shell.tsx`, migraciones `0004`, `0010`, `0013` y `0014`.
+**Versión:** 1.1 · **Fecha:** 09-dic-2026
+
+**Ámbito:** comportamiento implementado en `main` (commit `011afdc`, actualización 09-dic-2026)
+
+**Tipo:** spec técnica + operativa. Describe lo que el código hace hoy; no propone cambios.
+
+**Fuentes de verdad:** `lib/links/*` (incl. `lib/links/cleanup.ts`), `lib/projects/cleanup.ts`, `app/api/links/*`, `app/enlaces/page.tsx`, `components/links/*`, `components/editor/editor-shell.tsx`, migraciones `0004`, `0010`, `0013`, `0014`, `0016` y `0017`.
+
+> **Actualización 09-dic-2026 — flujo simplificado.** El cliente solo puede
+> **aprobar** o **comentar**; rechazar quedó como compatibilidad legacy y no se
+> ofrece en la UI. El badge de un aprobado es **APROBADO** (sin «Opción X»). Un
+> link que vence **sin aprobación** se borra (fila + assets) en la limpieza
+> perezosa al abrir «Mis enlaces» o el editor: no queda fila VENCIDA ni aviso de
+> vencimiento en el panel. Los aprobados se conservan como historial. El respaldo
+> editable se ancla en `projects.backup_until` para sobrevivir al borrado del
+> último link y se ofrece **«Abrir proyecto en el editor»**. Las menciones a
+> rechazo/vencido en las tablas siguientes describen compatibilidad legacy o la
+> vista pública antes de que la limpieza borre el link.
 
 ---
 
@@ -12,14 +26,15 @@
 Un enlace tiene **dos relojes distintos** y no hay que mezclarlos:
 
 1. **Enlace público** (`/v/{taller}/hecho-para-vos/{linkId}`; el formato viejo `/v/{linkId}` redirige): es lo que ve el cliente. Los enlaces nuevos viven **48 h** desde la publicación. Los enlaces publicados antes del cambio de TTL conservan su fecha vieja (hasta **30 días**). Al vencer, el cliente ve una página amable de “propuesta finalizada”; el diseño ya no se muestra.
-2. **Respaldo editable del proyecto**: es la copia privada que permite abrir el proyecto en el editor, seguir editándolo y descargar la Ficha Técnica. Tiene un **tope global de 15 días desde la creación de cada enlace**. Dentro de ese tope: aprobado = 15 días desde la aprobación (en la práctica, el tope global lo recorta a creación + 15 días); rechazado o vencido = 7 días desde el rechazo/vencimiento; pendiente = 48 h + 7 días. Al limpiarse el respaldo **no se borra el enlace público**: el link sigue visible hasta su propia fecha de vencimiento.
+2. **Respaldo editable del proyecto**: es la copia privada que permite abrir el proyecto en el editor, seguir editándolo y descargar la Ficha Técnica. Tiene un **tope global de 15 días desde la creación de cada enlace**. Dentro de ese tope: aprobado = 15 días desde la aprobación (en la práctica, el tope global lo recorta a creación + 15 días); pendiente/con observación = 7 días desde el vencimiento. Al limpiarse el respaldo **no se borra el enlace público**: el link sigue visible hasta su propia fecha de vencimiento.
+3. **Link vencido sin aprobación**: se **borra** (fila + assets) en la limpieza perezosa al abrir «Mis enlaces» o el editor. No queda fila VENCIDA ni aviso en el panel. Los links **aprobados** que vencen se conservan como historial con badge **APROBADO**.
 
 Además:
 
-- La **decisión del cliente es única e inmutable**: aprobar o rechazar, una sola vez.
-- La **observación es única**: 1 a 280 code points, se puede enviar sola o antes/después de aprobar. Un rechazo consume la observación como motivo.
-- **Copiar/Compartir** solo se habilitan si el link está vivo **y** el proyecto no está archivado. Un link aprobado o rechazado se puede seguir compartiendo mientras no venza.
-- **Abrir vista del cliente** y **Abrir proyecto** siguen disponibles siempre; si el link venció o el proyecto se archivó, muestran el aviso correspondiente.
+- La **decisión del cliente es aprobar o comentar**, única e inmutable por link. El rechazo existe solo en el backend legacy.
+- La **observación/comentario es única**: 1 a 300 code points, se puede enviar sola o antes de aprobar.
+- **Copiar/Compartir** solo se habilitan si el link está vivo **y** el proyecto no está archivado. Un link aprobado vivo se puede seguir compartiendo.
+- **Abrir vista del cliente** solo se muestra mientras el link está vigente. **Abrir proyecto** sobrevive al borrado del link hasta el deadline del respaldo; si el proyecto se archivó, el editor muestra el aviso correspondiente.
 - **Eliminar enlace** está disponible siempre y borra también respuestas/aprobaciones y los assets públicos de esa versión.
 
 ---
@@ -58,8 +73,8 @@ Además:
 | **Enlace vivo / vigente** | `now < expires_at` y fecha parseable. |
 | **Enlace vencido** | `now >= expires_at`, o `expires_at` inválida (fail-closed). |
 | **Activo (tope PRO)** | Link vivo que todavía espera decisión del cliente. Una observación sola no lo libera. |
-| **Decisión** | `approved` o `rejected`, única e inmutable por link. |
-| **Observación** | Texto de 1 a 280 code points, único por link. Puede ser el motivo del rechazo. |
+| **Decisión** | `approved` o `rejected` (legacy); una sola vez por link. La UI nueva solo ofrece aprobar o comentar. |
+| **Observación / comentario** | Texto de 1 a 300 code points, único por link. En el rechazo legacy es el motivo. |
 | **Canal** | `email` (aviso al taller) o `whatsapp` (texto pre-armado). |
 | **Link legacy de vigencia** | Link creado antes de `950ee52`; conserva `expires_at` de hasta 30 días. |
 | **Payload legacy** | Payload `schemaVersion <= 1` con textura inline. Se sintetiza una variante `A`; no admite decisión nueva, solo observación. |
@@ -171,13 +186,13 @@ No hay `pg_cron` ni dominio garantizado. La limpieza es **perezosa**:
 
 | Prioridad | Estado | Condición |
 | :---: | :--- | :--- |
-| 1 | **RECHAZADO** | `decision = rejected` |
+| 1 | **RECHAZADO** (solo legacy) | `decision = rejected` |
 | 2 | **APROBADO** | `decision = approved` o aprobación legacy |
-| 3 | **VENCIDO** | sin decisión y `now >= expires_at` |
+| 3 | **VENCIDO** (solo lectura legacy) | sin decisión y `now >= expires_at` |
 | 4 | **POR VENCER** | sin decisión y faltan ≤6 h |
 | 5 | **VIGENTE** | sin decisión y faltan >6 h |
 
-Consecuencia importante: un link aprobado que ya venció **sigue mostrando APROBADO**, no VENCIDO. La fila igual muestra la fecha de vencimiento y, si corresponde, `(vencido)`.
+Consecuencia importante: un link aprobado que ya venció **sigue mostrando APROBADO**, no VENCIDO. Un link vencido **sin aprobación** no se lista: la limpieza perezosa lo borra y, como fallback, la página lo oculta aunque la limpieza falle.
 
 ### 5.2 Tabla de estados
 
@@ -185,9 +200,9 @@ Consecuencia importante: un link aprobado que ya venció **sigue mostrando APROB
 | :--- | :--- | :--- | :--- | :--- |
 | **Vigente** | Sin decisión, faltan >6 h | `VIGENTE` | Diseño + formularios de decisión/observación | Pendiente: `expires + 7d`, con tope de 15d |
 | **Por vencer** | Sin decisión, faltan ≤6 h | `POR VENCER` | Diseño + banner “Vence en X h” + formularios | Igual que vigente |
-| **Vencido** | Sin decisión, `now >= expires` | `VENCIDO` | Aviso de propuesta finalizada; sin diseño | `expires + 7d`, con tope de 15d |
-| **Aprobado** | `approved` o aprobación legacy | `APROBADO [Opción X]` | Diseño + confirmación “Aprobado”; sin formulario de decisión | `creación + 15d` (el tope recorta la aprobación + 15d) |
-| **Rechazado** | `rejected` | `RECHAZADO` | Diseño + confirmación “Rechazado”; sin formulario de decisión | `rechazo + 7d`, con tope de 15d |
+| **Vencido sin aprobación** | Sin decisión, `now >= expires` | No se lista: la limpieza borra fila + assets | Aviso de propuesta finalizada si se abre antes de la limpieza; sin diseño | `expires + 7d` mientras exista; al borrarse el link se conserva `projects.backup_until` |
+| **Aprobado** | `approved` o aprobación legacy | `APROBADO` (sin variante) | Diseño + confirmación “Aprobado”; sin formulario de decisión | `creación + 15d` (el tope recorta la aprobación + 15d) |
+| **Rechazado** (solo legacy) | `rejected` | `RECHAZADO` | Diseño + confirmación “Rechazado”; sin formulario de decisión | `rechazo + 7d`, con tope de 15d; al vencer se borra por no estar aprobado |
 | **Con observación** | `observation` no nula (ortogonal) | No cambia el badge; chip `CON OBSERVACIÓN` en el editor | Confirmación “Observación enviada” (no se repite si la decisión es rechazo); puede seguir sin decidir o ya decidido | No cambia el deadline |
 | **Proyecto archivado** | `editable_cleared_at` no nulo | El badge del link, pero la fila avisa “Respaldo editable eliminado” | Si el link sigue vivo, el diseño se ve igual | No hay respaldo |
 | **Link eliminado** | No existe la fila | No aparece en el panel | Página “No encontramos esta propuesta” | No aplica |
@@ -198,9 +213,9 @@ Consecuencia importante: un link aprobado que ya venció **sigue mostrando APROB
 
 Una observación puede coexistir con:
 
-- Vigente, por vencer o vencido.
-- Aprobado (observación antes o después de aprobar).
-- Rechazado (la observación es el motivo).
+- Vigente o por vencer.
+- Aprobado (observación antes de aprobar).
+- Rechazado legacy (la observación es el motivo).
 
 En «Mis enlaces», el filtro **Con observación** muestra cualquier fila con `observation`, sin importar su estado. En el editor, el chip `CON OBSERVACIÓN` se suma al badge de estado.
 
@@ -212,22 +227,19 @@ stateDiagram-v2
     Vigente --> PorVencer: faltan ≤ 6 h
     Vigente --> Aprobado: cliente aprueba
     PorVencer --> Aprobado: cliente aprueba
-    Vigente --> Rechazado: cliente rechaza
-    PorVencer --> Rechazado: cliente rechaza
-    Vigente --> Vencido: expires_at
-    PorVencer --> Vencido: expires_at
-    Aprobado --> AprobadoVencido: expires_at (badge sigue APROBADO)
-    Rechazado --> RechazadoVencido: expires_at (badge sigue RECHAZADO)
-    Vigente --> VigenteConObservacion: observación
-    PorVencer --> PorVencerConObservacion: observación
-    Aprobado --> AprobadoConObservacion: observación posterior
+    Vigente --> ConObservacion: cliente comenta (sigue sin decidir)
+    PorVencer --> ConObservacion: cliente comenta (sigue sin decidir)
+    ConObservacion --> Aprobado: cliente aprueba después
+    Vigente --> Eliminado: expires_at sin aprobación (limpieza)
+    PorVencer --> Eliminado: expires_at sin aprobación (limpieza)
+    ConObservacion --> Eliminado: expires_at sin aprobación (limpieza)
+    Aprobado --> AprobadoVencido: expires_at (badge sigue APROBADO, historial)
     Vigente --> Eliminado: eliminar
     Aprobado --> Eliminado: eliminar
-    Vencido --> Eliminado: eliminar
     AprobadoVencido --> Eliminado: eliminar
 ```
 
-> El diagrama muestra los estados visibles. “Con observación” es una bandera, no un estado excluyente. El archivado del proyecto es otra dimensión: puede ocurrir con el link vivo o vencido y no cambia el estado del link.
+> El diagrama muestra el flujo actual. El **rechazo** solo existe como compatibilidad legacy: si un link legacy rechazado vence, la limpieza lo borra (no está aprobado). “Con observación” es una bandera, no un estado excluyente. El archivado del proyecto es otra dimensión.
 
 ### 5.5 Transiciones y efectos
 
@@ -235,10 +247,9 @@ stateDiagram-v2
 | :--- | :--- | :--- | :--- |
 | — | Publicar | Vigente | Crea fila `links`, congela payload, sube assets, `expires_at = now + 48 h` |
 | Vigente / Por vencer | Cliente aprueba | Aprobado | Escribe `link_responses` + `link_approvals` legacy; no cambia `expires_at` |
-| Vigente / Por vencer | Cliente rechaza | Rechazado | Escribe decisión + observación obligatoria + canal; no cambia `expires_at` |
-| Vigente / Por vencer | Cliente observa | Igual + observación | Escribe solo la observación; no cambia `expires_at` |
-| Vigente / Por vencer | Llega `expires_at` | Vencido | La vista pública pasa a aviso; el panel muestra VENCIDO |
-| Aprobado / Rechazado | Llega `expires_at` | Aprobado/Rechazado vencido | El badge sigue siendo APROBADO/RECHAZADO; copiar/compartir se bloquea |
+| Vigente / Por vencer | Cliente comenta | Igual + observación | Escribe solo la observación; no cambia `expires_at`; puede aprobar después |
+| Vigente / Por vencer / Con observación | Llega `expires_at` sin aprobación | Eliminado | La limpieza perezosa borra la fila + `link-assets`; antes de borrar persiste `projects.backup_until` |
+| Aprobado | Llega `expires_at` | Aprobado vencido | El badge sigue siendo APROBADO; copiar/compartir se bloquea; queda como historial |
 | Cualquiera | Se limpia el respaldo | Proyecto archivado | `state = null`, `editable_cleared_at = now`, se borra el original; links y respuestas se conservan |
 | Cualquiera | Eliminar link | Eliminado | Borra fila, respuestas, aprobaciones y assets de la versión; el proyecto no se borra |
 | Cualquiera | Publicar otra versión | Nuevo link Vigente | El link anterior no cambia; se suma una versión nueva |
@@ -253,19 +264,19 @@ stateDiagram-v2
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Vigente | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Sí, si hay cupo |
 | Por vencer | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Sí, si hay cupo |
-| Vencido (sin decisión) | Sí, aviso | **No** | **No** | Sí, si hay respaldo | Sí | Sí, si hay respaldo; sin link activo | Sí | Sí, si hay cupo |
+| Vencido sin aprobación | No se lista (se borra) | **No** | **No** | Proyecto sigue editable hasta `backup_until` | — | — | — | Sí, si hay cupo |
 | Aprobado (vivo) | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Sí, si hay cupo |
-| Rechazado (vivo) | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Sí, si hay cupo |
-| Aprobado/Rechazado (vencido) | Sí, aviso | **No** | **No** | Sí, si hay respaldo | Sí | Sí, si hay respaldo; sin link activo | Sí | Sí, si hay cupo |
+| Rechazado legacy (vivo) | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Sí, si hay cupo |
+| Aprobado (vencido) | No (historial) | **No** | **No** | Sí, si hay respaldo | Sí | Sí, si hay respaldo; sin link activo | Sí | Sí, si hay cupo |
 | Proyecto archivado + link vivo | Sí, diseño | **No** | **No** | Sí, aviso de archivado | Sí | **No** (sin respaldo) | Sí | **No** sobre ese proyecto (`PROJECT_ARCHIVED`) |
 | Proyecto archivado + link vencido | Sí, aviso | **No** | **No** | Sí, aviso de archivado | Sí | **No** (sin respaldo) | Sí | **No** sobre ese proyecto |
 | Link eliminado | No, 404 | No | No | No | No | No | No | Depende del proyecto |
 
 Notas:
 
-- **Copiar/Compartir** usan `linkShareable`: link vivo **y** proyecto no archivado. No miran la decisión: un aprobado o rechazado vivo se sigue compartiendo (decisión del titular, 03-dic-2026).
-- **Abrir vista del cliente** nunca se deshabilita. Si el link venció, abre el aviso; si el proyecto está archivado pero el link vive, abre el diseño.
-- **Abrir proyecto** nunca se deshabilita. Si el proyecto está archivado, el editor abre en blanco (sin `projectId`), muestra el cartel y no carga el estado del proyecto archivado.
+- **Copiar/Compartir** usan `linkShareable`: link vivo **y** proyecto no archivado. No miran la decisión: un aprobado vivo se sigue compartiendo (decisión del titular, 03-dic-2026).
+- **Abrir vista del cliente** solo se muestra mientras el link está vivo. Un link aprobado vencido es historial y no ofrece abrir el visor.
+- **Abrir proyecto** sobrevive al borrado del link: si el proyecto conserva `state` y `backup_until` futuro, «Mis enlaces» muestra la sección **“Proyectos editables sin enlace activo”** con el botón **“Abrir proyecto en el editor”**.
 - **Editar título** sigue disponible incluso con el proyecto archivado: el título es parte del registro histórico.
 - **Ficha Técnica** solo se exporta desde el editor. Con el proyecto archivado no se carga su estado en el editor, así que no hay ficha de ese proyecto.
 - **Publicar nueva versión** requiere plan PRO o `pro_grace`, proyecto con `state`, y menos de 15 links activos. En un proyecto archivado, un `POST /api/links` directo con su `projectId` responde `409 PROJECT_ARCHIVED`; desde el editor no hay `projectId` cargado para publicar sobre él.
@@ -273,13 +284,14 @@ Notas:
 
 ### 6.2 Acciones del cliente
 
-| Estado | Ver diseño | Aprobar / Rechazar | Observar | WhatsApp |
-| :--- | :---: | :---: | :---: | :---: |
-| Vigente | Sí | Sí, una vez | Sí, una vez | Sí, canal de rechazo/observación (si hay número) |
-| Por vencer | Sí | Sí, una vez | Sí, una vez | Sí, canal de rechazo/observación (si hay número) |
-| Vencido | **No**, aviso | **No** (410) | **No** (410) | Sí, CTA de contacto del aviso (si hay número) |
-| Aprobado (vivo) | Sí | **No** (409) | Sí, una vez si no observó | Sí, canal de la observación (si hay número) |
-| Rechazado (vivo) | Sí | **No** (409) | **No** (la observación es el motivo) | No |
+| Estado | Ver diseño | Aprobar / Comentar | WhatsApp |
+| :--- | :---: | :---: | :---: |
+| Vigente | Sí | Sí, aprobar o comentar | Sí, canal de comentario (si hay número) |
+| Por vencer | Sí | Sí, aprobar o comentar | Sí, canal de comentario (si hay número) |
+| Con observación (sin aprobar) | Sí | Sí, aprobar; el comentario es único | Sí, canal de comentario (si hay número) |
+| Vencido | **No**, aviso si aún no se limpió | **No** (410) | Sí, CTA de contacto del aviso (si hay número) |
+| Aprobado (vivo) | Sí | **No** (409); comentario ya no | No |
+| Rechazado legacy (vivo) | Sí | **No** (409) | No |
 | Proyecto archivado + link vivo | Sí | Sí, una vez | Sí, una vez | Sí, canal de rechazo/observación (si hay número) |
 | Proyecto archivado + link vencido | **No**, aviso | **No** | **No** | Sí, CTA del aviso (si hay número) |
 | Link eliminado | **No**, 404 | **No** | **No** | No |
@@ -291,11 +303,12 @@ Notas:
 ### 7.1 Carga
 
 1. Requiere sesión; sin sesión redirige a `/auth`.
-2. Ejecuta `cleanupExpiredProjectBackups` antes de listar (fail-soft).
+2. Ejecuta `cleanupExpiredLinks` (borra links vencidos sin aprobación y ancla `projects.backup_until`) y luego `cleanupExpiredProjectBackups` (fail-soft).
 3. Lee hasta **500 links** del dueño, con service-role y filtro `user_id`.
-4. Lee proyectos (`title`, `editable_cleared_at`), aprobaciones legacy y `link_responses`.
-5. Calcula `backupUntil` por proyecto como el máximo de sus links.
-6. Pasa `rows` + `nowMs` al componente cliente para evitar saltos de hidratación.
+4. Lee proyectos (`title`, `editable_cleared_at`), `backup_until`, aprobaciones legacy y `link_responses`.
+5. Oculta como fallback cualquier link vencido sin aprobación que la limpieza no haya podido borrar.
+6. Calcula `backupUntil` por proyecto como el máximo entre `backup_until` persistido y el deadline de sus links.
+7. Pasa `rows` + `nowMs` al componente cliente para evitar saltos de hidratación, más los proyectos editables sin link activo.
 
 Si falla la lectura de `links`, `projects` o `link_responses`, muestra un banner “No pudimos cargar todos tus enlaces” y conserva lo que pudo leer. Un fallo de `link_approvals` solo se loguea (fail-soft): el badge legacy cae a “sin aprobaciones”.
 
@@ -324,9 +337,7 @@ Filtros:
 | Todos | Todo |
 | Vigentes | Badge `vigente` |
 | Por vencer | Badge `por_vencer` |
-| Vencidos | Badge `vencido` (sin decisión) |
-| Aprobados | Badge `aprobado` |
-| Rechazados | Badge `rechazado` |
+| Aprobados | Badge `aprobado` (incluye aprobados vencidos) |
 | Con observación | Cualquier fila con observación, sin importar el estado |
 
 Orden:
@@ -342,9 +353,8 @@ Cada fila muestra:
 - Badge de estado + **nombre editable del enlace** + `#projectId` corto.
 - Link `/v/{taller}/hecho-para-vos/{linkId}`, versión, modelo, variante y cantidad de aprobaciones legacy.
 - El nombre del enlace es independiente del proyecto y de las demás versiones; el proyecto se conserva como agrupador (orden «Por proyecto»).
-- `Creado … · Enlace público: vence … (tiempo restante)`. El tiempo restante se omite cuando el badge es VENCIDO; si el link está aprobado/rechazado pero ya venció, se muestra `(vencido)`.
+- `Creado … · Aprobado …` si está aprobado; `Creado … · Vence … (tiempo restante)` mientras espera respuesta. Un aprobado vencido no muestra aviso de vencimiento.
 - Mensaje de respaldo editable o de proyecto archivado.
-- Decisión y fecha, si existe.
 - Observación desplegable, si existe.
 
 Mensaje de respaldo (proyecto no archivado):
@@ -363,16 +373,16 @@ Si el link ya venció, el segundo mensaje dice “El enlace público ya venció.
 
 | Acción | Comportamiento |
 | :--- | :--- |
-| Abrir link `/v/{taller}/hecho-para-vos/{linkId}` | `target="_blank"`; si venció, título “Ver aviso de vencimiento” |
+| Abrir link `/v/{taller}/hecho-para-vos/{linkId}` | `target="_blank"`; solo se muestra si el link sigue vigente |
 | Copiar | Copia la URL canónica; deshabilitado si `!linkShareable` |
 | Compartir WhatsApp | Abre `wa.me/?text=…` con el nombre propio del enlace; deshabilitado si `!linkShareable` |
-| Abrir proyecto | `/editor?project={projectId}`; si está archivado, el editor muestra el aviso |
+| Abrir proyecto | `/editor?project={projectId}`; sigue disponible aunque el link se haya borrado; si está archivado, el editor muestra el aviso |
 | Editar nombre del enlace | Inline, máximo 80 caracteres; `PATCH /api/links/{id}/title`; disponible incluso archivado |
 | Eliminar | Confirmación “¿Eliminar /v/{taller}/hecho-para-vos/{id} y sus respuestas?”; luego `DELETE /api/links/{id}` |
 
 `Copiar`/`Compartir` deshabilitados se ven en gris, con `aria-disabled` y un `title` que explica el motivo:
 
-- Link vencido: “El enlace venció: generá uno nuevo para compartir”.
+- Link ya no vigente: “El enlace ya no está disponible para compartir”.
 - Proyecto archivado: “El respaldo del proyecto se limpió: no se puede compartir”.
 
 ### 7.6 Vacíos y errores
@@ -475,7 +485,7 @@ linkId no canónico (no es 6 chars [a-z0-9]) → notFound()
 | Inmutabilidad | Aprobar y luego rechazar (o viceversa) ⇒ `409 DECISION_TAKEN`; no se modifica nada |
 | Variante | Debe existir en el payload congelado; si no ⇒ `400 variant_id` |
 | Aprobación | No acepta observación ni canal; WhatsApp es solo CTA posterior |
-| Rechazo | Exige `channel` (`email` o `whatsapp`) y motivo de 1..280 code points |
+| Rechazo (legacy) | Exige `channel` (`email` o `whatsapp`) y motivo de 1..300 code points |
 | Rechazo con observación existente | Reutiliza la observación; no crea otra |
 | Reintento idéntico | `200 already` (idempotente), sin duplicar filas |
 | Fallback email→WhatsApp (rechazo) | Si el reintento es el mismo rechazo/variante y el email del aviso no salió, un envío por WhatsApp se acepta: `200 already`, cambia el canal del aviso y limpia el error |
@@ -492,7 +502,7 @@ La decisión **no cambia** `expires_at`: el link sigue vivo hasta su fecha origi
 | Regla | Comportamiento |
 | :--- | :--- |
 | Cantidad | Una sola observación por link |
-| Longitud | 1..280 code points (no UTF-16) |
+| Longitud | 1..300 code points (no UTF-16) |
 | Normalización | `\r\n`/`\r` ⇒ `\n`; quita controles C0; colapsa 3+ saltos; trim |
 | Momento | Antes o después de aprobar; aprobar no la consume |
 | Rechazo | El motivo del rechazo ES la observación; no se puede enviar otra después |
@@ -674,14 +684,15 @@ Mantiene el contrato legacy `APPROVAL_UNAVAILABLE` para 503.
 // lib/links/retention.ts
 stateDeadline =
   aprobado   → (max(lastApprovedAt, decidedAt) || expiresAt) + 15d
-  rechazado  → (decidedAt || lastApprovedAt || expiresAt) + 7d
+  rechazado  → (decidedAt || lastApprovedAt || expiresAt) + 7d   // legacy
   pendiente  → expiresAt + 7d
 
 backupDeadline(link) = min(stateDeadline, createdAt + 15d)
-backupDeadline(proyecto) = max(backupDeadline de cada link)
+backupDeadline(proyecto) = max(backupDeadline de cada link, projects.backup_until)
 ```
 
 - **Aprobado y tope global:** con `createdAt` válido, el deadline efectivo de un aprobado es `createdAt + 15d`, porque la aprobación siempre ocurre después de la creación y el `min` recorta el plazo.
+- **Link vencido sin aprobación:** la limpieza perezosa persiste el deadline del proyecto en `projects.backup_until` **antes** de borrar la fila y sus assets, para que el respaldo editable sobreviva a la desaparición del último link.
 
 Casos de fecha inválida:
 
@@ -698,7 +709,7 @@ Casos de fecha inválida:
 | `projects.title` | **Se conserva** |
 | Fila del proyecto | **Se conserva** |
 | `designs/{userId}/{projectId}.{ext}` | Se borra (best-effort) |
-| `links` | **Se conservan** |
+| `links` | Los aprobados se conservan; los vencidos sin aprobación ya se borraron |
 | `link_responses` | **Se conservan** |
 | `link_approvals` | **Se conservan** |
 | `link-assets` | **Se conservan** |
@@ -723,7 +734,7 @@ Casos de fecha inválida:
 - `backupUntil` = máximo de los deadlines de sus links.
 - Si una versión aprobada tiene un plazo más largo, el proyecto entero se conserva hasta ese plazo.
 - Si se elimina la versión que sostenía el plazo más largo, la próxima limpieza recalcula y puede archivar el proyecto antes.
-- Si se eliminan **todas** las versiones, el proyecto queda sin links: la regla de retención no lo limpia (es un borrador).
+- Si se eliminan **todas** las versiones, el proyecto conserva su `backup_until` (si la limpieza llegó a anclarlo) y se puede abrir desde **“Proyectos editables sin enlace activo”** hasta ese deadline. Si se borró manualmente sin ancla, la retención no lo limpia (es un borrador).
 
 ---
 
@@ -732,8 +743,9 @@ Casos de fecha inválida:
 | Caso | Comportamiento |
 | :--- | :--- |
 | **Link legacy de 30 días** | El link público vive hasta su `expires_at` viejo; el respaldo se corta a los 15 días desde la creación. Copiar/Compartir se bloquea cuando la limpieza perezosa archiva el proyecto (al abrir `/enlaces` o `/editor`); si el proyecto aún no se limpió, el link sigue compartible hasta vencer. |
-| **Aprobado + vencido** | Badge APROBADO; copiar/compartir bloqueados; abrir cliente muestra el aviso; abrir proyecto sigue disponible si hay respaldo; ficha disponible sin link activo si el proyecto no está archivado. |
-| **Rechazado + vencido** | Igual que aprobado, con badge RECHAZADO. |
+| **Aprobado + vencido** | Badge APROBADO; copiar/compartir bloqueados; queda como historial; abrir proyecto sigue disponible si hay respaldo; ficha disponible sin link activo si el proyecto no está archivado. |
+| **Rechazado legacy + vencido** | Se borra en la limpieza perezosa: no estaba aprobado. Antes de borrar se ancla el respaldo del proyecto. |
+| **Link vencido sin aprobación** | Se borra (fila + `link-assets`) al abrir «Mis enlaces» o el editor. Si la limpieza falla, la página igual lo oculta: nunca se muestra ni deja aviso de vencimiento. |
 | **Proyecto archivado + link vivo** | El cliente sigue viendo el diseño y puede decidir/observar; el taller no puede copiar/compartir ni editar el diseño (sí el título); abrir proyecto muestra el cartel; el link sigue contando como activo si está pendiente. |
 | **Proyecto archivado + link vencido** | El cliente ve el aviso; el taller puede ver el aviso del cliente, editar título y eliminar. No puede copiar/compartir ni editar el diseño. |
 | **Eliminar el último link** | El proyecto queda con `state` y sin links; no se limpia por retención; se puede volver a publicar (versión 1). |
@@ -789,7 +801,7 @@ Estas no son reglas de la spec: son detalles del código actual que conviene rev
 | `tests/unit/links-retention.test.ts` | Tope de 15 días, deadlines por estado, proyecto, etiquetas |
 | `tests/unit/links-management.test.ts` | Estados, prioridad, filtros, `linkExpired`, `linkShareable` |
 | `tests/unit/links-core.test.ts` | Identidad, payload, TTL, share |
-| `tests/unit/links-responses.test.ts` | 280 code points, normalización, decisión/observación, textos |
+| `tests/unit/links-responses.test.ts` | 300 code points, normalización, decisión/comentario, textos |
 | `tests/unit/links-mail.test.ts` | Avisos de decisión/observación |
 | `tests/unit/links-view.test.ts` | `buildPublicView`, legacy, variantes |
 | `tests/unit/links-thermo.test.ts` | Productos termo en links |
@@ -838,6 +850,9 @@ npm.cmd run build
 | 03-dic-2026 | Al limpiar el respaldo se conservan título, links, respuestas, aprobaciones y assets públicos. |
 | 04-dic-2026 | Cada **enlace** tiene su propio nombre editable (independiente del proyecto y de las otras versiones); se define al publicar y se puede cambiar desde «Mis enlaces». |
 | 04-dic-2026 | «Nuevo diseño» crea un **proyecto nuevo** (`/editor?nuevo=1`) en vez de reusar el último. |
+| 09-dic-2026 | El cliente solo **aprueba o comenta**; rechazar queda como compatibilidad legacy. El badge de un aprobado es **APROBADO** sin variante. |
+| 09-dic-2026 | Un link vencido **sin aprobación se borra** (fila + assets) en la limpieza perezosa; no queda aviso de vencimiento ni filtro Vencidos/Rechazados. |
+| 09-dic-2026 | El respaldo editable se ancla en `projects.backup_until` antes de borrar el último link; «Mis enlaces» ofrece **«Abrir proyecto en el editor»** hasta ese deadline. |
 
 ---
 

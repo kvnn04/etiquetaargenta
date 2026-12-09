@@ -306,11 +306,11 @@ describe('R5 — vigencia: 48 h exactas con umbral por-venir de 6 h', () => {
   });
 
   it('texto del badge EXACTO (R6 badge "APROBADO Opción B")', () => {
-    expect(editionBadgeText('vigente', null)).toBe('VIGENTE');
-    expect(editionBadgeText('por_vencer', null)).toBe('POR VENCER');
-    expect(editionBadgeText('vencido', null)).toBe('VENCIDO');
-    expect(editionBadgeText('aprobado', 'B')).toBe('APROBADO Opción B');
-    expect(editionBadgeText('aprobado', null)).toBe('APROBADO');
+    expect(editionBadgeText('vigente')).toBe('VIGENTE');
+    expect(editionBadgeText('por_vencer')).toBe('POR VENCER');
+    expect(editionBadgeText('vencido')).toBe('VENCIDO');
+    expect(editionBadgeText('aprobado')).toBe('APROBADO');
+    expect(editionBadgeText('rechazado')).toBe('RECHAZADO');
   });
 });
 

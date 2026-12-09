@@ -13,7 +13,7 @@
 1. El middleware redirige a `/auth` si no hay usuario.
 2. La página vuelve a comprobar la sesión antes de consultar.
 
-La lectura se hace con service-role y filtro explícito por `user_id`. El listado tiene un tope defensivo de 500 versiones y no tiene paginación ni una ruta de detalle `/enlaces/[id]`: el detalle operativo se reparte entre la fila, el modal de compartir y el visor público. Antes de renderizar se ejecuta una limpieza perezosa de respaldos editables vencidos; si falla, el listado sigue funcionando.
+La lectura se hace con service-role y filtro explícito por `user_id`. El listado tiene un tope defensivo de 500 versiones y no tiene paginación ni una ruta de detalle `/enlaces/[id]`: el detalle operativo se reparte entre la fila, el modal de compartir y el visor público. Antes de renderizar se ejecuta una limpieza perezosa: los links vencidos sin aprobación se borran (fila + assets) y los respaldos editables vencidos se archivan; si falla, el listado sigue funcionando.
 
 El header compartido recibe marca, logo y plan. **No recibe `priceText`, `onUnlockRequest` ni `demoUsed`**, así que un usuario free ve el chip “Demo · 1 diseño gratis” por defecto y no tiene CTA de upgrade en esta pantalla.
 
@@ -39,7 +39,7 @@ Tres tarjetas en una grilla de tres columnas:
 | Activos (esperando respuesta) | `X/15`: solo vigentes o por vencer, sin decisión |
 | Con observación | Cualquier fila con observación, aunque ya tenga decisión |
 
-“Con observación” es transversal: puede solaparse con Aprobados o Rechazados. La grilla no cambia a una columna en mobile; en 320–360 px queda comprimida.
+“Con observación” es transversal: puede solaparse con Aprobados. La grilla no cambia a una columna en mobile; en 320–360 px queda comprimida.
 
 ### 2.3 Avisos
 
@@ -54,7 +54,7 @@ El segundo aviso usa `Notice` con tono `danger`, `role="alert"` y sombra elevada
 
 - **Búsqueda:** cubre enlace, proyecto, modelo, variante, decisión, observación y fechas. Es tolerante a mayúsculas y espacios.
 - **Orden:** “Más recientes”, “Vencen antes” o “Por proyecto”.
-- **Filtros con contador:** Todos, Vigentes, Por vencer, Vencidos, Aprobados, Rechazados y Con observación.
+- **Filtros con contador:** Todos, Vigentes, Por vencer, Aprobados y Con observación.
 - **Limpieza:** “Limpiar filtros” aparece solo si hay búsqueda o filtro activo.
 - **Contador de resultados:** “N de M enlaces para “texto””.
 
@@ -77,7 +77,7 @@ Cada versión se muestra como una tarjeta `rounded-xl border-line bg-panel p-4`.
 
 | Elemento | Detalle |
 | --- | --- |
-| Badge de estado | Rechazado, Aprobado Opción X, Vencido, Por vencer o Vigente |
+| Badge de estado | Aprobado, Por vencer o Vigente (los vencidos sin aprobación ya no se listan) |
 | Título | Nombre propio de la versión; editable inline |
 | Enlace | `/v/{slug}/hecho-para-vos/{linkId}` en mono, abre el visor en otra pestaña |
 | Versión | `vN` |
@@ -85,7 +85,7 @@ Cada versión se muestra como una tarjeta `rounded-xl border-line bg-panel p-4`.
 | Variante | Label publicado |
 | Aprobaciones legacy | “N aprobación/es” en verde si existen |
 
-**Precedencia del badge:** rechazado > aprobado > vencido > por vencer > vigente. El estado de decisión gana sobre la vigencia, pero la fecha de vencimiento se sigue mostrando en la fila.
+**Precedencia del badge:** aprobado > por vencer > vigente. Un link aprobado se conserva como historial con badge **APROBADO** (sin el nombre de la opción). Los links vencidos sin aprobación se borran y no muestran ningún aviso de vencimiento en el panel.
 
 ### 3.2 Edición del nombre
 
@@ -100,10 +100,10 @@ Cada versión se muestra como una tarjeta `rounded-xl border-line bg-panel p-4`.
 
 La fila muestra:
 
-- “Creado dd/mm/aaaa, hh:mm · Vence dd/mm/aaaa, hh:mm (N h)”.
+- “Creado dd/mm/aaaa, hh:mm · Vence dd/mm/aaaa, hh:mm (N h)” mientras espera respuesta.
+- “Creado … · Aprobado dd/mm/aaaa” cuando ya hay aprobación.
 - Si el proyecto conserva respaldo editable: “Quedan X días para editar este proyecto (hasta el …). Descargá la ficha antes de esa fecha.”
 - Si el proyecto está archivado: “Proyecto archivado: se conserva el historial, pero ya no se puede compartir.”
-- Si hay decisión: “Decisión: aprobada/rechazada · fecha”.
 
 **Reglas de tiempo:**
 
@@ -111,9 +111,9 @@ La fila muestra:
 | --- | --- |
 | Vigencia pública | 48 h desde la publicación |
 | Aviso de vencimiento | Últimas 6 h; badge “POR VENCER” |
+| Link vencido sin aprobación | Se borra (fila + assets); no queda aviso en el panel |
 | Respaldo aprobado | 15 días desde la aprobación |
-| Respaldo rechazado | 7 días desde el rechazo |
-| Respaldo vencido | 7 días desde el vencimiento |
+| Respaldo con comentario o vencido | 7 días desde el comentario o el vencimiento |
 | Tope global de respaldo | 15 días desde la creación del link |
 | Cupo activo | 15 links pendientes y vigentes |
 
@@ -123,13 +123,15 @@ Una observación sola no libera cupo ni renueva la vigencia. Aprobar o rechazar 
 
 | Acción | Comportamiento | Restricción |
 | --- | --- | --- |
-| Copiar | Copia la URL canónica; check verde durante 1,8 s | Deshabilitada si venció o el proyecto está archivado |
-| Abrir visor | Abre `/v/{slug}/hecho-para-vos/{linkId}` en otra pestaña | Siempre disponible; un vencido muestra su aviso |
-| WhatsApp | Abre `wa.me/?text=` con el mensaje pre-armado y el título | Deshabilitada si venció o está archivado |
+| Copiar | Copia la URL canónica; check verde durante 1,8 s | Deshabilitada si ya no está vigente o el proyecto está archivado |
+| Abrir visor | Abre `/v/{slug}/hecho-para-vos/{linkId}` en otra pestaña | Solo se muestra mientras el enlace está vigente |
+| WhatsApp | Abre `wa.me/?text=` con el mensaje pre-armado y el título | Deshabilitada si ya no está vigente o está archivado |
 | Abrir proyecto | Va a `/editor?project={projectId}` | Siempre disponible; un archivado muestra su aviso |
 | Eliminar | Confirmación inline | Siempre disponible |
 
 Las acciones deshabilitadas usan `aria-disabled` y estilo apagado, pero **siguen siendo focusables** porque no usan `disabled`. Los iconos miden 16 px dentro de botones de 28–32 px, por debajo del objetivo táctil de 44 px.
+
+Cuando el link temporal ya se borró pero el proyecto sigue editable, la página muestra una sección **“Proyectos editables sin enlace activo”** con el título, los días restantes y **“Abrir proyecto en el editor”**.
 
 ### 3.5 Observación
 
@@ -228,7 +230,7 @@ El borrado libera cupo si la versión esperaba respuesta. La lista se actualiza 
 
 - Fondo carbón, tarjetas `bg-panel`, bordes dorados translúcidos, CTA primario con gradiente dorado.
 - Títulos en sans; `font-display` no se usa en esta vista.
-- Badges con colores semánticos: rosa (rechazado), dorado (aprobado), esmeralda (vigente), ámbar (por vencer), neutro (vencido).
+- Badges con colores semánticos: dorado (aprobado), esmeralda (vigente), ámbar (por vencer).
 - El header sticky y la barra inferior mobile son los mismos del editor y Perfil.
 - La página reserva `pb-28` en mobile para no quedar tapada por la barra inferior.
 

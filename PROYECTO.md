@@ -58,8 +58,7 @@ estado del email.
 `0009_refunds_chargebacks.sql` y `0010_link_responses.sql` quedaron **aplicadas**
 en Supabase (23-nov); las posiciones 13 y 14 pasaron su **QA de integración
 12/12** contra Supabase TEST (`docs/qa-posicion-13.md` y
-`docs/qa-posicion-14.md`). La migración **`0016_aprobacion_y_comentarios.sql`**
-queda **pendiente de aplicar** en TEST y producción. Antes de abrir cobros
+`docs/qa-posicion-14.md`). La migración **`0016_aprobacion_y_comentarios.sql`** y la **`0017_link_expiry_cleanup.sql`** quedan **pendientes de aplicar** en TEST y producción. Antes de abrir cobros
 reales faltan la identidad `LEGAL_ENTITY_*`, la revisión legal firmada y un
 end-to-end con un pago nuevo `live_mode:false` (los pagos semilla del QA son
 `live_mode:true`, así que no se reembolsaron).
@@ -70,6 +69,14 @@ del proyecto ni las otras versiones; el modal de publicación lo pide/confirma y
 el mensaje de WhatsApp lo usa. «Nuevo diseño» abre `/editor?nuevo=1` y arranca
 un proyecto en blanco: el primer autosave lo crea y la URL pasa a
 `?project=<id>`. Detalle en `docs/spec-links-estados.md`.
+
+**Actualización 09-dic-2026:** «Mis enlaces» se simplificó al flujo aprobar/comentar.
+El badge de un aprobado es **APROBADO** (sin «Opción X») y ya no existen los filtros
+Vencidos ni Rechazados. Un link que vence SIN aprobación se **borra** (fila + assets)
+en la limpieza perezosa al abrir «Enlaces» o el editor; los aprobados quedan como
+historial. Si el link temporal desaparece, el proyecto sigue editable hasta su
+deadline (`projects.backup_until`, migración `0017`) y se ofrece **«Abrir proyecto
+en el editor»** en una sección propia de «Mis enlaces».
 
 El orden de construcción (`orden_de_implementacion.md`) manda **perchas primero — caja al final**:
 
@@ -101,7 +108,7 @@ El orden de construcción (`orden_de_implementacion.md`) manda **perchas primero
     (23-nov; actualizado 09-dic: “Aprobar diseño” + “Comentar diseño”, comentario
     1–300, estado del proyecto `aprobado`/`con_observaciones`, email automático;
     rechazo solo como compatibilidad legacy; migración `0010` **aplicada** y
-    `0016` pendiente; 30 tests unitarios)
+    `0016`/`0017` pendientes; 30 tests unitarios)
 ```
 
 **Segunda ola:** 11 (sync) + 12 (legal) + 13 (reembolsos/contracargos) + 14 (aprobación/comentarios).
@@ -374,7 +381,7 @@ simulador-mates/
 │   ├── compose-engraving.ts        ← ★ compositor compartido del grabado (extraído de studio-scene en pos 9): Escala→Espejo→Rotación + tinte burn + máscara anular — la escena y la ficha usan EL MISMO pipeline
 │   ├── links/identity.ts           ← ★ POS 10A: linkId R2 (6 chars [a-z0-9], canónico case-insensitive) + colisiones inyectadas
 │   ├── links/payload.ts            ← ★ POS 10A: payload schemaVersion 2 (R4 fracción/rotación/labels≤40) + risk R7 congelado + linkDraft legacy A/B/C (StoredVariantRow) + `buildPublishVariant` (publish actual de UN diseño)
-│   ├── links/states.ts             ← ★ POS 10A/14: vigencia/estados R5 (prioridad rechazado>aprobado>vencido>por_vencer>vigente) + URL canónica + wa.me share/aprobación R6/R8 + código APROBADA + RPM del visor
+│   ├── links/states.ts             ← ★ POS 10A/14: vigencia/estados R5 (prioridad aprobado>por_vencer>vigente; vencido sin aprobación se borra) + URL canónica + wa.me share/aprobación R6/R8 + código APROBADA legacy + RPM del visor
 │   ├── links/asset-encode.ts       ← ★ POS 10A: re-encode client-only (PNG ≤300 KB escalera 1024/768/512 con alpha) + original ≤10 MB
 │   ├── links/view-shape.ts         ← ★ POS 10A: buildPublicView (jsonb ⇒ vista del visor: re-arbitra contratos, presets válidos, gating por asset, legado 1:1)
 │   ├── links/responses.ts          ← ★ POS 14: PURO — 300 code points, normalización, validación, fila pública, badges, fecha AR con huso fijo, textos/hrefs WhatsApp legacy
@@ -644,13 +651,13 @@ para Mercado Pago (`spec_pagos.md`).
 | R2 | `linkId` 6 chars `[a-z0-9]`, canónico case-insensitive, colisiones con reintentos; URL `/v/{slug}/hecho-para-vos/{id}` canónica desde el origin del request (slug único del taller; legacy `/v/{id}` redirige) | `lib/links/identity.ts` (`generateUniqueLinkId` inyectable) + `lib/links/path.ts` + `canonicalLinkUrl` | ✅ |
 | R4 | Payload `schemaVersion 2` por variante: label ≤40 truncado elegante, escala %⇒fracción 0–1.10 (3 dec), rotación módulo 360°, espejo; legacy inline ⇒ renderiza 1:1 | `lib/links/payload.ts` + `buildPublicView` (`view-shape.ts`) re-arbitra TODOS los contratos server-side al leer el jsonb (23 tests core + 10 de visor) | ✅ |
 | R3 | Assets re-encodados ≤1024²/≤300 KB en URLs de larga vida (adiós al base64 de MB); original preservado; brand congelado POR VERSIÓN de link | textura: PNG escalera 1024/768/512 (alpha intacto) → `link-assets/{id}/` público + original ≤10 MB → `designs/{user}/{project}` privado + logo del taller copiado a `{id}/logo.png` (fallo ⇒ degrada a iniciales); `mateConfig` armado SERVER-SIDE desde `projects.state` (el cliente no manda config) | ✅ |
-| R5 | Vigencia 48 h + "por vencer" ≤6 h (badge ámbar + sugerir regenerar); prioridad aprobado>vencido>por_vencer>vigente; vencido ⇒ página amable (jamás redirect a otra versión) | `lib/links/states.ts` (`linkEditionState`/`editionBadgeText`) + aviso en el visor + `ExpiredNotice` en `/v` (marca del taller + CTA de contacto) | ✅ |
+| R5 | Vigencia 48 h + "por vencer" ≤6 h (badge ámbar + sugerir regenerar); badge **APROBADO** único y prioridad aprobado>por_vencer>vigente; los vencidos sin aprobación se borran (fila + assets), los aprobados siguen con página amable (jamás redirect a otra versión) | `lib/links/states.ts` (`linkEditionState`/`editionBadgeText`) + `lib/links/cleanup.ts` (limpieza perezosa) + aviso en el visor + `ExpiredNotice` en `/v` (marca del taller + CTA de contacto) | ✅ |
 | R7 | Publicar con desborde exige confirmación + `risk` CONGELADO INTERNO por variante (el cliente jamás lo lee) | `currentOverflowCheck` por variante + mini-diálogo de la shell reutilizado con CTAs "Publicar de todas formas"/"Volver a ajustar" + `LinkVariantRisk` en el payload (accesible solo desde el panel del editor) | ✅ |
 | R8 | Paywall server-side al publicar (FREE ⇒ **402** + Paywall); abrir/ver/aprobar el enlace NO paga ni loguea | plan desde `users` con service-role fail-closed en POST; el middleware deja `/v` deliberadamente FUERA del redirect a `/auth` (comentario documentado) | ✅ |
-| R6 | Aprobación pública acumulable registra ANTES de abrir WhatsApp; valida la variante contra el payload; texto nombra la opción EXACTA; badge "APROBADO Opción B" en editor; sin número ⇒ código `APROBADA-{VARIANTE}-{LINKID}` copiable (spec usuario R5) + "Ponete en contacto con tu vendedor…" | `POST /api/links/[linkId]/approvals` (404 inexistente / 410 vencido) + INSERT con cliente ANÓNIMO ⇒ la DB (RLS `approvals_public_insert`) es la última palabra; CTA del visor con reintentos backoff y `wa.me` garantizado si hay E.164 válido | ✅ |
+| R6 | Aprobación pública acumulable registra ANTES de abrir WhatsApp; valida la variante contra el payload; el texto legacy nombra la opción EXACTA pero el badge del editor es **APROBADO** (sin variante); sin número ⇒ código `APROBADA-{VARIANTE}-{LINKID}` legacy + "Ponete en contacto con tu vendedor…" | `POST /api/links/[linkId]/approvals` (404 inexistente / 410 vencido) + INSERT con cliente ANÓNIMO ⇒ la DB (RLS `approvals_public_insert`) es la última palabra; CTA del visor con reintentos backoff y `wa.me` garantizado si hay E.164 válido | ✅ |
 | Decisión | **Nov-2026: un solo diseño por enlace** (A/B/C desactivadas) — el publish congela la rotación/escala/espejo VIGENTES del editor como opción `A`; los links legacy con A/B/C siguen abriéndose y el borrador viejo se conserva sin editarse | tarjeta `variants-card.tsx` (aviso "Solo se puede enviar un diseño por ahora") + `buildPublishVariant`/`PUBLISH_VARIANTS_MAX` + `POST /api/links` exige exactamente 1 variante; `client-viewer` oculta el selector si hay una sola | ✅ |
 | Límite | **Tope PRO: 15 links activos** (vigentes esperando respuesta; una observación sola no libera el cupo). En 15/15 el modal bloquea el publish y el server responde `409 ACTIVE_LINKS_LIMIT`; el panel pide hasta 100 por proyecto y FREE no publica (402). El borrado propio o una decisión del cliente libera lugar | `lib/links/retention.ts` + `countActiveLinks` server-side en `POST/GET /api/links` + `DELETE /api/links/[linkId]` | ✅ |
-| §4 | Modal de generación: URL + `[Copiar Enlace]` + `[Enviar por WhatsApp]` con mensaje EXACTO de la spec; panel de versiones con estado vigente/por vencer/vencido/aprobado, fechas, regeneración y **borrado de una versión propia** | `link-modal.tsx` — share via `whatsappShareHref` a `wa.me/?text=` SIN destinatario (selector de contactos; el E.164 del Perfil es el destino de la aprobación, no del envío) + badges del panel + `DELETE /api/links/{id}` (service-role: ownership, `link_approvals` por cascade y limpieza de `link-assets/{id}`) | ✅ |
+| §4 | Modal de generación: URL + `[Copiar Enlace]` + `[Enviar por WhatsApp]` con mensaje EXACTO de la spec; panel de versiones con estado vigente/por vencer/aprobado (los vencidos sin aprobación se borran), fechas, regeneración y **borrado de una versión propia** | `link-modal.tsx` — share via `whatsappShareHref` a `wa.me/?text=` SIN destinatario (selector de contactos; el E.164 del Perfil es el destino de la aprobación, no del envío) + badges del panel + `DELETE /api/links/{id}` (service-role: ownership, `link_approvals` por cascade y limpieza de `link-assets/{id}`) | ✅ |
 | §4 | Modo Cliente: top bar glassmorphism (logo+nombre+“Vista Previa Oficial”), giro 0.5 RPM pausable por el dedo (reanuda al soltar), crossfade ≤300 ms sin resetear cámara/giro, chips A/B/C solo si el payload legacy trae varias — JAMÁS margen/medidas técnicas/marca de agua ni ficha técnica | `client-viewer.tsx` + `viewer-scene.tsx` (misma librería 3D del editor — lathe/PBR/compositor/cámara por silueta — parameterizada por payload; fade por capas de la MISMA textura) | ✅ |
 | §6 | Páginas amables del visor: inexistente/vencido/no disponible; variante con asset caído queda deshabilitada y las demás siguen operando | `app/v/[slug]/hecho-para-vos/[linkId]/page.tsx` (service-role, `expires_at` ANTES de servir contenido) + `app/v/[slug]/page.tsx` (redirect legacy) + `not-found.tsx` propio del segmento + gating de assets en el visor | ✅ |
 | Passthrough | La Ficha técnica imprime `Enlace comercial {linkId}` del enlace VIGENTE (hueco dejado en pos 9) | la shell consulta `GET /api/links` al abrir `#quoteModal` y estampa `captureFichaSnapshot.linkId` | ✅ |

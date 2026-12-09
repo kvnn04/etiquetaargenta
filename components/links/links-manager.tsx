@@ -45,9 +45,7 @@ const FILTERS: ReadonlyArray<{ id: LinkManagementFilter; label: string }> = [
   { id: 'todos', label: 'Todos' },
   { id: 'vigente', label: 'Vigentes' },
   { id: 'por_vencer', label: 'Por vencer' },
-  { id: 'vencido', label: 'Vencidos' },
   { id: 'aprobado', label: 'Aprobados' },
-  { id: 'rechazado', label: 'Rechazados' },
   { id: 'observacion', label: 'Con observación' },
 ];
 
@@ -83,6 +81,7 @@ export default function LinksManager({
   logoThumbUrl,
   plan,
   workshopSlug,
+  editableProjects = [],
 }: {
   rows: LinkManagementRow[];
   /** Instante del render server: evita saltos de hidratación en los badges. */
@@ -93,6 +92,8 @@ export default function LinksManager({
   plan: Plan;
   /** Slug público vigente del taller (la ruta legacy redirige igual). */
   workshopSlug: string;
+  /** Proyectos editables cuyo link ya se borró (solo queda el editor). */
+  editableProjects?: Array<{ projectId: string; title: string; backupUntil: string }>;
 }) {
   const [rows, setRows] = useState(initialRows);
   const [query, setQuery] = useState('');
@@ -117,13 +118,14 @@ export default function LinksManager({
       todos: rows.length,
       vigente: 0,
       por_vencer: 0,
-      vencido: 0,
       aprobado: 0,
-      rechazado: 0,
       observacion: 0,
     };
     for (const row of rows) {
-      base[linkManagementState(row, nowMs)] += 1;
+      const state = linkManagementState(row, nowMs);
+      if (state === 'vigente' || state === 'por_vencer' || state === 'aprobado') {
+        base[state] += 1;
+      }
       if (row.observation) base.observacion += 1;
     }
     return base;
@@ -260,6 +262,46 @@ export default function LinksManager({
         <Stat label="Activos (esperando respuesta)" value={`${activeTotal}/${ACTIVE_LINKS_LIMIT}`} />
         <Stat label="Con observación" value={counts.observacion} />
       </div>
+
+      {editableProjects.length > 0 && (
+        <section className="rounded-xl border border-line bg-panel p-4">
+          <h2 className="text-base font-semibold text-foreground">
+            Proyectos editables sin enlace activo
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted-strong">
+            El enlace temporal ya se eliminó, pero podés seguir editando el proyecto.
+          </p>
+          <ul className="mt-3 space-y-2">
+            {editableProjects.map((project) => {
+              const remaining = backupRemainingLabel(
+                Date.parse(project.backupUntil) || 0,
+                nowMs,
+              );
+              return (
+                <li
+                  key={project.projectId}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground/90">
+                      {project.title}
+                    </p>
+                    {remaining && (
+                      <p className="text-sm text-muted">Quedan {remaining} para editarlo.</p>
+                    )}
+                  </div>
+                  <Link
+                    href={`/editor?project=${project.projectId}`}
+                    className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+                  >
+                    <FolderOpen className="size-4" /> Abrir proyecto en el editor
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {loadError && (
         <Notice
@@ -416,8 +458,6 @@ export default function LinksManager({
         <ul className="space-y-2">
           {visible.map((row) => {
             const state = linkManagementState(row, nowMs);
-            const badgeVariant =
-              row.decision === 'approved' ? row.decisionVariantId : row.lastApprovedVariant;
             const timeLeft = linkTimeLeftLabel(Date.parse(row.expiresAt) || 0, nowMs);
             const expired = linkExpired(row, nowMs);
             /* Copiar/compartir solo mientras el link está vigente y el
@@ -444,7 +484,7 @@ export default function LinksManager({
                           badgeClass(state),
                         )}
                       >
-                        {editionBadgeText(state, badgeVariant)}
+                        {editionBadgeText(state)}
                       </span>
                       {editingTitleFor === row.linkId ? (
                         <span className="flex items-center gap-1">
@@ -497,15 +537,21 @@ export default function LinksManager({
                       )}
                     </div>
                     <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <a
-                        href={linkPath}
-                        target="_blank"
-                        rel="noreferrer"
-                        title={expired ? 'Ver aviso de vencimiento' : 'Abrir vista del cliente'}
-                        className="font-mono text-base font-semibold text-accent hover:underline"
-                      >
-                        {linkPath}
-                      </a>
+                      {expired ? (
+                        <span className="font-mono text-base font-semibold text-muted-soft">
+                          {linkPath}
+                        </span>
+                      ) : (
+                        <a
+                          href={linkPath}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Abrir vista del cliente"
+                          className="font-mono text-base font-semibold text-accent hover:underline"
+                        >
+                          {linkPath}
+                        </a>
+                      )}
                       <span className="text-sm text-muted">v{row.version}</span>
                       {row.mateModel && (
                         <span className="text-sm text-muted">· {row.mateModel}</span>
@@ -520,8 +566,12 @@ export default function LinksManager({
                       )}
                     </div>
                     <p className="mt-2 text-sm text-muted">
-                      Creado {formatLinkDate(row.createdAt)} · Vence {formatLinkDate(row.expiresAt)}
-                      {state !== 'vencido' && ` (${timeLeft})`}
+                      Creado {formatLinkDate(row.createdAt)}
+                      {state === 'aprobado'
+                        ? ` · Aprobado${row.decidedAt ? ` ${formatLinkDate(row.decidedAt)}` : ''}`
+                        : state === 'rechazado'
+                          ? ` · Rechazado${row.decidedAt ? ` ${formatLinkDate(row.decidedAt)}` : ''}`
+                          : ` · Vence ${formatLinkDate(row.expiresAt)} (${timeLeft})`}
                     </p>
                     {row.editableArchived ? (
                       <p className="mt-1 text-sm leading-relaxed text-info">
@@ -534,12 +584,6 @@ export default function LinksManager({
                         fecha.
                       </p>
                     ) : null}
-                    {row.decision && (
-                      <p className="mt-1 text-sm text-muted">
-                        Decisión: {row.decision === 'approved' ? 'aprobada' : 'rechazada'} ·{' '}
-                        {formatLinkDate(row.decidedAt)}
-                      </p>
-                    )}
                   </div>
 
                   <div className="flex items-center gap-1">
@@ -553,14 +597,14 @@ export default function LinksManager({
                         row.editableArchived
                           ? `Proyecto archivado: no se puede copiar ${row.linkId}`
                           : expired
-                            ? `Enlace vencido: no se puede copiar ${row.linkId}`
+                            ? `Enlace no disponible: no se puede copiar ${row.linkId}`
                             : `Copiar enlace ${row.linkId}`
                       }
                       title={
                         row.editableArchived
                           ? 'El respaldo del proyecto se limpió: no se puede compartir'
                           : expired
-                            ? 'El enlace venció: generá uno nuevo para compartir'
+                            ? 'El enlace ya no está disponible para compartir'
                             : 'Copiar enlace'
                       }
                       className={cn(
@@ -576,20 +620,18 @@ export default function LinksManager({
                         <Copy className="size-4" />
                       )}
                     </button>
-                    <a
-                      href={linkPath}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={
-                        expired
-                          ? `Ver aviso de vencimiento de ${row.linkId}`
-                          : `Abrir enlace ${row.linkId}`
-                      }
-                      title={expired ? 'Ver aviso de vencimiento' : 'Abrir vista del cliente'}
-                      className="rounded-md p-2 text-muted-soft hover:bg-foreground/[.04] hover:text-foreground/90"
-                    >
-                      <ExternalLink className="size-4" />
-                    </a>
+                    {!expired && (
+                      <a
+                        href={linkPath}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Abrir enlace ${row.linkId}`}
+                        title="Abrir vista del cliente"
+                        className="rounded-md p-2 text-muted-soft hover:bg-foreground/[.04] hover:text-foreground/90"
+                      >
+                        <ExternalLink className="size-4" />
+                      </a>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -600,14 +642,14 @@ export default function LinksManager({
                         row.editableArchived
                           ? `Proyecto archivado: no se puede compartir ${row.linkId}`
                           : expired
-                            ? `Enlace vencido: no se puede compartir ${row.linkId}`
+                            ? `Enlace no disponible: no se puede compartir ${row.linkId}`
                             : `Compartir enlace ${row.linkId} por WhatsApp`
                       }
                       title={
                         row.editableArchived
                           ? 'El respaldo del proyecto se limpió: no se puede compartir'
                           : expired
-                            ? 'El enlace venció: generá uno nuevo para compartir'
+                            ? 'El enlace ya no está disponible para compartir'
                             : 'Compartir por WhatsApp'
                       }
                       className={cn(

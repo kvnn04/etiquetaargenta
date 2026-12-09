@@ -14,6 +14,7 @@ import {
 } from '@/lib/projects/persistence';
 import { loadProjectDesignSource } from '@/lib/projects/design-source';
 import { cleanupExpiredProjectBackups } from '@/lib/projects/cleanup';
+import { cleanupExpiredLinks } from '@/lib/links/cleanup';
 import type { DesignSourceRef } from '@/lib/design';
 import { workshopSlugOrFallback } from '@/lib/links/path';
 
@@ -81,11 +82,13 @@ export default async function EditorPage({
 
   if (!user) redirect('/auth');
 
-  /* Retención perezosa: limpia el respaldo editable de proyectos cuya ventana
-   * (48 h vigente · 15 días aprobado · 7 días rechazado/vencido) ya terminó.
+  /* Limpieza perezosa: links vencidos sin aprobación primero (ancla el
+   * respaldo editable en `backup_until`) y después los respaldos vencidos.
    * Fail-soft: un error de limpieza jamás bloquea el editor. */
   try {
-    await cleanupExpiredProjectBackups(createSupabaseServiceClient(), user.id);
+    const service = createSupabaseServiceClient();
+    await cleanupExpiredLinks(service, user.id);
+    await cleanupExpiredProjectBackups(service, user.id);
   } catch (e) {
     console.error('[editor cleanup]:', e instanceof Error ? e.message : e);
   }

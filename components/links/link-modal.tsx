@@ -711,8 +711,6 @@ export default function LinkModal({
                       },
                       Date.now(),
                     );
-                    const badgeVariant =
-                      v.decision === 'approved' ? v.decisionVariantId : v.lastApprovedVariant;
                     const observationEmailStatus = emailStatusLabel(
                       v.observationChannel,
                       v.observationEmailSentAt,
@@ -756,7 +754,7 @@ export default function LinkModal({
                                       : 'border-line text-muted-soft'
                             }`}
                           >
-                            {editionBadgeText(state, badgeVariant)}
+                            {editionBadgeText(state)}
                           </span>
                           {v.observation && (
                             <span className="rounded-full border border-info/40 px-2 py-0.5 text-sm font-bold uppercase text-info">

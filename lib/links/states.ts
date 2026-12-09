@@ -71,13 +71,13 @@ export function linkEditionState(input: {
   return 'vigente';
 }
 
-/** Etiqueta del badge en el panel de versiones (R5 + R6 + R14.10). */
-export function editionBadgeText(state: LinkEditionState, lastVariant: string | null): string {
+/** Etiqueta del badge en el panel de versiones (R5 + R6). */
+export function editionBadgeText(state: LinkEditionState): string {
   switch (state) {
     case 'rechazado':
       return 'RECHAZADO';
     case 'aprobado':
-      return lastVariant ? `APROBADO Opción ${lastVariant}` : 'APROBADO';
+      return 'APROBADO';
     case 'por_vencer':
       return 'POR VENCER';
     case 'vencido':

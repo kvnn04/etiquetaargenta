@@ -13,7 +13,7 @@ cliente por enlace y cierran la venta. Implementación del paquete de especifica
 
 **Posición 14 — aprobación y comentarios del cliente (actualizado 09-dic-2026)**: el cliente final ve el diseño 3D, la marca del taller y la vigencia, con **dos únicas acciones**: **“Aprobar diseño”** y **“Comentar diseño”**. Aprobar es única e inmutable por link (`link_responses`, PK `link_id`), mantiene la doble escritura legacy en `link_approvals` y marca `projects.status='aprobado'` + `approved_at`; el taller recibe un **email automático** con producto, versión y enlace. Comentar guarda **un texto de 1–300 code points**, marca `projects.status='con_observaciones'` + `observed_at`, envía el comentario por **email** y permite aprobar después; una vez aprobado ya no se aceptan comentarios nuevos. El visor público **no ofrece rechazar** ni muestra fechas, canales, estados de email ni códigos (el backend conserva el rechazo solo por compatibilidad legacy). Migración **`0016_aprobacion_y_comentarios.sql`** (estado del proyecto, límite 300 y RPCs) **pendiente de aplicar a mano** en Supabase TEST y producción.
 
-**813 tests** unitarios pasando en Vitest (+ **12/12** QA de integración de las posiciones 13 y 14), build de producción 100% verde y TypeScript strict 0 errores.
+**815 tests** unitarios pasando en Vitest (+ **12/12** QA de integración de las posiciones 13 y 14), build de producción 100% verde y TypeScript strict 0 errores.
 Mapa completo y evidencia: `PROYECTO.md`.
 
 ---
@@ -27,7 +27,7 @@ Mapa completo y evidencia: `PROYECTO.md`.
 | Backend | Supabase (Postgres + RLS + Auth + Realtime) vía `@supabase/ssr` |
 | Estado | Zustand 5 — store del editor (snapshot de `projects.state`) |
 | 3D | three 0.187 + @react-three/fiber 9.8 + drei 10.7 (catálogo lathe + virola 3 mallas + PBR pos 5 + grabado rotación/escala/espejo pos 6–7 + guías + pulso de desborde + auto-giro) |
-| Test unit | Vitest 4 (813 tests: matriz R2 + branding + catálogo + virola pos 4 + color pos 5 + diseño pos 6-7 + desborde pos 7 + ticket export pos 8 + ficha snapshot/textos pos 9 + links núcleo/visor pos 10A + **pagos core 32 + webhook/firma 11 pos 10B + sync/ventana/reparación/transporte 22 pos 11 + legal 25 pos 12 + reembolsos/contracargos 15 pos 13 + origin/back_url 6 pos 13 + aprobación/comentarios 30 pos 14 + título de enlaces 6 (04-dic)** en `tests/unit/`) |
+| Test unit | Vitest 4 (815 tests: matriz R2 + branding + catálogo + virola pos 4 + color pos 5 + diseño pos 6-7 + desborde pos 7 + ticket export pos 8 + ficha snapshot/textos pos 9 + links núcleo/visor pos 10A + **pagos core 32 + webhook/firma 11 pos 10B + sync/ventana/reparación/transporte 22 pos 11 + legal 25 pos 12 + reembolsos/contracargos 15 pos 13 + origin/back_url 6 pos 13 + aprobación/comentarios 30 pos 14 + título de enlaces 6 (04-dic) + limpieza de vencidos 2 (09-dic)** en `tests/unit/`) |
 | PDF | pdf-lib 1.17 (pos 9: envoltorio A4 de la ficha; carga diferida con `import()`, fuera del chunk inicial) |
 
 > Pinning deliberado: `next@15.5` (línea estable) por compatibilidad oficial con
@@ -112,7 +112,7 @@ simulador-mates/
     encode-logo.ts   → pipeline del logo en CLIENTE (webp ≤512 + thumb 144)
     supabase/        → client / server / service (+ Storage branding + client anónimo para RLS de aprobaciones) / middleware
   supabase/
-    migrations/  → esquema: 0001_auth_skeleton · 0002_profile_fields · 0003_projects_owner_default · 0004_shareable_links (links + link_approvals RLS pública + buckets) · 0005_subscriptions (ciclo de cobro: subscriptions + payments + checkout_intents, RLS owner select, grants inline) · 0006_price_pro_36799 (precio de lanzamiento ARS 36.799/mes) · 0007_payment_sync (POS 11: last_checkout_at/last_synced_at + applied_at/email_*/source + backfill 10B + índices) · 0008_legal (POS 12: legal_acceptances + legal_requests, RLS owner select en aceptaciones, service-role en solicitudes, índice de token y helper `legal_find_user_by_email`) · 0009_refunds_chargebacks (POS 13: estados de pago + refunded_amount/status_detail/updated_at, `revocada` + closure_reason/closed_at, payment_adjustments append-only con dedupe e RLS owner select) · 0010_link_responses (POS 14: decisión/observación única por link, RLS service-role-only, constraints de motivo/canal y RPCs transaccionales `link_register_decision`/`link_register_observation`) · 0011_preapproval_plans · 0012_cancellation_refunds · 0013_project_retention (state nullable + `editable_cleared_at` + índice de limpieza perezosa) · 0014_link_titles (`links.title`: nombre propio de cada versión + backfill desde el proyecto) · 0015_workshop_slug (slug público del taller; pendiente de aplicar) · 0016_aprobacion_y_comentarios (`projects.status`/`approved_at`/`observed_at`, comentario 1..300 y RPCs que actualizan ambos; pendiente de aplicar) (idempotentes, sin DROP)
+    migrations/  → esquema: 0001_auth_skeleton · 0002_profile_fields · 0003_projects_owner_default · 0004_shareable_links (links + link_approvals RLS pública + buckets) · 0005_subscriptions (ciclo de cobro: subscriptions + payments + checkout_intents, RLS owner select, grants inline) · 0006_price_pro_36799 (precio de lanzamiento ARS 36.799/mes) · 0007_payment_sync (POS 11: last_checkout_at/last_synced_at + applied_at/email_*/source + backfill 10B + índices) · 0008_legal (POS 12: legal_acceptances + legal_requests, RLS owner select en aceptaciones, service-role en solicitudes, índice de token y helper `legal_find_user_by_email`) · 0009_refunds_chargebacks (POS 13: estados de pago + refunded_amount/status_detail/updated_at, `revocada` + closure_reason/closed_at, payment_adjustments append-only con dedupe e RLS owner select) · 0010_link_responses (POS 14: decisión/observación única por link, RLS service-role-only, constraints de motivo/canal y RPCs transaccionales `link_register_decision`/`link_register_observation`) · 0011_preapproval_plans · 0012_cancellation_refunds · 0013_project_retention (state nullable + `editable_cleared_at` + índice de limpieza perezosa) · 0014_link_titles (`links.title`: nombre propio de cada versión + backfill desde el proyecto) · 0015_workshop_slug (slug público del taller; pendiente de aplicar) · 0016_aprobacion_y_comentarios (`projects.status`/`approved_at`/`observed_at`, comentario 1..300 y RPCs que actualizan ambos; pendiente de aplicar) · 0017_link_expiry_cleanup (`projects.backup_until` + índice de vencidos para borrar links vencidos sin aprobación; pendiente de aplicar) (idempotentes, sin DROP)
     ops/         → reparaciones re-ejecutables: 0901 backfill · 0910 grants · 0920 purga R8
   tests/         → Vitest (unit; 23 archivos): payments-core + payments-webhook (pos 10B) + payments-sync (pos 11) + **payments-refunds (pos 13: clamp/estado/ciclo/impacto/reverso)** · links-core + links-view (pos 10A) + **links-responses + links-mail (pos 14: 300 code points, aprobación/comentario, inmutabilidad, emails)** · quote-snapshot + quote-texts (pos 9) · export-ticket (pos 8) · overflow · design · color · virola · catalog · branding · matriz · **legal-core (pos 12: códigos, validación, 10 días, rate limit, token, gate checkout, escape)**
   three/         → motor 3D (pos 3): lathe-builder.ts · visual-skeleton.ts (+ three/README.md)
@@ -168,7 +168,7 @@ simulador-mates/
    13. `supabase/migrations/0013_project_retention.sql` — **retención del respaldo editable**:
        `projects.state` pasa a nullable, se agrega `editable_cleared_at` y el índice de la
        limpieza perezosa (tope global de 15 días desde la creación del link; dentro de
-       ese tope: 48 h vigente · 15 días aprobado · 7 días rechazado/vencido).
+       ese tope: 48 h vigente · 15 días aprobado · 7 días con comentario/vencido).
        ✅ Requerida por esta versión: sin ella el editor y «Mis enlaces» fallan en DB real.
    14. `supabase/migrations/0014_link_titles.sql` — **nombre propio de cada enlace**:
        agrega `links.title` (editable, fuera del payload congelado) y hace backfill de los
@@ -182,6 +182,11 @@ simulador-mates/
        comentarios**: `projects.status` (`en_proceso`/`aprobado`/`con_observaciones`) +
        `approved_at`/`observed_at`, comentario 1..300 y RPCs que actualizan el proyecto en
        la misma transacción; backfill desde respuestas/aprobaciones existentes.
+       ⏳ Pendiente de aplicar en TEST y producción.
+   17. `supabase/migrations/0017_link_expiry_cleanup.sql` — **links vencidos**:
+       `projects.backup_until` para conservar el respaldo editable cuando el link que lo
+       originó ya se borró, más el índice `links (user_id, expires_at)`. La limpieza
+       perezosa borra los links vencidos sin aprobación al abrir «Enlaces» o el editor.
        ⏳ Pendiente de aplicar en TEST y producción.
 4. **Dashboard (Auth)**
    - Providers → **Google**: activarlo (Client ID/Secret de Google Cloud) + Redirect URLs:
@@ -406,10 +411,10 @@ red un momento para ver el banner del borrador local.
 | `linkId` 6 chars `[a-z0-9]` (R2) canónico case-insensitive con reintentos de colisión; URL `/v/{slug}/hecho-para-vos/{id}` desde el origin del request (slug único del taller, migración `0015`; `/v/{id}` legacy redirige) | ✅ `lib/links/identity.ts` + `lib/links/path.ts` (`generateUniqueLinkId` inyectable) |
 | Payload `schemaVersion 2` (R4): labels ≤40 truncado elegante, escala %⇒fracción 0–1.10 3 dec, rotación módulo 360, espejo; compat legacy 1:1 | ✅ `lib/links/payload.ts` + `buildPublicView` (`view-shape.ts`) re-arbitra todo en el visor (10 tests) |
 | Assets re-encodados (R3): ≤1024²/≤300 KB por diseño en URLs de larga vida; `mateConfig` construido SERVER-SIDE desde `projects.state` | ✅ PNG escalera 1024/768/512 (`asset-encode.ts`, alpha intacto) → `link-assets/{id}/design.ext` público + original ≤10 MB → `designs/{user}/{project}` privado + logo del taller copiado POR VERSIÓN (`{id}/logo.png`, degrada a iniciales si falla) |
-| Vigencia 48 h + "por vencer" ≤6 h (R5); estados del editor con prioridad aprobado>vencido>por_vencer>vigente | ✅ `lib/links/states.ts` (`linkEditionState`/`editionBadgeText`) + badge en el modal de versiones + aviso en el visor; retención del respaldo editable en `lib/links/retention.ts` |
+| Vigencia 48 h + "por vencer" ≤6 h (R5); badge **APROBADO** único; los links vencidos sin aprobación se borran y los que quedan tienen prioridad aprobado>por_vencer>vigente | ✅ `lib/links/states.ts` (`linkEditionState`/`editionBadgeText`) + limpieza perezosa `lib/links/cleanup.ts` + badge en el modal de versiones + aviso en el visor; retención del respaldo editable en `lib/links/retention.ts` |
 | Publicación con desborde documentado (R7): confirmación por variante + `risk` congelado INTERNO (el cliente jamás lo ve) | ✅ `currentOverflowCheck` por `scalePct` de cada variante + mini-diálogo de la shell reutilizado con CTAs "Publicar de todas formas"/"Volver a ajustar" + `LinkVariantRisk` en el payload |
 | Paywall server-side (R8): FREE ⇒ 402 `links.generate` + Paywall; abrir/ver/aprobar público SIN sesión | ✅ plan desde `users` con service-role (fail-closed) en POST; middleware: `/v` deliberadamente fuera del redirect a /auth |
-| Aprobación registrada ANTES de abrir WhatsApp (R6), acumulable, badge "APROBADO Opción B" | ✅ `POST /api/links/[id]/approvals` (404 inexistente / 410 vencido / variante validada contra el payload) + INSERT con cliente ANÓNIMO ⇒ la DB (`approvals_public_insert` + `link_open_for_approval`) es la última palabra; texto de WhatsApp nombra la opción EXACTA |
+| Aprobación registrada ANTES de abrir WhatsApp (R6), acumulable, badge **APROBADO** sin variante | ✅ `POST /api/links/[id]/approvals` (404 inexistente / 410 vencido / variante validada contra el payload) + INSERT con cliente ANÓNIMO ⇒ la DB (`approvals_public_insert` + `link_open_for_approval`) es la última palabra; texto de WhatsApp nombra la opción EXACTA (solo legacy) |
 | Export del panel completo: Copiar Enlace / Enviar por WhatsApp con mensaje pre-armado EXACTO / vence el DD/AA / eliminar una versión propia | ✅ `link-modal.tsx` (draft+versiones+resultado; share `wa.me/?text=` SIN destinatario — WhatsApp abre el selector de contactos y no depende del número del Perfil; borrado con confirmación inline) |
 | Decisión nov-2026: **un solo diseño por enlace** (A/B/C desactivadas) | ✅ tarjeta `variants-card.tsx` con el aviso "Solo se puede enviar un diseño por ahora"; `buildPublishVariant()` publica el diseño vigente como `A` y `POST /api/links` exige exactamente 1 variante; los links viejos con A/B/C se siguen leyendo |
 | Borrador de variantes persiste en `projects.state.linkDraft` (se conserva para una futura reactivación; la tarjeta ya no lo edita) | ✅ `StoredVariantRow`/`normalizeVariantRows` (`payload.ts`) + `setLinkDraft` en el store + normalizador jsonb |
@@ -496,7 +501,7 @@ plan no cambia; el spec §4 describe el email del cambio de estado, no el de aud
 | **R14.12** Emails legítimos y escape | ✅ `aprobacion_cliente`/`observacion_cliente`/`decision_cliente` en la lista cerrada R10; HTML escapado; asunto sin saltos; sin email/teléfono del cliente |
 | **R14.13** Compatibilidad legacy | ✅ `link_approvals` cuenta como aprobación y bloquea una decisión nueva; el link muestra la confirmación de aprobación y permite un comentario |
 | **R14.14** Límite real de 300 code points | ✅ contador `[...text].length`, normalización `\r\n`/controles/3+ saltos y `char_length` en PostgreSQL (coinciden con emojis y acentos) |
-| **Migraciones** | ✅ `0010_link_responses.sql` aplicada 23-nov-2026 · ⏳ `0016_aprobacion_y_comentarios.sql` pendiente de aplicar en TEST y producción |
+| **Migraciones** | ✅ `0010_link_responses.sql` aplicada 23-nov-2026 · ⏳ `0015_workshop_slug.sql`, `0016_aprobacion_y_comentarios.sql` y `0017_link_expiry_cleanup.sql` pendientes de aplicar en TEST y producción |
 | **Tests** | ✅ `links-responses.test.ts` + `links-mail.test.ts` (30) y **QA de integración** (`docs/qa-posicion-14.md`, actualizado al flujo de aprobación/comentario) |
 
 **Q1–Q8 (v0.2) resueltas:** una sola vez global/server-side; el visor nuevo aprueba o comenta (el rechazo queda solo para links legacy); aprobar y comentar son acciones independientes, con el comentario disponible antes de aprobar; 300 code points; email automático al taller sin datos del cliente; el panel muestra badge, observación, fecha y canal; spec primero y revisión antes de implementar. **Fuera de alcance:** chat, adjuntos, email al cliente, cambio de decisión y reapertura del mismo link.
@@ -507,7 +512,7 @@ plan no cambia; el spec §4 describe el email del cambio de estado, no el de aud
 npm run dev         # editor + API
 npm run build       # build de producción (typecheck incluido)
 npm run typecheck   # tsc --noEmit
-npm run test        # Vitest unitario (matriz R2 + branding + catálogo + virola + color + diseño + desborde + ticket export + ficha snapshot/textos + links + aprobación/comentarios + pagos + sync + legal + reembolsos + título de enlaces, 813 tests)
+npm run test        # Vitest unitario (matriz R2 + branding + catálogo + virola + color + diseño + desborde + ticket export + ficha snapshot/textos + links + aprobación/comentarios + limpieza de vencidos + pagos + sync + legal + reembolsos + título de enlaces, 815 tests)
 npm run test:qa     # QA de integración (Supabase TEST + MP TEST + Next dev; requiere QA_ALLOW_MUTATIONS=1)
 ```
 
