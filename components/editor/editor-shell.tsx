@@ -708,7 +708,7 @@ export default function EditorShell({
       />
 
       {projectUnavailable && (
-        <div className="mx-auto mt-4 w-full max-w-6xl px-4">
+        <div className="mx-auto mt-4 w-full max-w-7xl px-4">
           <p
             role="status"
             className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-warning"
@@ -719,7 +719,7 @@ export default function EditorShell({
       )}
 
       {projectArchived && !projectId && (
-        <div className="mx-auto mt-4 w-full max-w-6xl px-4">
+        <div className="mx-auto mt-4 w-full max-w-7xl px-4">
           <div
             role="status"
             className="rounded-xl border border-info/40 bg-info/10 px-3 py-2.5 text-xs leading-relaxed text-info"
@@ -741,7 +741,7 @@ export default function EditorShell({
       )}
 
       {designRestoreError && !designAsset && (
-        <div className="mx-auto mt-2 w-full max-w-6xl px-4">
+        <div className="mx-auto mt-2 w-full max-w-7xl px-4">
           <p
             role="status"
             className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-warning"
@@ -752,7 +752,7 @@ export default function EditorShell({
         </div>
       )}
 
-      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 pb-28 lg:grid-cols-[1fr_360px] lg:pb-8">
+      <main className="mx-auto grid w-full max-w-7xl flex-1 gap-5 px-4 py-6 pb-28 lg:grid-cols-[1fr_320px] lg:pb-8">
         {/* Estudio 3D (posiciones 4–7: catálogo + medidas + color + grabado con rotación/
             escala + guías + auto-giro + pulso de desborde) · pos 8 R4: en demo, bloqueo
             DOM del lienzo (contextmenu/arrastre) + watermark cocida (prop watermark). */}

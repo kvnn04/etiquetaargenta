@@ -83,6 +83,7 @@ import {
   thermoFramingMm,
 } from '@/three/framing';
 import { StudioEnvironment } from '@/three/studio-environment';
+import { PremiumStage } from '@/three/premium-stage';
 import { woodGrainTexture } from '@/three/wood-grain';
 import { createEngravingMaterial, ENGRAVING_LIFT_MM } from '@/three/engraving-material';
 import {
@@ -727,19 +728,39 @@ export default function ViewerScene({
   const framing = useMemo(() => {
     if (matebox) {
       const f = mateboxFramingMm(matebox.matebox);
-      return { sphereRadiusMm: f.sphereRadiusMm, targetY: f.centerYMm };
+      return {
+        sphereRadiusMm: f.sphereRadiusMm,
+        targetY: f.centerYMm,
+        subjectRadiusMm: f.maxRadiusMm,
+        subjectHeightMm: f.centerYMm * 2,
+      };
     }
     if (board) {
       const f = boardFramingMm(board.board);
-      return { sphereRadiusMm: f.sphereRadiusMm, targetY: f.centerYMm };
+      return {
+        sphereRadiusMm: f.sphereRadiusMm,
+        targetY: f.centerYMm,
+        subjectRadiusMm: f.maxRadiusMm,
+        subjectHeightMm: board.board.thicknessMm,
+      };
     }
     if (box) {
       const f = boxFramingMm(box.box);
-      return { sphereRadiusMm: f.sphereRadiusMm, targetY: f.centerYMm };
+      return {
+        sphereRadiusMm: f.sphereRadiusMm,
+        targetY: f.centerYMm,
+        subjectRadiusMm: f.maxRadiusMm,
+        subjectHeightMm: box.box.lidTopYMm,
+      };
     }
     if (thermo) {
       const f = thermoFramingMm(thermo.thermo);
-      return { sphereRadiusMm: f.sphereRadiusMm, targetY: f.centerYMm };
+      return {
+        sphereRadiusMm: f.sphereRadiusMm,
+        targetY: f.centerYMm,
+        subjectRadiusMm: f.maxRadiusMm,
+        subjectHeightMm: f.centerYMm * 2,
+      };
     }
     const f = productFramingMm(
       mateProduct ?? resolveMateModel(null),
@@ -750,7 +771,12 @@ export default function ViewerScene({
     const targetY = mateProduct?.fixed
       ? mateProduct.fixed.totalHeightMm / 2
       : CAMERA_TARGET_Y_MM;
-    return { sphereRadiusMm: f.sphereRadiusMm, targetY };
+    return {
+      sphereRadiusMm: f.sphereRadiusMm,
+      targetY,
+      subjectRadiusMm: f.maxRadiusMm,
+      subjectHeightMm: f.heightTopMm,
+    };
   }, [board, box, thermo, matebox, mateProduct, view.mate.intDiameter, view.mate.extDiameter]);
 
   const orbitTarget = useMemo(
@@ -786,8 +812,12 @@ export default function ViewerScene({
       gl={{ antialias: true, alpha: false }}
       style={{ position: 'absolute', inset: 0 }}
     >
-      <color attach="background" args={['#1C1A19']} />
       <StudioEnvironment />
+      {/* Mismo escenario premium que el editor: fondo, mesa, pedestal y focos. */}
+      <PremiumStage
+        subjectRadiusMm={framing.subjectRadiusMm}
+        subjectHeightMm={framing.subjectHeightMm}
+      />
       <hemisphereLight intensity={0.55} groundColor="#14100c" color="#fff4e0" />
       <directionalLight position={[200, 260, 220]} intensity={1.15} color="#ffe9c4" />
       <directionalLight position={[-220, 90, -160]} intensity={0.5} color="#9fb4d8" />
@@ -923,13 +953,6 @@ export default function ViewerScene({
           </>
         )}
       </group>
-
-      {/* Suelo invisible (mismo color que el fondo, sin tonemapping): no deja
-          una línea de horizonte detrás del producto. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
-        <circleGeometry args={[1200, 64]} />
-        <meshBasicMaterial color="#1C1A19" toneMapped={false} />
-      </mesh>
 
       {/* La tabla y la caja bolsa no giran solas: el visor queda quieto para
           leer el grabado. */}

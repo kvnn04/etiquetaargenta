@@ -133,6 +133,7 @@ import {
   thermoFramingMm,
 } from '@/three/framing';
 import { StudioEnvironment } from '@/three/studio-environment';
+import { PremiumStage } from '@/three/premium-stage';
 import { woodGrainTexture } from '@/three/wood-grain';
 import { createEngravingMaterial, ENGRAVING_LIFT_MM } from '@/three/engraving-material';
 import {
@@ -1410,6 +1411,8 @@ export default function StudioScene({
 }: StudioSceneProps) {
   const groupRef = useRef<THREE.Group | null>(null);
   const mateModel = useEditorStore((s) => s.mateModel);
+  const intDiameter = useEditorStore((s) => s.intDiameter);
+  const extDiameter = useEditorStore((s) => s.extDiameter);
   const catalogProduct = useMemo(() => resolveProduct(mateModel), [mateModel]);
   const thermo = isThermoProduct(catalogProduct) ? catalogProduct : null;
   const box = isBoxProduct(catalogProduct) ? catalogProduct : null;
@@ -1419,6 +1422,31 @@ export default function StudioScene({
     () => (thermo || box || board || matebox ? null : resolveMateModel(mateModel)),
     [thermo, box, board, matebox, mateModel],
   );
+  /* El escenario escala con la silueta real (ancho + alto) del producto
+   * elegido: la misma mesa y el mismo pedestal, proporcionados a cada pieza. */
+  const stageSubject = useMemo(() => {
+    if (box) {
+      const framing = boxFramingMm(box.box);
+      return { radiusMm: framing.maxRadiusMm, heightMm: box.box.lidTopYMm };
+    }
+    if (board) {
+      const framing = boardFramingMm(board.board);
+      return { radiusMm: framing.maxRadiusMm, heightMm: board.board.thicknessMm };
+    }
+    if (matebox) {
+      const framing = mateboxFramingMm(matebox.matebox);
+      return { radiusMm: framing.maxRadiusMm, heightMm: framing.centerYMm * 2 };
+    }
+    if (thermo) {
+      const framing = thermoFramingMm(thermo.thermo);
+      return { radiusMm: framing.maxRadiusMm, heightMm: framing.centerYMm * 2 };
+    }
+    if (mateProduct) {
+      const framing = productFramingMm(mateProduct, intDiameter, extDiameter);
+      return { radiusMm: framing.maxRadiusMm, heightMm: framing.heightTopMm };
+    }
+    return { radiusMm: 45, heightMm: 140 };
+  }, [box, board, matebox, thermo, mateProduct, intDiameter, extDiameter]);
   /* Mientras se mueve el grabado del termo con el dedo, la cámara no orbita:
    * el diseño sigue al puntero y no al revés. La tabla y la caja bolsa no
    * arrastran: su posición se ajusta solo con los sliders del menú. */
@@ -1472,8 +1500,13 @@ export default function StudioScene({
       gl={{ antialias: true, alpha: false }}
       style={{ position: 'absolute', inset: 0 }}
     >
-      <color attach="background" args={['#1C1A19']} />
       <StudioEnvironment />
+      {/* Fondo radial, mesa de nogal, pedestal de mármol y cuatro focos:
+          mismo decorado para todos los productos y para el visor público. */}
+      <PremiumStage
+        subjectRadiusMm={stageSubject.radiusMm}
+        subjectHeightMm={stageSubject.heightMm}
+      />
       <hemisphereLight intensity={0.55} groundColor="#14100c" color="#fff4e0" />
       <directionalLight position={[200, 260, 220]} intensity={1.15} color="#ffe9c4" />
       <directionalLight position={[-220, 90, -160]} intensity={0.5} color="#9fb4d8" />
@@ -1511,13 +1544,6 @@ export default function StudioScene({
           </>
         )}
       </group>
-
-      {/* Suelo invisible: mismo color que el fondo para que no aparezca el
-          borde del disco como una línea de horizonte detrás del mate. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
-        <circleGeometry args={[1200, 64]} />
-        <meshBasicMaterial color="#1C1A19" toneMapped={false} />
-      </mesh>
 
       {/* La tabla es plana y la caja bolsa tiene un frente fijo: girar el grupo
           sobre Y rotaría el grabado fuera de la vista. */}
