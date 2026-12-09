@@ -19,7 +19,7 @@ import {
   thermoFinishLabel,
   thermoPaletteFor,
 } from '@/lib/thermo';
-import { isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isThermoProduct, resolveProduct, showsRecentColors } from '@/lib/catalog';
 import { normalizeHex } from '@/lib/color';
 import { useEditorStore } from '@/lib/store/editor';
 
@@ -59,10 +59,9 @@ export default function ThermoColorCard() {
   const addRecentColor = useEditorStore((s) => s.addRecentColor);
   const recent = useEditorStore((s) => s.recentColors.body);
 
-  const spec = useMemo(() => {
-    const product = resolveProduct(mateModel);
-    return isThermoProduct(product) ? product.thermo : null;
-  }, [mateModel]);
+  const product = useMemo(() => resolveProduct(mateModel), [mateModel]);
+  const spec = useMemo(() => (isThermoProduct(product) ? product.thermo : null), [product]);
+  const showRecent = showsRecentColors(product);
   const palette = useMemo(() => thermoPaletteFor(spec), [spec]);
   const defaultColor = useMemo(() => thermoDefaultBodyColor(spec), [spec]);
 
@@ -116,7 +115,7 @@ export default function ThermoColorCard() {
             />
           ))}
         </div>
-        {recent.length > 0 && (
+        {showRecent && recent.length > 0 && (
           <div className="space-y-1.5">
             <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted-soft">
               Recientes

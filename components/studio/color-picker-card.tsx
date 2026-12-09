@@ -12,7 +12,12 @@ import {
   type BodyPresetId,
 } from '@/lib/color';
 import { useEditorStore } from '@/lib/store/editor';
-import { isTorpedoProduct, resolveProduct } from '@/lib/catalog';
+import {
+  isTorpedoProduct,
+  resolveProduct,
+  showsQuickColorPalette,
+  showsRecentColors,
+} from '@/lib/catalog';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -120,7 +125,13 @@ export default function ColorPickerCard() {
 
   /* Torpedo: la banda metálica cónica usa el mismo selector de metal que la
    * virola del resto de los mates. */
-  const torpedo = isTorpedoProduct(resolveProduct(mateModel));
+  const product = resolveProduct(mateModel);
+  const torpedo = isTorpedoProduct(product);
+
+  /* Camionero, Imperial y Torpedo: sin paleta rápida ni colores recientes, ni
+   * en el cuerpo ni en la virola/banda. El color personalizado sigue disponible. */
+  const showQuickColors = showsQuickColorPalette(product);
+  const showRecentColors = showsRecentColors(product);
 
   /* Refs for hidden native <input type="color"> */
   const bodyPickerRef = useRef<HTMLInputElement>(null);
@@ -236,26 +247,28 @@ export default function ColorPickerCard() {
         </div>
 
         {/* A3 — Paleta rápida */}
-        <div className="space-y-1">
-          <p className="text-[11px] font-medium uppercase tracking-[.12em] text-muted-soft">Colores rápidos</p>
-          <div className="flex flex-wrap gap-1.5">
-            {COMMERCIAL_QUICK_COLORS.map((c) => (
-              <Swatch
-                key={c.hex}
-                hex={c.hex}
-                title={c.name}
-                onClick={() => {
-                  setBodyColor(c.hex);
-                  addRecentColor('body', c.hex);
-                }}
-                active={bodyColor === c.hex}
-              />
-            ))}
+        {showQuickColors && (
+          <div className="space-y-1">
+            <p className="text-[11px] font-medium uppercase tracking-[.12em] text-muted-soft">Colores rápidos</p>
+            <div className="flex flex-wrap gap-1.5">
+              {COMMERCIAL_QUICK_COLORS.map((c) => (
+                <Swatch
+                  key={c.hex}
+                  hex={c.hex}
+                  title={c.name}
+                  onClick={() => {
+                    setBodyColor(c.hex);
+                    addRecentColor('body', c.hex);
+                  }}
+                  active={bodyColor === c.hex}
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* A4 — Recientes */}
-        {recentColors?.body && recentColors.body.length > 0 && (
+        {showRecentColors && recentColors?.body && recentColors.body.length > 0 && (
           <div className="space-y-1">
             <p className="text-[11px] font-medium uppercase tracking-[.12em] text-muted-soft">Recientes</p>
             <div className="flex flex-wrap gap-1.5">
@@ -346,26 +359,28 @@ export default function ColorPickerCard() {
         </div>
 
         {/* B3 — Paleta rápida */}
-        <div className="space-y-1">
-          <p className="text-[11px] font-medium uppercase tracking-[.12em] text-muted-soft">Colores rápidos</p>
-          <div className="flex flex-wrap gap-1.5">
-            {COMMERCIAL_QUICK_COLORS.map((c) => (
-              <Swatch
-                key={c.hex}
-                hex={c.hex}
-                title={c.name}
-                onClick={() => {
-                  setVirolaColor(c.hex);
-                  addRecentColor('virola', c.hex);
-                }}
-                active={virolaColor === c.hex}
-              />
-            ))}
+        {showQuickColors && (
+          <div className="space-y-1">
+            <p className="text-[11px] font-medium uppercase tracking-[.12em] text-muted-soft">Colores rápidos</p>
+            <div className="flex flex-wrap gap-1.5">
+              {COMMERCIAL_QUICK_COLORS.map((c) => (
+                <Swatch
+                  key={c.hex}
+                  hex={c.hex}
+                  title={c.name}
+                  onClick={() => {
+                    setVirolaColor(c.hex);
+                    addRecentColor('virola', c.hex);
+                  }}
+                  active={virolaColor === c.hex}
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* B4 — Recientes */}
-        {recentColors?.virola && recentColors.virola.length > 0 && (
+        {showRecentColors && recentColors?.virola && recentColors.virola.length > 0 && (
           <div className="space-y-1">
             <p className="text-[11px] font-medium uppercase tracking-[.12em] text-muted-soft">Recientes</p>
             <div className="flex flex-wrap gap-1.5">

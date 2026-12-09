@@ -7,6 +7,9 @@ import {
   maxRadiusMm,
   radiusAtHeightMm,
   resolveMateModel,
+  resolveProduct,
+  showsQuickColorPalette,
+  showsRecentColors,
   silhouetteOf,
   validateCatalog,
 } from '@/lib/catalog';
@@ -43,6 +46,33 @@ describe('catálogo R1 (registro central)', () => {
   it('alturas totales de referencia: Camionero 132 mm · Imperial 120 mm', () => {
     expect(getProduct('camionero')!.shape.totalHeightMm).toBe(132);
     expect(getProduct('imperial')!.shape.totalHeightMm).toBe(120);
+  });
+});
+
+describe('visibilidad de colores por producto', () => {
+  it('Camionero, Imperial y Torpedo no muestran paleta rápida ni recientes', () => {
+    for (const id of ['camionero', 'imperial', 'torpedo']) {
+      const product = resolveProduct(id);
+      expect(showsQuickColorPalette(product), id).toBe(false);
+      expect(showsRecentColors(product), id).toBe(false);
+    }
+  });
+
+  it('los siete térmicos no muestran recientes pero conservan la paleta rápida', () => {
+    const ids = [
+      'mate-recto-termico',
+      'mate-acero-inoxidable',
+      'termo-media-manija-1l',
+      'termo-system-1l',
+      'vaso-quencher-40oz',
+      'botella-bowling-500ml',
+      'botella-deportiva-500ml',
+    ];
+    for (const id of ids) {
+      const product = resolveProduct(id);
+      expect(showsRecentColors(product), id).toBe(false);
+      expect(showsQuickColorPalette(product), id).toBe(true);
+    }
   });
 });
 

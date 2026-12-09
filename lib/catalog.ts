@@ -1404,6 +1404,48 @@ export const BOARD_MODEL_ID = 'tabla-asado';
 export const MATEBOX_MODEL_ID = 'caja-bolsa-mate-15x15x15';
 export const MATEBOX_21_MODEL_ID = 'caja-bolsa-mate-21x21x12';
 
+/* -------------------------------------------------------------------------- */
+/* Visibilidad de los helpers de color por producto                           */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Camionero, Imperial y Torpedo dejaron de mostrar la paleta de «Colores
+ * rápidos» tanto en el cuerpo como en la virola/banda: quedan los presets y el
+ * color personalizado.
+ */
+const PRODUCTS_WITHOUT_QUICK_COLORS = new Set<string>([
+  'camionero',
+  'imperial',
+  TORPEDO_MODEL_ID,
+]);
+
+/**
+ * Productos sin fila de «Recientes» en su selector de color: Camionero,
+ * Imperial, Torpedo y los siete térmicos (mates, termos, vaso y botellas).
+ */
+const PRODUCTS_WITHOUT_RECENT_COLORS = new Set<string>([
+  'camionero',
+  'imperial',
+  TORPEDO_MODEL_ID,
+  RECTO_MATE_MODEL_ID,
+  ACERO_MATE_MODEL_ID,
+  THERMO_MODEL_ID,
+  THERMO_SYSTEM_MODEL_ID,
+  QUENCHER_MODEL_ID,
+  BOTTLE_MODEL_ID,
+  SPORT_BOTTLE_MODEL_ID,
+]);
+
+/** ¿El producto muestra la paleta rápida de colores? */
+export function showsQuickColorPalette(product: CatalogProduct): boolean {
+  return !PRODUCTS_WITHOUT_QUICK_COLORS.has(product.id);
+}
+
+/** ¿El producto muestra la fila de colores recientes? */
+export function showsRecentColors(product: CatalogProduct): boolean {
+  return !PRODUCTS_WITHOUT_RECENT_COLORS.has(product.id);
+}
+
 /**
  * Resuelve cualquier producto del catálogo. Un id de termo devuelve el termo;
  * un id desconocido cae al mate por defecto.
