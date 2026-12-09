@@ -8,11 +8,56 @@
  * ============================================================================ */
 
 import { describe, expect, it } from 'vitest';
-import { mailDecisionCliente, mailObservationCliente } from '@/lib/links/mail';
+import {
+  mailApprovalCliente,
+  mailDecisionCliente,
+  mailObservationCliente,
+} from '@/lib/links/mail';
 
 const T0 = Date.UTC(2026, 10, 23, 15, 0, 0);
 
-describe('R14.5 — email de RECHAZO', () => {
+describe('APROBACIÓN — email al taller', () => {
+  it('asunto, producto/versión, fecha e idempotencia', () => {
+    const mail = mailApprovalCliente({
+      to: 'taller@example.com',
+      linkId: '3a8f9b',
+      linkUrl: 'https://simulador.com/v/3a8f9b',
+      workshopName: 'Etiqueta Argenta',
+      linkTitle: 'Mate para papá',
+      productLabel: 'Mate camionero',
+      variantLabel: 'Opción A: Iniciales',
+      approvedAtMs: T0,
+    });
+    expect(mail.kind).toBe('aprobacion_cliente');
+    expect(mail.to).toBe('taller@example.com');
+    expect(mail.subject).toBe('Tu cliente aprobó el diseño — /v/3a8f9b');
+    expect(mail.idempotencyKey).toBe('link-approval:3a8f9b');
+    expect(mail.html).toContain('Mate para papá');
+    expect(mail.html).toContain('Mate camionero');
+    expect(mail.html).toContain('Opción A: Iniciales');
+    expect(mail.html).toContain('aprobado');
+    expect(mail.html).toContain('no incluye datos de contacto del cliente');
+  });
+
+  it('escapa HTML del taller, la propuesta y el producto', () => {
+    const mail = mailApprovalCliente({
+      to: 'taller@example.com',
+      linkId: '3a8f9b',
+      linkUrl: 'https://simulador.com/v/3a8f9b',
+      workshopName: '<script>alert(1)</script>',
+      linkTitle: '<b>Propuesta</b>',
+      productLabel: '<img src=x onerror=alert(1)>',
+      variantLabel: null,
+      approvedAtMs: T0,
+    });
+    expect(mail.html).not.toContain('<script>');
+    expect(mail.html).not.toContain('<img src=x');
+    expect(mail.html).toContain('&lt;script&gt;');
+    expect(mail.html).toContain('&lt;b&gt;Propuesta&lt;/b&gt;');
+  });
+});
+
+describe('R14.5 — email de RECHAZO legacy', () => {
   it('asunto, destinatario, idempotencia y motivo completo', () => {
     const mail = mailDecisionCliente({
       to: 'taller@example.com',
@@ -89,7 +134,7 @@ describe('R14.5 — email de RECHAZO', () => {
   });
 });
 
-describe('R14.5 — email de OBSERVACIÓN', () => {
+describe('COMENTARIO — email al taller', () => {
   it('sin decisión: lo dice explícitamente y no inventa una aprobación', () => {
     const mail = mailObservationCliente({
       to: 'taller@example.com',
@@ -103,7 +148,7 @@ describe('R14.5 — email de OBSERVACIÓN', () => {
       observationChannel: 'email',
     });
     expect(mail.kind).toBe('observacion_cliente');
-    expect(mail.subject).toBe('Nueva observación de tu cliente — /v/3a8f9b');
+    expect(mail.subject).toBe('Nuevo comentario de tu cliente — /v/3a8f9b');
     expect(mail.idempotencyKey).toBe('link-observation:3a8f9b');
     expect(mail.html).toContain('todavía no tiene una decisión registrada');
     expect(mail.html).toContain('¿Puedo cambiar el color?');

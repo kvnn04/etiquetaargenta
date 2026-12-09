@@ -20,11 +20,12 @@ import {
  * QA DE INTEGRACIÓN — POSICIÓN 14 (decisión y observaciones del cliente)
  * ----------------------------------------------------------------------------
  * Qué prueba DE VERDAD (sin mocks de DB):
- *   · migración 0010 aplicada: tabla, constraints, RLS y RPCs;
+ *   · migraciones 0010 + 0016 aplicadas: tabla, constraints, RLS y RPCs;
  *   · una decisión inmutable + doble escritura legacy;
- *   · rechazo con motivo obligatorio, 280 code points y normalización;
- *   · una observación sola, antes/después de aprobar, idempotente;
- *   · rechazo que reutiliza la observación y email real (capturado);
+ *   · aprobación ⇒ proyecto `aprobado` + email real (capturado);
+ *   · comentario 1..300 ⇒ proyecto `con_observaciones` + email real;
+ *   · comentario antes de aprobar; después ya no se aceptan nuevos;
+ *   · rechazo legacy con motivo obligatorio, 300 code points y normalización;
  *   · email fail-soft por HTTP (server sin credenciales Resend) + fallback;
  *   · WhatsApp disponible/ausente, href exacto y WHATSAPP_UNAVAILABLE;
  *   · legacy link_approvals ⇒ aprobado, sin decisión nueva, con observación;
@@ -33,7 +34,8 @@ import {
  *   · anon sin SELECT/INSERT ni EXECUTE de las RPCs;
  *   · escape HTML del email y ausencia de PII del cliente.
  *
- * Requiere Supabase TEST con `0010_link_responses.sql` aplicada a mano.
+ * Requiere Supabase TEST con `0010_link_responses.sql` y
+ * `0016_aprobacion_y_comentarios.sql` aplicadas a mano.
  * ========================================================================== */
 
 const BASE_URL = 'http://127.0.0.1:3100';
@@ -146,6 +148,31 @@ async function readResponse(linkId: string): Promise<ResponseRow | null> {
   return data;
 }
 
+interface ProjectStatusRow {
+  status: string;
+  approved_at: string | null;
+  observed_at: string | null;
+}
+
+async function readProjectStatus(): Promise<ProjectStatusRow | null> {
+  const { data, error } = await service
+    .from('projects')
+    .select('status, approved_at, observed_at')
+    .eq('id', projectId)
+    .maybeSingle<ProjectStatusRow>();
+  if (error) throw new Error(`readProjectStatus: ${error.message}`);
+  return data;
+}
+
+/** Proyecto limpio antes de cada escenario que mira el estado agregado. */
+async function resetProjectStatus(): Promise<void> {
+  const { error } = await owner
+    .from('projects')
+    .update({ status: 'en_proceso', approved_at: null, observed_at: null })
+    .eq('id', projectId);
+  if (error) throw new Error(`resetProjectStatus: ${error.message}`);
+}
+
 async function readApprovals(linkId: string): Promise<Array<{ variant_id: string; approved_at: string }>> {
   const { data, error } = await service
     .from('link_approvals')
@@ -213,12 +240,18 @@ function directObservation(linkId: string, message: string, channel: 'email' | '
 beforeAll(async () => {
   service = serviceClient();
 
-  /* La migración se aplica a mano en Supabase TEST: si falta, el QA lo dice
-   * con claridad en vez de fallar con PGRST205 más abajo. */
+  /* Las migraciones se aplican a mano en Supabase TEST: si falta alguna, el QA
+   * lo dice con claridad en vez de fallar con PGRST205 más abajo. */
   const probe = await service.from('link_responses').select('link_id').limit(1);
   if (probe.error) {
     throw new Error(
       `Aplicá supabase/migrations/0010_link_responses.sql en Supabase TEST antes del QA: ${probe.error.message}`,
+    );
+  }
+  const statusProbe = await service.from('projects').select('status').limit(1);
+  if (statusProbe.error) {
+    throw new Error(
+      `Aplicá supabase/migrations/0016_aprobacion_y_comentarios.sql en Supabase TEST antes del QA: ${statusProbe.error.message}`,
     );
   }
 
@@ -275,9 +308,10 @@ describe('URL pública — slug del taller', () => {
   });
 });
 
-describe('R14.1/R14.7 — una decisión, doble escritura legacy e inmutabilidad', () => {
-  it('aprueba una vez, reintenta idempotente y bloquea variante/rechazo', async () => {
+describe('APROBACIÓN — una decisión, doble escritura legacy e inmutabilidad', () => {
+  it('aprueba una vez, avisa al taller, reintenta idempotente y bloquea variante/rechazo', async () => {
     const linkId = await seedLink({ variants: ['A', 'B'] });
+    await resetProjectStatus();
     capture.reset();
 
     const first = await post(`/api/links/${linkId}/decision`, {
@@ -289,9 +323,10 @@ describe('R14.1/R14.7 — una decisión, doble escritura legacy e inmutabilidad'
       ok: true,
       decision: 'approved',
       decisionVariantId: 'A',
+      emailSent: false,
+      emailError: 'env-no-configurado',
     });
-    expect(first.data?.whatsappHref).toContain(`https://wa.me/${WHATSAPP}`);
-    expect(first.data?.whatsappHref).toContain('text=');
+    expect(first.data?.whatsappHref).toBeUndefined();
 
     const row = await readResponse(linkId);
     expect(row).toMatchObject({
@@ -302,6 +337,10 @@ describe('R14.1/R14.7 — una decisión, doble escritura legacy e inmutabilidad'
     });
     expect(row?.decided_at).toBeTruthy();
     expect(await readApprovals(linkId)).toHaveLength(1);
+
+    const project = await readProjectStatus();
+    expect(project).toMatchObject({ status: 'aprobado' });
+    expect(project?.approved_at).toBe(row?.decided_at);
 
     const retry = await post(`/api/links/${linkId}/decision`, {
       decision: 'approved',
@@ -332,14 +371,14 @@ describe('R14.1/R14.7 — una decisión, doble escritura legacy e inmutabilidad'
     expect(rejected.data?.error).toBe('DECISION_TAKEN');
 
     expect((await readResponse(linkId))?.decision).toBe('approved');
-    expect(capture.emails).toHaveLength(0); // aprobar no manda email (R6)
+    expect(capture.emails).toHaveLength(0); // el server de QA no tiene Resend
 
     const html = await page(linkId);
     expect(html.status).toBe(200);
-    expect(html.html).toContain('Aprobado');
-    expect(html.html).not.toContain('Contactar al taller por WhatsApp');
-    expect(html.html).not.toContain('Copiar código de aprobación');
-    expect(html.html).not.toContain('¡Aprobar este diseño!');
+    expect(html.html).toContain(
+      '¡Aprobación registrada! Ya estamos un paso más cerca de hacerlo realidad.',
+    );
+    expect(html.html).not.toContain('Comentar diseño');
     expect(html.html).not.toContain('Rechazar diseño');
     expect(html.html).toContain('Vigencia de la propuesta');
     expect(html.html).not.toContain('Los enlaces nuevos duran');
@@ -356,7 +395,7 @@ describe('R14.1/R14.7 — una decisión, doble escritura legacy e inmutabilidad'
   });
 });
 
-describe('R14.3/R14.14 — rechazo con motivo obligatorio y 280 code points', () => {
+describe('RECHAZO LEGACY — motivo obligatorio y 300 code points', () => {
   it('valida motivo, persiste una fila y no duplica el rechazo', async () => {
     const linkId = await seedLink();
     capture.reset();
@@ -385,14 +424,14 @@ describe('R14.3/R14.14 — rechazo con motivo obligatorio y 280 code points', ()
     const tooLong = await post(`/api/links/${linkId}/decision`, {
       decision: 'rejected',
       variantId: 'A',
-      observation: 'a'.repeat(281),
+      observation: 'a'.repeat(301),
       channel: 'email',
     });
     expect(tooLong.status).toBe(400);
     expect(tooLong.data?.reason).toBe('observation');
 
-    /* 280 code points reales: cada emoji simple son 2 unidades UTF-16. */
-    const emoji = '🪵'.repeat(280);
+    /* 300 code points reales: cada emoji simple son 2 unidades UTF-16. */
+    const emoji = '🪵'.repeat(300);
     const accepted = await post(`/api/links/${linkId}/decision`, {
       decision: 'rejected',
       variantId: 'A',
@@ -413,7 +452,7 @@ describe('R14.3/R14.14 — rechazo con motivo obligatorio y 280 code points', ()
     const row = await readResponse(linkId);
     expect(row?.decision).toBe('rejected');
     expect(row?.observation).toBe(emoji);
-    expect([...(row?.observation ?? '')].length).toBe(280);
+    expect([...(row?.observation ?? '')].length).toBe(300);
     expect(row?.decision_email_error).toBe('env-no-configurado');
     expect(row?.observation_email_error).toBe('env-no-configurado');
     expect(await readApprovals(linkId)).toHaveLength(0);
@@ -450,47 +489,51 @@ describe('R14.3/R14.14 — rechazo con motivo obligatorio y 280 code points', ()
     const html = await page(linkId);
     expect(html.html).toContain('Rechazado');
     expect(html.html).not.toContain('TU OBSERVACIÓN');
-    expect(html.html).not.toContain('¡Aprobar este diseño!');
+    expect(html.html).not.toContain('Aprobar diseño');
     expect(capture.emails).toHaveLength(0); // el server de QA no tiene Resend
   });
 });
 
-describe('R14.4 — observación sola, una vez y antes/después de aprobar', () => {
-  it('normaliza, persiste sin decisión, es idempotente y sobrevive a la aprobación', async () => {
+describe('COMENTARIO — solo una vez, antes de aprobar, y sobrevive a la aprobación', () => {
+  it('normaliza, persiste, marca el proyecto y bloquea un comentario distinto', async () => {
     const linkId = await seedLink();
+    await resetProjectStatus();
     capture.reset();
 
     const first = await post(`/api/links/${linkId}/observations`, {
       message: '  Quiero cambiar\n\n\nel grabado  ',
-      channel: 'whatsapp',
+      channel: 'email',
     });
     expect(first.status).toBe(200);
     expect(first.data).toMatchObject({
       decision: null,
       observation: 'Quiero cambiar\n\nel grabado',
-      observationChannel: 'whatsapp',
+      observationChannel: 'email',
+      emailSent: false,
+      emailError: 'env-no-configurado',
     });
-    expect(first.data?.whatsappHref).toContain(`https://wa.me/${WHATSAPP}`);
-    expect(first.data?.whatsappHref).toContain(
-      encodeURIComponent('Quiero cambiar\n\nel grabado'),
-    );
+    expect(first.data?.whatsappHref).toBeUndefined();
 
     const row = await readResponse(linkId);
     expect(row?.decision).toBeNull();
     expect(row?.observation).toBe('Quiero cambiar\n\nel grabado');
-    expect(row?.observation_channel).toBe('whatsapp');
+    expect(row?.observation_channel).toBe('email');
     expect(row?.observed_at).toBeTruthy();
+    expect(await readProjectStatus()).toMatchObject({
+      status: 'con_observaciones',
+      observed_at: row?.observed_at,
+    });
 
     const retry = await post(`/api/links/${linkId}/observations`, {
       message: 'Quiero cambiar\n\nel grabado',
-      channel: 'whatsapp',
+      channel: 'email',
     });
     expect(retry.status).toBe(200);
     expect(retry.data?.already).toBe(true);
 
     const different = await post(`/api/links/${linkId}/observations`, {
       message: 'Otro texto',
-      channel: 'whatsapp',
+      channel: 'email',
     });
     expect(different.status).toBe(409);
     expect(different.data?.error).toBe('OBSERVATION_TAKEN');
@@ -504,19 +547,46 @@ describe('R14.4 — observación sola, una vez y antes/después de aprobar', () 
       decision: 'approved',
       observation: 'Quiero cambiar\n\nel grabado',
     });
+    expect(await readProjectStatus()).toMatchObject({ status: 'aprobado' });
 
     const after = await post(`/api/links/${linkId}/observations`, {
       message: 'Quiero cambiar\n\nel grabado',
-      channel: 'whatsapp',
+      channel: 'email',
     });
     expect(after.status).toBe(200);
     expect(after.data?.already).toBe(true);
 
     const html = await page(linkId);
-    expect(html.html).toContain('Observación enviada');
+    expect(html.html).toContain(
+      '¡Aprobación registrada! Ya estamos un paso más cerca de hacerlo realidad.',
+    );
+    expect(html.html).toContain('Tu comentario también quedó registrado.');
     expect(html.html).not.toContain('TU OBSERVACIÓN');
-    expect(html.html).not.toContain('¿Querés dejar una observación?');
+    expect(html.html).not.toContain('Comentar diseño');
     expect(capture.emails).toHaveLength(0);
+  });
+
+  it('después de aprobar, un comentario nuevo se bloquea sin bajar el proyecto', async () => {
+    const linkId = await seedLink();
+    await resetProjectStatus();
+
+    const approve = await post(`/api/links/${linkId}/decision`, {
+      decision: 'approved',
+      variantId: 'A',
+    });
+    expect(approve.status).toBe(200);
+
+    const comment = await post(`/api/links/${linkId}/observations`, {
+      message: 'Un cambio tardío',
+      channel: 'email',
+    });
+    expect(comment.status).toBe(409);
+    expect(comment.data?.error).toBe('DECISION_TAKEN');
+
+    const row = await readResponse(linkId);
+    expect(row?.decision).toBe('approved');
+    expect(row?.observation).toBeNull();
+    expect(await readProjectStatus()).toMatchObject({ status: 'aprobado' });
   });
 });
 
@@ -570,41 +640,56 @@ describe('R14.3/R14.4 — rechazo que reutiliza la observación + email real', (
   });
 });
 
-describe('R14.5/R14.6 — email de observación posterior a la aprobación', () => {
-  it('envía el aviso con el contexto de la decisión y no lo repite', async () => {
+describe('EMAILS REALES — comentario y aprobación al taller', () => {
+  it('el comentario avisa antes de aprobar; la aprobación avisa después y no se repite', async () => {
     const linkId = await seedLink();
-    const approved = await directDecision(linkId, 'approved', 'A', null, null);
-    expect(approved.status).toBe(200);
+    await resetProjectStatus();
     capture.reset();
 
     const observation = await directObservation(linkId, 'Más grande', 'email');
     expect(observation.status).toBe(200);
     expect(observation.body as ActionBody).toMatchObject({
       ok: true,
-      decision: 'approved',
+      decision: null,
       observation: 'Más grande',
       observationChannel: 'email',
       emailSent: true,
     });
-
-    const row = await readResponse(linkId);
-    expect(row?.observation_email_sent_at).toBeTruthy();
-    expect(row?.observation_email_error).toBeNull();
-
     expect(capture.emails).toHaveLength(1);
-    const email = capture.emails[0];
-    expect(email.subject).toMatch(
+    expect(capture.emails[0].subject).toMatch(
       new RegExp(
-        `^Nueva observación de tu cliente — /v/[a-z0-9-]+/hecho-para-vos/${linkId}$`,
+        `^Nuevo comentario de tu cliente — /v/[a-z0-9-]+/hecho-para-vos/${linkId}$`,
       ),
     );
-    expect(email.html).toContain('aprobada');
-    expect(email.html).toContain('Más grande');
+    expect(capture.emails[0].html).toContain('Más grande');
+    expect(capture.emails[0].html).toContain('Camionero');
+    expect(await readProjectStatus()).toMatchObject({ status: 'con_observaciones' });
 
-    const retry = await directObservation(linkId, 'Más grande', 'email');
+    const approved = await directDecision(linkId, 'approved', 'A', null, null);
+    expect(approved.status).toBe(200);
+    expect(approved.body as ActionBody).toMatchObject({
+      ok: true,
+      decision: 'approved',
+      emailSent: true,
+    });
+    expect(capture.emails).toHaveLength(2);
+    const approvalEmail = capture.emails[1];
+    expect(approvalEmail.subject).toMatch(
+      new RegExp(`^Tu cliente aprobó el diseño — /v/[a-z0-9-]+/hecho-para-vos/${linkId}$`),
+    );
+    expect(approvalEmail.html).toContain('Camionero');
+    expect(approvalEmail.html).toContain('Opción A');
+    expect(await readProjectStatus()).toMatchObject({ status: 'aprobado' });
+
+    const retry = await directDecision(linkId, 'approved', 'A', null, null);
     expect(retry.status).toBe(200);
     expect((retry.body as ActionBody).already).toBe(true);
-    expect(capture.emails).toHaveLength(1);
+    expect(capture.emails).toHaveLength(2);
+
+    const late = await directObservation(linkId, 'Otro cambio', 'email');
+    expect(late.status).toBe(409);
+    expect((late.body as ActionBody).error).toBe('DECISION_TAKEN');
+    expect(capture.emails).toHaveLength(2);
   });
 });
 
@@ -713,11 +798,15 @@ describe('R14.13 — compatibilidad legacy con link_approvals', () => {
     expect(await readApprovals(linkId)).toHaveLength(1);
 
     const html = await page(linkId);
-    expect(html.html).toContain('Aprobado');
+    expect(html.html).toContain(
+      '¡Aprobación registrada! Ya estamos un paso más cerca de hacerlo realidad.',
+    );
     expect(html.html).not.toContain('Aprobación registrada previamente');
-    expect(html.html).toContain('Observación enviada');
+    expect(html.html).toContain('Tu comentario también quedó registrado.');
     expect(html.html).not.toContain('TU OBSERVACIÓN');
-    expect(html.html).not.toContain('¡Aprobar este diseño!');
+    expect(html.html).not.toContain('Aprobar diseño');
+    expect(html.html).not.toContain('Comentar diseño');
+    expect(await readProjectStatus()).toMatchObject({ status: 'aprobado' });
 
     const panel = (await linksPanel()).find((version) => version.linkId === linkId);
     expect(panel).toMatchObject({
@@ -753,7 +842,7 @@ describe('R14.9 — vigencia y existencia', () => {
     const expiredHtml = await page(expiredId);
     expect(expiredHtml.status).toBe(200);
     expect(expiredHtml.html).toContain('Esta propuesta finalizó su vigencia');
-    expect(expiredHtml.html).not.toContain('¡Aprobar este diseño!');
+    expect(expiredHtml.html).not.toContain('Aprobar diseño');
 
     const deletedId = await seedLink();
     const deleted = await service.from('links').delete().eq('link_id', deletedId);

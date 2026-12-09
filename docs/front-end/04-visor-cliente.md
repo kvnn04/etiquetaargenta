@@ -64,7 +64,7 @@ El visor es público a propósito: **abrir, ver y responder no requiere sesión 
 | --- | --- |
 | Header | Logo o iniciales, nombre del taller, “Vista previa oficial” |
 | Escena | 3D a pantalla completa, con indicador de carga |
-| Panel inferior | `max-h-[38vh]` con scroll propio: variantes legacy y acciones de decisión/observación |
+| Panel inferior | `max-h-[38vh]` con scroll propio: variantes legacy y acciones de aprobación/comentario |
 
 El header es de vidrio oscuro (`bg-[#232120]/85`, `backdrop-blur`) con borde inferior. No hay navegación de app ni logo de MOCAP: manda la marca del taller.
 
@@ -115,16 +115,18 @@ El visor no muestra ficha técnica, acordeón, medidas ni datos comerciales del 
 
 ---
 
-## 3. Decisión del cliente
+## 3. Acciones del cliente
 
 ### 3.1 Reglas
 
-- **Una decisión inmutable por enlace:** aprobar o rechazar, no ambas.
-- Aprobar no acepta observación ni canal en el mismo POST.
-- Rechazar exige un canal (`email` o `whatsapp`) y un motivo de 1–280 code points, nuevo o el ya observado.
-- La decisión se registra **antes** de abrir WhatsApp.
-- Si el email falla, la fila ya quedó guardada; el visor no muestra el estado del envío.
-- Los links legacy con `link_approvals` se muestran aprobados y no admiten una decisión nueva; la observación sigue disponible una vez.
+- **Dos acciones:** aprobar el diseño o dejar un comentario. El visor público **no ofrece rechazar**.
+- **Aprobar es única e inmutable por enlace.** No acepta observación ni canal en el mismo POST.
+- Aprobar actualiza `link_responses`, mantiene la doble escritura legacy en `link_approvals` y marca el proyecto como `aprobado` con `approved_at` en la misma transacción de la RPC.
+- **Comentar** guarda un texto de **1–300 code points**, marca el proyecto como `con_observaciones` con `observed_at` y envía un email al taller.
+- Se puede **comentar primero y aprobar después**. Una vez aprobado, el visor deshabilita ambas acciones y la RPC bloquea comentarios nuevos.
+- El aviso al taller es **email automático**; el visor no muestra canal, fecha, estado del email ni códigos.
+- Los links legacy rechazados se muestran con el estado histórico “Rechazado”. El backend conserva el rechazo solo por compatibilidad; la UI pública no lo expone.
+- Los links legacy con `link_approvals` se muestran aprobados y no admiten una decisión nueva; el comentario sigue disponible una vez.
 
 ### 3.2 Estado inicial
 
@@ -132,57 +134,40 @@ Dos acciones:
 
 | Acción | Estilo | Comportamiento |
 | --- | --- | --- |
-| “Aprobar este diseño” / “Aprobar la opción elegida” | Primario, `min-h-11` | Deshabilitado hasta que haya variante y canvas listos |
-| “Rechazar diseño” | Outline con borde rosa | Abre el formulario de rechazo |
+| “Aprobar diseño” | Primario, `min-h-11` | Deshabilitado hasta que haya variante y canvas listos |
+| “Comentar diseño” | Outline, `min-h-11` | Abre el formulario de comentario |
 
-### 3.3 Rechazo
+### 3.3 Aprobar
+
+- El POST va a `/api/links/[linkId]/decision` con `decision: 'approved'` y la variante activa.
+- Confirmación en verde, sin fecha, canal, estado del email ni código:
+
+  > ¡Aprobación registrada! Ya estamos un paso más cerca de hacerlo realidad.
+
+- Ambas acciones quedan deshabilitadas. Si el cliente había comentado antes, además se muestra “Tu comentario también quedó registrado.”.
+
+### 3.4 Comentar
 
 Formulario inline:
 
-- Si ya existe una observación, se muestra como motivo y no se pide texto nuevo.
-- Si no existe, textarea “Contale al taller por qué rechazás el diseño…” con contador `N/280`.
-- Botones:
-  - “Rechazar y enviar por email” (outline).
-  - “Rechazar y enviar por WhatsApp” (primario, solo si hay WhatsApp).
-  - “Cancelar” (ghost).
-- Si ya existe una observación, los botones cambian a “Rechazar y avisar por email/WhatsApp”.
-- El botón se deshabilita si el texto supera 280.
+- Textarea “Contale al taller qué te gustaría cambiar…” con contador `N/300`.
+- Botón “Enviar comentario” (primario) y “Cancelar” (ghost).
+- “Enviar comentario” se deshabilita si el texto está vacío o supera 300 code points.
 - El foco va al textarea si la validación falla.
+- Una sola respuesta por enlace: el mismo texto es idempotente; un texto distinto devuelve `OBSERVATION_TAKEN`.
+- Confirmación: “Tu comentario fue enviado al taller.”, sin mostrar fecha, texto, canal ni estado del email.
+- Después de comentar se puede aprobar; el comentario queda asociado al proyecto.
 
-### 3.4 Aprobación
-
-Confirmación mínima, sin fecha, label, canal, estado del email ni código:
-
-- “Aprobado” en verde.
-- Los links legacy con aprobación previa muestran la misma confirmación.
-
-### 3.5 Rechazo registrado
-
-Confirmación mínima:
-
-- “Rechazado” en rosa.
-- No se repite el motivo ni se muestran fecha, canal o estado del email.
-
-### 3.6 Observación sola
-
-Puede enviarse antes o después de aprobar, mientras no haya rechazo.
-
-- Botón “¿Querés dejar una observación?” con chevron.
-- Textarea “Contale al taller qué te gustaría cambiar…” con contador `N/280`.
-- “Enviar por email” (outline) y “Enviar por WhatsApp” (primario, si hay).
-- Una sola observación por enlace; el mismo texto es idempotente.
-- Si ya existe, se muestra solo la confirmación “Observación enviada” en sky, sin fecha, texto, canal ni estado del email.
-
-### 3.7 Canales de envío
+### 3.5 Canales de envío
 
 | Canal | Comportamiento |
 | --- | --- |
-| Email | Envía aviso al taller; si falta email o falla el envío, la fila queda guardada |
-| WhatsApp | Guarda primero y luego abre `wa.me` con el texto pre-armado |
+| Email | Canal del visor nuevo. Envía el aviso al taller; si falta el email o falla el envío, la respuesta queda guardada y el email es fail-soft |
+| WhatsApp | Solo compatibilidad legacy: la fila se guarda antes de abrir `wa.me` |
 
-Después de la acción, el visor solo confirma “Aprobado”, “Rechazado” u “Observación enviada”. No muestra canal, fecha, estado del email ni código.
+Después de la acción, el visor solo confirma la aprobación o el comentario. No muestra canal, fecha, estado del email ni código.
 
-### 3.8 Errores y reintentos
+### 3.6 Errores y reintentos
 
 Los POST reintentan solo red o 5xx, con backoff `[0, 800, 2400]` ms. Los 4xx no se reintentan.
 
@@ -191,12 +176,13 @@ Los POST reintentan solo red o 5xx, con backoff `[0, 800, 2400]` ms. Los 4xx no 
 | 410 | “Esta propuesta ya no está vigente — pedile al taller un enlace nuevo.” |
 | 404 | “Esta propuesta ya no existe — pedile al taller un enlace nuevo.” |
 | 409 decisión tomada | “Ya registramos tu decisión en este enlace.” |
-| 409 observación tomada | “Ya registramos una observación en este enlace.” |
+| 409 comentario tomado | “Ya registramos una observación en este enlace.” |
+| 409 comentario tras aprobar | “Este diseño ya fue aprobado; no se pueden enviar más comentarios.” |
 | 400 WhatsApp no disponible | “El taller no tiene WhatsApp configurado. Probá por email.” |
-| 400 observación | “Revisá el texto de la observación (1 a 280 caracteres).” |
+| 400 comentario | “Revisá el comentario (1 a 300 caracteres).” |
 | Red | “No pudimos conectar con el taller. Reintentá en un momento.” |
-| Genérico de decisión | “No pudimos registrar la acción. Reintentá.” |
-| Genérico de observación | “No pudimos enviar la observación. Reintentá.” |
+| Genérico de aprobación | “No pudimos registrar la aprobación. Reintentá.” |
+| Genérico de comentario | “No pudimos enviar el comentario. Reintentá.” |
 
 ---
 
@@ -204,12 +190,14 @@ Los POST reintentan solo red o 5xx, con backoff `[0, 800, 2400]` ms. Los 4xx no 
 
 | Estado | Qué ve el cliente |
 | --- | --- |
-| Sin decisión ni observación | Aprobar / Rechazar + observación opcional |
-| Aprobado | Confirmación “Aprobado”; sin nueva decisión |
-| Rechazado | Confirmación “Rechazado” |
-| Aprobado + observación | Confirmación “Aprobado” + “Observación enviada” |
-| Legacy aprobado | Confirmación “Aprobado”; sin nueva decisión |
+| Sin decisión ni comentario | “Aprobar diseño” + “Comentar diseño” |
+| Con comentario, sin aprobar | Confirmación del comentario + “Aprobar diseño” |
+| Aprobado | Confirmación “¡Aprobación registrada!…” sin acciones |
+| Aprobado + comentario | Confirmación de aprobación + “Tu comentario también quedó registrado.” |
+| Rechazado legacy | Confirmación histórica “Rechazado” |
+| Legacy aprobado | Confirmación de aprobación; sin acciones |
 | Vencido durante la sesión | Aviso ámbar “Esta propuesta ya no está vigente” después de intentar una acción; la franja de vigencia se actualiza cada 60 s |
+
 
 **Hallazgo:** cuando el cliente intenta una acción después de que el link venció, el bloque de decisión pasa a “ya no está vigente”, pero **el formulario de observación sigue visible** y puede intentar enviarse. La acción devuelve 410 y muestra el error, pero la UI no oculta el formulario.
 
@@ -244,7 +232,7 @@ El visor **no muestra**:
 - Los botones de decisión usan `min-h-11` (44 px).
 - Los textareas tienen label `sr-only`.
 - Contadores y errores usan `aria-live`.
-- Chips de variante con `aria-pressed`; rechazo con `aria-expanded`.
+- Chips de variante con `aria-pressed`; comentario con `aria-expanded`.
 - Foco global dorado.
 - `prefers-reduced-motion` desactiva animaciones CSS.
 
@@ -253,7 +241,7 @@ El visor **no muestra**:
 - **No hay `<h1>` en el visor vigente:** el nombre del taller y “Vista previa oficial” son párrafos. Las pantallas amables de vencido, no disponible y error sí usan `<h1>`.
 - **Canvas sin nombre accesible:** la escena no es focusable ni tiene instrucciones para teclado; la órbita solo responde a puntero.
 - **Giro 3D ignora `prefers-reduced-motion`:** el CSS no detiene `useFrame`; el auto-giro sigue activo.
-- **Cambio de estado sin `aria-live`:** pasar de “Aprobar/Rechazar” a la confirmación no se anuncia.
+- **Cambio de estado sin `aria-live`:** pasar de “Aprobar/Comentar” a la confirmación no se anuncia.
 - **Texto de 11 px** en franja de vigencia, chips, confirmaciones y contadores; `stone-500` sobre `#0b0b0d` ronda 4:1, por debajo de AA para texto normal.
 - **Chips de variante de ~30 px** y botones de texto pequeños.
 - **`h-screen` y `max-h-[38vh]`** no usan `dvh` ni safe-area; en mobile con barra del navegador puede recortarse.
@@ -298,7 +286,7 @@ El visor **no muestra**:
 | Visor cliente | `components/links/client-viewer.tsx` |
 | Escena 3D | `components/links/viewer-scene.tsx` |
 | Normalización del payload | `lib/links/view-shape.ts` |
-| Decisión y observación | `lib/links/response-service.ts`, `lib/links/responses.ts` |
+| Decisión y comentario | `lib/links/response-service.ts`, `lib/links/responses.ts` |
 | Estados y WhatsApp | `lib/links/states.ts` |
 | Vigencia y retención | `lib/links/retention.ts` |
 | API de decisión | `app/api/links/[linkId]/decision/route.ts` |

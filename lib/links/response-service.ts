@@ -14,13 +14,15 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { canonicalLinkUrl, whatsappApprovalHref } from '@/lib/links/states';
+import { canonicalLinkUrl } from '@/lib/links/states';
 import {
   isWhatsappAvailable,
   linkVariantExists,
   loadPublicLink,
+  productLabelOf,
   variantLabelOf,
   workshopEmail,
+  type LoadPublicLinkResult,
 } from '@/lib/links/server';
 import {
   toPublicLinkResponse,
@@ -31,7 +33,11 @@ import {
   type LinkResponseRow,
   type PublicLinkResponse,
 } from '@/lib/links/responses';
-import { sendLinkDecisionMail, sendLinkObservationMail } from '@/lib/links/mail';
+import {
+  sendLinkApprovalMail,
+  sendLinkDecisionMail,
+  sendLinkObservationMail,
+} from '@/lib/links/mail';
 import type { MailOutcome } from '@/lib/payments/mail';
 
 export interface LinkActionRouteResult {
@@ -141,6 +147,64 @@ async function markObservationEmail(
   if (error) console.error('[link response observation email mark]:', error.message);
 }
 
+type LoadedPublicLink = Extract<LoadPublicLinkResult, { ok: true }>;
+
+/**
+ * Aviso de aprobación al taller. La RPC ya guardó la decisión y actualizó el
+ * proyecto; este helper solo completa el efecto externo (email fail-soft).
+ */
+async function notifyApproval(
+  service: SupabaseClient,
+  loaded: LoadedPublicLink,
+  response: PublicLinkResponse,
+  linkId: string,
+  variantId: string,
+  origin: string,
+): Promise<{
+  response: PublicLinkResponse;
+  emailSent?: boolean;
+  emailError: string | null;
+}> {
+  if (response.decisionEmailSentAt) {
+    return { response, emailSent: true, emailError: null };
+  }
+  if (response.decisionEmailError) {
+    return { response, emailSent: false, emailError: response.decisionEmailError };
+  }
+
+  const to = await workshopEmail(service, loaded.link.user_id);
+  if (!to) {
+    const emailError = 'workshop-email-missing';
+    await markDecisionEmail(service, linkId, { sent: false, note: emailError }, false);
+    return {
+      response: { ...response, decisionEmailError: emailError },
+      emailSent: false,
+      emailError,
+    };
+  }
+
+  const outcome = await sendLinkApprovalMail({
+    to,
+    linkId,
+    linkUrl: canonicalLinkUrl(linkId, origin, loaded.workshopSlug),
+    workshopName: loaded.view.workshop.name,
+    linkTitle: loaded.link.title,
+    productLabel: productLabelOf(loaded.view),
+    variantLabel: variantLabelOf(loaded.link, response.decisionVariantId ?? variantId),
+    approvedAtMs: response.decidedAt ? Date.parse(response.decidedAt) : Date.now(),
+  });
+  await markDecisionEmail(service, linkId, outcome, false);
+  return {
+    response: {
+      ...response,
+      decisionEmailSentAt: outcome.sent ? new Date().toISOString() : null,
+      decisionEmailError: outcome.sent ? null : outcome.note,
+    },
+    emailSent: outcome.sent,
+    emailError: outcome.sent ? null : outcome.note,
+  };
+}
+
 function successBody(
   response: PublicLinkResponse,
   opts: {
@@ -174,7 +238,7 @@ export interface RegisterDecisionInput {
   linkId: string;
   decision: LinkDecision;
   variantId: string;
-  /** Ya normalizado por el route (1..280 code points) o null. */
+  /** Ya normalizado por el route (1..300 code points) o null. */
   observation: string | null;
   /** Obligatorio en `rejected`; null en `approved`. */
   channel: LinkChannel | null;
@@ -231,8 +295,19 @@ export async function registerDecision(
   let emailError: string | null = null;
 
   if (input.decision === 'approved') {
-    /* R6: la aprobación sigue usando WhatsApp/código, no email. */
-    whatsappHref = whatsappApprovalHref(loaded.view.workshop.whatsapp, url, label);
+    /* Aprobación: email automático al taller, sin canal WhatsApp. La fila ya
+     * quedó guardada por la RPC (que también marcó el proyecto como aprobado). */
+    const notified = await notifyApproval(
+      service,
+      loaded,
+      response,
+      input.linkId,
+      input.variantId,
+      input.origin,
+    );
+    response = notified.response;
+    emailSent = notified.emailSent;
+    emailError = notified.emailError;
   } else {
     const decisionChannel = response.decisionChannel;
     if (decisionChannel === 'email') {
@@ -321,7 +396,7 @@ export async function registerDecision(
 
 export interface RegisterObservationInput {
   linkId: string;
-  /** Ya normalizada por el route (1..280 code points). */
+  /** Ya normalizada por el route (1..300 code points). */
   message: string;
   channel: LinkChannel;
   userAgent: string | null;
@@ -388,6 +463,8 @@ export async function registerObservation(
           linkId: input.linkId,
           linkUrl: url,
           workshopName: loaded.view.workshop.name,
+          linkTitle: loaded.link.title,
+          productLabel: productLabelOf(loaded.view),
           decision: response.decision,
           variantLabel: response.decisionVariantId
             ? variantLabelOf(loaded.link, response.decisionVariantId)
@@ -440,8 +517,19 @@ export async function registerLegacyApproval(input: {
   linkId: string;
   variantId: string;
   userAgent: string | null;
+  origin: string;
 }): Promise<LinkActionRouteResult> {
   const service = createSupabaseServiceClient();
+
+  /* Se carga antes de la RPC para poder mandar el email de aprobación con el
+   * producto/versión. La RPC sigue siendo la última palabra sobre vigencia y
+   * variante; este load solo aporta la vista pública. */
+  const loaded = await loadPublicLink(service, input.linkId);
+  if (!loaded.ok) {
+    const mapped = fail(loaded.status, loaded.error);
+    return loaded.status === 503 ? fail(503, 'APPROVAL_UNAVAILABLE') : mapped;
+  }
+
   const { data, error } = await service.rpc('link_register_decision', {
     p_link_id: input.linkId,
     p_decision: 'approved',
@@ -464,15 +552,32 @@ export async function registerLegacyApproval(input: {
     return mapped;
   }
 
-  const response = toPublicLinkResponse(rpc.response);
+  let response = toPublicLinkResponse(rpc.response);
+  if (!response) {
+    console.error('[link legacy approval rpc]: respuesta vacía');
+    return fail(503, 'APPROVAL_UNAVAILABLE');
+  }
+
+  const notified = await notifyApproval(
+    service,
+    loaded,
+    response,
+    input.linkId,
+    input.variantId,
+    input.origin,
+  );
+  response = notified.response;
+
   return {
     status: rpc.already ? 200 : 201,
     body: {
       ok: true,
       linkId: input.linkId,
-      variantId: response?.decisionVariantId ?? input.variantId,
-      approvedAt: response?.decidedAt ?? new Date().toISOString(),
+      variantId: response.decisionVariantId ?? input.variantId,
+      approvedAt: response.decidedAt ?? new Date().toISOString(),
       ...(rpc.already ? { already: true } : {}),
+      ...(notified.emailSent === undefined ? {} : { emailSent: notified.emailSent }),
+      ...(notified.emailError ? { emailError: notified.emailError } : {}),
     },
   };
 }

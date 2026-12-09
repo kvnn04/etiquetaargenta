@@ -18,10 +18,10 @@ import { registerDecision } from '@/lib/links/response-service';
  * `link_register_decision` valida existencia, vigencia, variante y la regla
  * de UNA decisión inmutable por link (R14.1/R14.2/R14.13).
  *
- * `approved`: no acepta observación ni canal (la observación va por
- * `/observations`, R14.4). `rejected`: exige canal y un motivo 1..280 — nuevo
- * o el ya observado (R14.3/R14.4). El email/WhatsApp se dispara DESPUÉS de
- * guardar: cerrar WhatsApp no pierde el texto (R14.6).
+ * `approved`: no acepta observación ni canal (el comentario va por
+ * `/observations`). La RPC marca el proyecto como aprobado y después se envía
+ * el email al taller. `rejected` se conserva SOLO como compatibilidad legacy:
+ * el visor nuevo no lo ofrece (el cliente aprueba o comenta).
  * ============================================================================ */
 
 export const runtime = 'nodejs';

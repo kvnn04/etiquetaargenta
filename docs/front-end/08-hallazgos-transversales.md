@@ -394,9 +394,9 @@ No existe `/enlaces/[id]`; el detalle se reparte entre la fila, el modal de publ
 
 **Consecuencia:** para auditar una versión hay que usar la fila o el modal; no hay una URL estable de gestión.
 
-### 13.2 La decisión es inmutable y la observación es única
+### 13.2 La decisión es inmutable y el comentario es único
 
-Una decisión por enlace; una observación de 1–280 code points; el mismo texto es idempotente; un texto distinto devuelve `OBSERVATION_TAKEN`. La decisión se guarda antes de abrir WhatsApp y el email es fail-soft.
+Una decisión por enlace; un comentario de 1–300 code points; el mismo texto es idempotente; un texto distinto devuelve `OBSERVATION_TAKEN`. El visor permite comentar antes de aprobar y bloquea comentarios nuevos después de la aprobación. La fila se guarda antes de enviar el email, que es fail-soft.
 
 **Consecuencia:** el contrato es sólido, pero el usuario no siempre entiende que no puede corregir una decisión: el visor no lo advierte antes de decidir y, una vez registrada, solo muestra el estado.
 

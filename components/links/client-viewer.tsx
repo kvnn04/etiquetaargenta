@@ -7,31 +7,23 @@
  * herramientas de edición — ni en UI ni en DOM"): sin sliders, sin cargadores
  * de archivos, sin guías, SIN el riesgo congelado (R7: el panel del editor
  * puede verlo; el cliente JAMÁS). Solo: marca del taller, vigencia, escena 3D
- * y las acciones de cierre. Sin ficha técnica ni estados de envío: la
- * confirmación es un rótulo corto (aprobado/rechazado/observación enviada).
+ * y DOS acciones de cierre: “Aprobar diseño” y “Comentar diseño”. Sin ficha
+ * técnica, sin rechazo y sin estados de envío.
  *
- * Posición 14 (spec_decision_y_observaciones_del_cliente.md):
- *   · UNA decisión inmutable por link: aprobar o rechazar (R14.1/R14.8);
- *   · UNA observación 1..280 code points, sola o como motivo del rechazo
- *     (R14.3/R14.4);
- *   · dos canales: email al taller o WhatsApp pre-armado (R14.5);
- *   · persistir ANTES de abrir WhatsApp (R14.6);
- *   · links legacy con `link_approvals`: se muestran aprobados y no admiten
- *     una decisión nueva; la observación sigue disponible una vez (R14.13).
+ * Flujo actual:
+ *   · Aprobar: única e inmutable por link; el proyecto pasa a `aprobado` y el
+ *     taller recibe un email con producto, versión y enlace.
+ *   · Comentar: un texto de 1..300 code points; el proyecto pasa a
+ *     `con_observaciones` y el taller recibe el comentario por email. Después
+ *     se puede aprobar; una vez aprobado ya no se comenta.
+ *   · Links legacy con `link_approvals`: se muestran aprobados y no admiten
+ *     una decisión nueva (R14.13).
  * ============================================================================ */
 
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import {
-  Check,
-  ChevronDown,
-  Info,
-  Loader2,
-  MessageCircle,
-  MessageSquare,
-  Repeat,
-} from 'lucide-react';
+import { Check, Info, Loader2, MessageCircle, MessageSquare, Repeat } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { PublicLinkView, PublicVariantView } from '@/lib/links/view-shape';
 import { isLinkVariantId, type LinkVariantId } from '@/lib/links/payload';
@@ -42,7 +34,6 @@ import {
   isLinkDecision,
   normalizeObservation,
   observationLength,
-  type LinkChannel,
   type PublicLinkResponse,
 } from '@/lib/links/responses';
 
@@ -208,10 +199,10 @@ function focusById(id: string): void {
   requestAnimationFrame(() => document.getElementById(id)?.focus());
 }
 
-function observationErrorText(reason: 'not_string' | 'empty' | 'too_long'): string {
+function commentErrorText(reason: 'not_string' | 'empty' | 'too_long'): string {
   return reason === 'too_long'
-    ? `La observación supera los ${OBSERVATION_MAX} caracteres.`
-    : 'Escribí una observación (1 a 280 caracteres).';
+    ? `El comentario supera los ${OBSERVATION_MAX} caracteres.`
+    : 'Escribí un comentario (1 a 300 caracteres).';
 }
 
 function InlineError({ children }: { children: ReactNode }) {
@@ -364,12 +355,10 @@ export default function ClientViewer({
   );
   const [decisionStatus, setDecisionStatus] = useState<'idle' | 'sending' | 'novigente'>('idle');
   const [decisionError, setDecisionError] = useState<string | null>(null);
-  const [rejectOpen, setRejectOpen] = useState(false);
-  const [rejectText, setRejectText] = useState('');
-  const [observationOpen, setObservationOpen] = useState(false);
-  const [observationText, setObservationText] = useState('');
-  const [observationStatus, setObservationStatus] = useState<'idle' | 'sending'>('idle');
-  const [observationError, setObservationError] = useState<string | null>(null);
+  const [commentOpen, setCommentOpen] = useState(false);
+  const [commentText, setCommentText] = useState('');
+  const [commentStatus, setCommentStatus] = useState<'idle' | 'sending'>('idle');
+  const [commentError, setCommentError] = useState<string | null>(null);
 
   useEffect(
     () => () => {
@@ -439,189 +428,144 @@ export default function ClientViewer({
   /* ── Derivados de la respuesta (R14) ───────────────────────────────────── */
   const decision = response?.decision ?? (legacy ? 'approved' : null);
   const decisionVariantId = response?.decisionVariantId ?? legacy?.variantId ?? null;
-  const observation = response?.observation ?? null;
   const isRejected = decision === 'rejected';
   const decided = Boolean(decision);
-  const hasWhatsapp = Boolean(view.workshop.whatsapp && view.workshop.whatsapp.length >= 6);
+  const comment = response?.observation ?? null;
   const targetVariantId =
     activeVariant?.id ?? view.variants[0]?.id ?? decisionVariantId ?? null;
-  const rejectLength = observationLength(rejectText);
-  const observationLengthNow = observationLength(observationText);
-  const rejectTooLong = rejectLength > OBSERVATION_MAX;
-  const observationTooLong = observationLengthNow > OBSERVATION_MAX;
+  const commentLengthNow = observationLength(commentText);
+  const commentTooLong = commentLengthNow > OBSERVATION_MAX;
 
-  /* ── Aprobación R6/R14: registra ANTES de abrir WhatsApp ───────────────── */
-  const submitDecision = useCallback(
-    async (
-      nextDecision: 'approved' | 'rejected',
-      channel: LinkChannel | null,
-      observationToSend: string | null,
-      variantId: LinkVariantId,
-    ): Promise<void> => {
-      if (decisionStatus === 'sending') return;
-      setDecisionStatus('sending');
-      setDecisionError(null);
-      setObservationError(null);
-
-      const res = await postJson(`/api/links/${view.linkId}/decision`, {
-        decision: nextDecision,
-        variantId,
-        ...(observationToSend ? { observation: observationToSend } : {}),
-        ...(channel ? { channel } : {}),
-      });
-
-      if (!res) {
-        setDecisionStatus('idle');
-        setDecisionError('No pudimos conectar con el taller. Reintentá en un momento.');
-        return;
-      }
-
-      if (res.status === 200) {
-        setDecisionStatus('idle');
-        setResponse((prev) => mergeResponse(prev, res.data ?? {}));
-        setRejectOpen(false);
-        setRejectText('');
-        /* WhatsApp solo si el cliente eligió ese canal para rechazar. La
-         * aprobación se confirma en la página y el taller recibe el aviso. */
-        if (channel === 'whatsapp' && res.data?.whatsappHref) {
-          window.location.href = res.data.whatsappHref;
-        }
-        return;
-      }
-
-      setDecisionStatus('idle');
-
-      if (res.status === 410) {
-        setDecisionStatus('novigente');
-        return;
-      }
-      if (res.status === 404) {
-        setDecisionError('Esta propuesta ya no existe — pedile al taller un enlace nuevo.');
-        return;
-      }
-      if (res.status === 409 && res.data?.error === 'DECISION_TAKEN') {
-        setDecisionError('Ya registramos tu decisión en este enlace.');
-        if (res.data.legacy && typeof res.data.decisionVariantId === 'string') {
-          setLegacy({
-            variantId: res.data.decisionVariantId,
-            approvedAt:
-              typeof res.data.decidedAt === 'string'
-                ? res.data.decidedAt
-                : new Date().toISOString(),
-          });
-        } else if (isLinkDecision(res.data.decision)) {
-          setResponse((prev) => mergeResponse(prev, res.data ?? {}));
-        }
-        return;
-      }
-      if (res.status === 409 && res.data?.error === 'OBSERVATION_TAKEN') {
-        setDecisionError('Ya registramos una observación en este enlace.');
-        setResponse((prev) => mergeResponse(prev, res.data ?? {}));
-        return;
-      }
-      if (res.status === 400 && res.data?.error === 'WHATSAPP_UNAVAILABLE') {
-        setDecisionError('El taller no tiene WhatsApp configurado. Probá por email.');
-        return;
-      }
-      if (res.status === 400) {
-        setDecisionError('Revisá el texto de la observación (1 a 280 caracteres).');
-        return;
-      }
-      setDecisionError('No pudimos registrar la acción. Reintentá.');
-    },
-    [decisionStatus, view.linkId],
-  );
-
+  /* ── Aprobar: una sola vez; el backend marca el proyecto y avisa al taller ─ */
   const approve = useCallback(async (): Promise<void> => {
+    if (decisionStatus === 'sending' || decided) return;
     if (!targetVariantId) {
       setDecisionError('El diseño todavía no está listo para aprobar.');
       return;
     }
-    await submitDecision('approved', null, null, targetVariantId);
-  }, [submitDecision, targetVariantId]);
 
-  const reject = useCallback(
-    async (channel: LinkChannel): Promise<void> => {
-      if (!targetVariantId) return;
-      let motive: string | null = null;
-      if (!observation) {
-        const normalized = normalizeObservation(rejectText);
-        if (!normalized.ok) {
-          setDecisionError(observationErrorText(normalized.reason));
-          focusById('reject-observation');
-          return;
-        }
-        motive = normalized.text;
-      }
-      await submitDecision('rejected', channel, motive, targetVariantId);
-    },
-    [observation, rejectText, submitDecision, targetVariantId],
-  );
+    setDecisionStatus('sending');
+    setDecisionError(null);
+    setCommentError(null);
 
-  const sendObservation = useCallback(
-    async (channel: LinkChannel): Promise<void> => {
-      if (observationStatus === 'sending') return;
-      const normalized = normalizeObservation(observationText);
-      if (!normalized.ok) {
-        setObservationOpen(true);
-        setObservationError(observationErrorText(normalized.reason));
-        focusById('link-observation');
-        return;
-      }
+    const res = await postJson(`/api/links/${view.linkId}/decision`, {
+      decision: 'approved',
+      variantId: targetVariantId,
+    });
 
-      setObservationStatus('sending');
-      setObservationError(null);
-      const res = await postJson(`/api/links/${view.linkId}/observations`, {
-        message: normalized.text,
-        channel,
-      });
+    if (!res) {
+      setDecisionStatus('idle');
+      setDecisionError('No pudimos conectar con el taller. Reintentá en un momento.');
+      return;
+    }
 
-      if (!res) {
-        setObservationStatus('idle');
-        setObservationError('No pudimos conectar con el taller. Reintentá en un momento.');
-        return;
-      }
+    if (res.status === 200) {
+      setDecisionStatus('idle');
+      setResponse((prev) => mergeResponse(prev, res.data ?? {}));
+      return;
+    }
 
-      if (res.status === 200) {
-        setObservationStatus('idle');
-        setResponse((prev) => mergeResponse(prev, res.data ?? {}));
-        setObservationText('');
-        setObservationOpen(false);
-        if (channel === 'whatsapp' && res.data?.whatsappHref) {
-          window.location.href = res.data.whatsappHref;
-        }
-        return;
-      }
+    setDecisionStatus('idle');
 
-      setObservationStatus('idle');
-
-      if (res.status === 410) {
-        setDecisionStatus('novigente');
-        setObservationError('Esta propuesta ya no está vigente.');
-        return;
-      }
-      if (res.status === 404) {
-        setObservationError('Esta propuesta ya no existe — pedile al taller un enlace nuevo.');
-        return;
-      }
-      if (res.status === 409 && res.data?.error === 'OBSERVATION_TAKEN') {
-        setObservationOpen(false);
-        setObservationError('Ya registramos una observación en este enlace.');
+    if (res.status === 410) {
+      setDecisionStatus('novigente');
+      return;
+    }
+    if (res.status === 404) {
+      setDecisionError('Esta propuesta ya no existe — pedile al taller un enlace nuevo.');
+      return;
+    }
+    if (res.status === 409 && res.data?.error === 'DECISION_TAKEN') {
+      if (isLinkDecision(res.data.decision)) {
         setResponse((prev) => mergeResponse(prev, res.data ?? {}));
         return;
       }
-      if (res.status === 400 && res.data?.error === 'WHATSAPP_UNAVAILABLE') {
-        setObservationError('El taller no tiene WhatsApp configurado. Probá por email.');
+      if (res.data.legacy && typeof res.data.decisionVariantId === 'string') {
+        setLegacy({
+          variantId: res.data.decisionVariantId,
+          approvedAt:
+            typeof res.data.decidedAt === 'string'
+              ? res.data.decidedAt
+              : new Date().toISOString(),
+        });
         return;
       }
-      if (res.status === 400) {
-        setObservationError('Revisá el texto de la observación (1 a 280 caracteres).');
-        return;
+      setDecisionError('Ya registramos tu decisión en este enlace.');
+      return;
+    }
+    if (res.status === 409 && res.data?.error === 'OBSERVATION_TAKEN') {
+      setResponse((prev) => mergeResponse(prev, res.data ?? {}));
+      return;
+    }
+    setDecisionError('No pudimos registrar la aprobación. Reintentá.');
+  }, [decided, decisionStatus, targetVariantId, view.linkId]);
+
+  /* ── Comentar: un texto 1..300; el backend lo guarda y avisa al taller ──── */
+  const sendComment = useCallback(async (): Promise<void> => {
+    if (commentStatus === 'sending' || comment) return;
+
+    const normalized = normalizeObservation(commentText);
+    if (!normalized.ok) {
+      setCommentOpen(true);
+      setCommentError(commentErrorText(normalized.reason));
+      focusById('link-comment');
+      return;
+    }
+
+    setCommentStatus('sending');
+    setCommentError(null);
+    setDecisionError(null);
+
+    const res = await postJson(`/api/links/${view.linkId}/observations`, {
+      message: normalized.text,
+      channel: 'email',
+    });
+
+    if (!res) {
+      setCommentStatus('idle');
+      setCommentError('No pudimos conectar con el taller. Reintentá en un momento.');
+      return;
+    }
+
+    if (res.status === 200) {
+      setCommentStatus('idle');
+      setResponse((prev) => mergeResponse(prev, res.data ?? {}));
+      setCommentText('');
+      setCommentOpen(false);
+      return;
+    }
+
+    setCommentStatus('idle');
+
+    if (res.status === 410) {
+      setDecisionStatus('novigente');
+      setCommentError('Esta propuesta ya no está vigente.');
+      return;
+    }
+    if (res.status === 404) {
+      setCommentError('Esta propuesta ya no existe — pedile al taller un enlace nuevo.');
+      return;
+    }
+    if (res.status === 409 && res.data?.error === 'OBSERVATION_TAKEN') {
+      setCommentOpen(false);
+      setResponse((prev) => mergeResponse(prev, res.data ?? {}));
+      return;
+    }
+    if (res.status === 409 && res.data?.error === 'DECISION_TAKEN') {
+      setCommentOpen(false);
+      if (isLinkDecision(res.data.decision)) {
+        setResponse((prev) => mergeResponse(prev, res.data ?? {}));
+      } else {
+        setCommentError('Este diseño ya fue aprobado; no se pueden enviar más comentarios.');
       }
-      setObservationError('No pudimos enviar la observación. Reintentá.');
-    },
-    [observationStatus, observationText, view.linkId],
-  );
+      return;
+    }
+    if (res.status === 400) {
+      setCommentError('Revisá el comentario (1 a 300 caracteres).');
+      return;
+    }
+    setCommentError('No pudimos enviar el comentario. Reintentá.');
+  }, [comment, commentStatus, commentText, view.linkId]);
 
   /* Payload dañado O (assets cargados y NINGUNO sano) ⇒ página amable (§6). */
   if (view.variants.length === 0 || (!loading && !anyAvailable)) {
@@ -654,7 +598,7 @@ export default function ClientViewer({
   }
 
   const sendingDecision = decisionStatus === 'sending';
-  const sendingObservation = observationStatus === 'sending';
+  const sendingComment = commentStatus === 'sending';
 
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-background">
@@ -708,7 +652,7 @@ export default function ClientViewer({
         )}
       </section>
 
-      {/* ── Barra inferior: selector legacy + decisión/observación ─────────── */}
+      {/* ── Barra inferior: selector legacy + aprobación/comentario ────────── */}
       <section className="max-h-[38vh] space-y-2.5 overflow-y-auto border-t border-line bg-surface px-4 pb-4 pt-3 backdrop-blur">
         {/* Selector plano de opciones: los links nuevos publican UNA sola. */}
         {view.variants.length > 1 && (
@@ -743,21 +687,30 @@ export default function ClientViewer({
           </div>
         )}
 
-        {/* ── Decisión (R14.1/R14.8) ─────────────────────────────────────── */}
+        {/* ── Acciones del cliente: aprobar o comentar ───────────────────── */}
         {decisionStatus === 'novigente' ? (
           <p className="rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-2 text-[11px] leading-relaxed text-warning">
             Esta propuesta ya no está vigente — pedile al taller un enlace nuevo.
           </p>
         ) : decided ? (
-          <p
-            className={`rounded-lg border px-3 py-2 text-[11px] font-bold ${
-              isRejected
-                ? 'border-danger/30 bg-danger/10 text-danger'
-                : 'border-success/30 bg-success/10 text-success'
-            }`}
-          >
-            {isRejected ? 'Rechazado' : 'Aprobado'}
-          </p>
+          <div className="space-y-1.5" aria-live="polite">
+            <p
+              className={`rounded-lg border px-3 py-2 text-[11px] font-bold ${
+                isRejected
+                  ? 'border-danger/30 bg-danger/10 text-danger'
+                  : 'border-success/30 bg-success/10 text-success'
+              }`}
+            >
+              {isRejected
+                ? 'Rechazado'
+                : '¡Aprobación registrada! Ya estamos un paso más cerca de hacerlo realidad.'}
+            </p>
+            {!isRejected && comment && (
+              <p className="rounded-lg border border-info/30 bg-info/10 px-3 py-2 text-[11px] font-bold text-info">
+                Tu comentario también quedó registrado.
+              </p>
+            )}
+          </div>
         ) : (
           <div className="space-y-1.5">
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -765,7 +718,12 @@ export default function ClientViewer({
                 variant="primary"
                 size="md"
                 className="min-h-11 w-full justify-center"
-                disabled={sendingDecision || !targetVariantId || !canvasOf(activeVariant)}
+                disabled={
+                  sendingDecision ||
+                  sendingComment ||
+                  !targetVariantId ||
+                  !canvasOf(activeVariant)
+                }
                 onClick={() => void approve()}
               >
                 {sendingDecision ? (
@@ -775,205 +733,92 @@ export default function ClientViewer({
                 ) : (
                   <>
                     <Check className="size-4" />
-                    {view.variants.length === 1
-                      ? 'Aprobar este diseño'
-                      : 'Aprobar la opción elegida'}
+                    Aprobar diseño
                   </>
                 )}
               </Button>
-              <Button
-                variant="outline"
-                size="md"
-                className="min-h-11 w-full justify-center border-danger/30 text-danger hover:border-danger/50 hover:text-danger"
-                disabled={sendingDecision || !targetVariantId}
-                onClick={() => {
-                  setRejectOpen((open) => !open);
-                  setDecisionError(null);
-                }}
-                aria-expanded={rejectOpen}
-              >
-                Rechazar diseño
-              </Button>
+              {!comment && (
+                <Button
+                  variant="outline"
+                  size="md"
+                  className="min-h-11 w-full justify-center"
+                  disabled={sendingDecision || sendingComment}
+                  onClick={() => {
+                    setCommentOpen((open) => !open);
+                    setCommentError(null);
+                  }}
+                  aria-expanded={commentOpen}
+                >
+                  <MessageSquare className="size-4" /> Comentar diseño
+                </Button>
+              )}
             </div>
 
-            {/* Formulario de rechazo: motivo obligatorio si no hay observación. */}
-            {rejectOpen && (
-              <div className="space-y-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2">
-                <p className="text-[11px] font-bold text-danger">Rechazar el diseño</p>
-                {observation ? (
-                  <p className="text-[11px] leading-relaxed text-muted">
-                    Se enviará la observación que ya dejaste.
-                  </p>
-                ) : (
-                  <>
-                    <label htmlFor="reject-observation" className="sr-only">
-                      Motivo del rechazo
-                    </label>
-                    <textarea
-                      id="reject-observation"
-                      value={rejectText}
-                      onChange={(e) => setRejectText(e.target.value)}
-                      rows={3}
-                      placeholder="Contale al taller por qué rechazás el diseño…"
-                      className="w-full resize-none rounded-md border border-line bg-surface px-2.5 py-2 text-[11px] text-foreground placeholder:text-muted-soft focus:border-accent/50 focus:outline-none"
-                    />
-                    <p
-                      aria-live="polite"
-                      className={`text-right text-[11px] ${rejectTooLong ? 'text-danger' : 'text-muted-soft'}`}
-                    >
-                      {rejectLength}/{OBSERVATION_MAX}
-                    </p>
-                  </>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11"
-                    disabled={sendingDecision || (!observation && rejectTooLong)}
-                    onClick={() => void reject('email')}
+            {comment && (
+              <p className="rounded-lg border border-info/30 bg-info/10 px-3 py-2 text-[11px] font-bold text-info">
+                Tu comentario fue enviado al taller.
+              </p>
+            )}
+
+            {!comment && commentOpen && (
+              <div className="space-y-1.5 rounded-lg border border-line bg-foreground/[.03] px-3 py-2">
+                <label htmlFor="link-comment" className="sr-only">
+                  Comentario para el taller
+                </label>
+                <textarea
+                  id="link-comment"
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  rows={3}
+                  placeholder="Contale al taller qué te gustaría cambiar…"
+                  className="w-full resize-none rounded-md border border-line bg-surface px-2.5 py-2 text-[11px] text-foreground placeholder:text-muted-soft focus:border-accent/50 focus:outline-none"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p
+                    aria-live="polite"
+                    className={`text-[11px] ${commentTooLong ? 'text-danger' : 'text-muted-soft'}`}
                   >
-                    {sendingDecision ? (
-                      <>
-                        <Loader2 className="size-3.5 animate-spin" /> Enviando…
-                      </>
-                    ) : observation ? (
-                      'Rechazar y avisar por email'
-                    ) : (
-                      'Rechazar y enviar por email'
-                    )}
-                  </Button>
-                  {hasWhatsapp && (
+                    {commentLengthNow}/{OBSERVATION_MAX}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="min-h-11"
+                      disabled={sendingComment}
+                      onClick={() => {
+                        setCommentOpen(false);
+                        setCommentError(null);
+                      }}
+                    >
+                      Cancelar
+                    </Button>
                     <Button
                       variant="primary"
                       size="sm"
                       className="min-h-11"
-                      disabled={sendingDecision || (!observation && rejectTooLong)}
-                      onClick={() => void reject('whatsapp')}
+                      disabled={
+                        sendingComment || commentLengthNow === 0 || commentTooLong
+                      }
+                      onClick={() => void sendComment()}
                     >
-                      {sendingDecision ? (
+                      {sendingComment ? (
                         <>
                           <Loader2 className="size-3.5 animate-spin" /> Enviando…
                         </>
                       ) : (
-                        <>
-                          <MessageCircle className="size-3.5" />
-                          {observation
-                            ? 'Rechazar y avisar por WhatsApp'
-                            : 'Rechazar y enviar por WhatsApp'}
-                        </>
+                        'Enviar comentario'
                       )}
                     </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="min-h-11"
-                    disabled={sendingDecision}
-                    onClick={() => {
-                      setRejectOpen(false);
-                      setDecisionError(null);
-                    }}
-                  >
-                    Cancelar
-                  </Button>
+                  </div>
                 </div>
               </div>
             )}
 
             {decisionError && <InlineError>{decisionError}</InlineError>}
+            {commentError && <InlineError>{commentError}</InlineError>}
           </div>
         )}
-
-        {/* ── Observación sola (R14.4): antes o después de aprobar ────────── */}
-        {!isRejected && observation && (
-          <p className="rounded-lg border border-info/30 bg-info/10 px-3 py-2 text-[11px] font-bold text-info">
-            Observación enviada
-          </p>
-        )}
-
-        {!isRejected && !observation && (
-          <div className="space-y-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setObservationOpen((open) => !open);
-                setObservationError(null);
-              }}
-              aria-expanded={observationOpen}
-              className="flex w-full items-center justify-between rounded-lg border border-line bg-foreground/[.03] px-3 py-2 text-[11px] font-bold text-foreground/90"
-            >
-              <span className="flex items-center gap-1.5">
-                <MessageSquare className="size-3.5" /> ¿Querés dejar una observación?
-              </span>
-              <ChevronDown
-                className={`size-3.5 text-muted-soft transition-transform ${observationOpen ? 'rotate-180' : ''}`}
-              />
-            </button>
-
-            {observationOpen && (
-              <div className="space-y-1.5 rounded-lg border border-line bg-foreground/[.03] px-3 py-2">
-                <label htmlFor="link-observation" className="sr-only">
-                  Observación para el taller
-                </label>
-                <textarea
-                  id="link-observation"
-                  value={observationText}
-                  onChange={(e) => setObservationText(e.target.value)}
-                  rows={3}
-                  placeholder="Contale al taller qué te gustaría cambiar…"
-                  className="w-full resize-none rounded-md border border-line bg-surface px-2.5 py-2 text-[11px] text-foreground placeholder:text-muted-soft focus:border-accent/50 focus:outline-none"
-                />
-                <p
-                  aria-live="polite"
-                  className={`text-right text-[11px] ${observationTooLong ? 'text-danger' : 'text-muted-soft'}`}
-                >
-                  {observationLengthNow}/{OBSERVATION_MAX}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11"
-                    disabled={sendingObservation || observationTooLong}
-                    onClick={() => void sendObservation('email')}
-                  >
-                    {sendingObservation ? (
-                      <>
-                        <Loader2 className="size-3.5 animate-spin" /> Enviando…
-                      </>
-                    ) : (
-                      'Enviar por email'
-                    )}
-                  </Button>
-                  {hasWhatsapp && (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      className="min-h-11"
-                      disabled={sendingObservation || observationTooLong}
-                      onClick={() => void sendObservation('whatsapp')}
-                    >
-                      {sendingObservation ? (
-                        <>
-                          <Loader2 className="size-3.5 animate-spin" /> Enviando…
-                        </>
-                      ) : (
-                        <>
-                          <MessageCircle className="size-3.5" /> Enviar por WhatsApp
-                        </>
-                      )}
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {observationError && <InlineError>{observationError}</InlineError>}
-          </div>
-        )}
-
-        {isRejected && observationError && <InlineError>{observationError}</InlineError>}
       </section>
     </main>
   );

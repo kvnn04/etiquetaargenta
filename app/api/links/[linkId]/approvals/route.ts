@@ -42,6 +42,7 @@ export async function POST(
     linkId,
     variantId: body!.variantId,
     userAgent: request.headers.get('user-agent'),
+    origin: request.nextUrl.origin,
   });
 
   if (result.status === 200 || result.status === 201) {

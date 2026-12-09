@@ -3,7 +3,7 @@
  * (spec_decision_y_observaciones_del_cliente.md R14)
  * ----------------------------------------------------------------------------
  * Módulo PURO (sin DB, sin fetch, sin envs) con:
- *   · límite real de 280 code points y normalización del texto;
+ *   · límite real de 300 code points y normalización del texto;
  *   · validación de decisión/canal/variante;
  *   · normalización de la fila pública de `link_responses`;
  *   · textos y hrefs de WhatsApp para rechazo/observación.
@@ -12,8 +12,8 @@
 
 import { isLinkVariantId, type LinkVariantId } from '@/lib/links/payload';
 
-/** Límite EXACTO de la observación (R14.14): code points, no UTF-16. */
-export const OBSERVATION_MAX = 280;
+/** Límite EXACTO del comentario: code points, no UTF-16. */
+export const OBSERVATION_MAX = 300;
 
 export type LinkDecision = 'approved' | 'rejected';
 export type LinkChannel = 'email' | 'whatsapp';
@@ -41,7 +41,7 @@ export type ObservationNormalization =
  *   · elimina controles C0 (salvo `\n` y `\t`) y DEL;
  *   · colapsa 3+ saltos consecutivos a 2;
  *   · recorta extremos;
- *   · rechaza vacío/solo-espacios y >280 code points.
+ *   · rechaza vacío/solo-espacios y >300 code points.
  */
 export function normalizeObservation(raw: unknown): ObservationNormalization {
   if (typeof raw !== 'string') return { ok: false, reason: 'not_string', length: 0 };

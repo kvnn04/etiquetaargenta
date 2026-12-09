@@ -2,7 +2,7 @@
  * TESTS POSICIÓN 14 — RESPUESTA DEL CLIENTE
  * (spec_decision_y_observaciones_del_cliente.md R14.1–R14.14)
  * ----------------------------------------------------------------------------
- * Módulos PUROS: límite real de 280 code points, normalización, fila pública,
+ * Módulos PUROS: límite real de 300 code points, normalización, fila pública,
  * canales y textos de WhatsApp. La DB/RPC se prueban en el QA de integración.
  * ============================================================================ */
 
@@ -30,7 +30,7 @@ import { editionBadgeText, linkEditionState } from '@/lib/links/states';
 const T0 = Date.UTC(2026, 10, 23, 15, 0, 0);
 const T0_ISO = new Date(T0).toISOString();
 
-describe('R14.14 — límite real: 280 code points (no UTF-16)', () => {
+describe('límite real del comentario: 300 code points (no UTF-16)', () => {
   it('cuenta code points: acentos y emoji simple cuentan 1', () => {
     expect(observationLength('mate')).toBe(4);
     expect(observationLength('ñandú')).toBe(5);
@@ -43,7 +43,7 @@ describe('R14.14 — límite real: 280 code points (no UTF-16)', () => {
     expect(observationLength('👨‍👩‍👧‍👦')).toBeGreaterThan(1);
   });
 
-  it('280 exactos ⇒ válido; 281 ⇒ too_long', () => {
+  it('300 exactos ⇒ válido; 301 ⇒ too_long', () => {
     const ok = normalizeObservation('a'.repeat(OBSERVATION_MAX));
     expect(ok).toMatchObject({ ok: true, length: OBSERVATION_MAX });
     const tooLong = normalizeObservation('a'.repeat(OBSERVATION_MAX + 1));

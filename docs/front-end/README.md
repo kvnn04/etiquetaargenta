@@ -60,10 +60,10 @@ Rutas API que sostienen estos flujos: auth, proyectos, perfil, billing, links, e
 | Vigencia de un enlace | 48 h desde la publicación; aviso ámbar en las últimas 6 h |
 | Enlaces activos | Tope de 15 pendientes y vigentes por taller |
 | Respaldo editable | 15 días si aprobó; 7 días si rechazó o venció; tope global de 15 días desde la creación |
-| Decisión del cliente | Una sola e inmutable por enlace |
-| Observación | Una por enlace; 1–280 code points |
-| Ficha técnica | Hasta 9 tarjetas; PNG 2× y PDF A4; observaciones de 280 |
-| Canales de respuesta | Email o WhatsApp; la fila se guarda antes de abrir WhatsApp |
+| Decisión del cliente | Una sola e inmutable por enlace; el visor público solo ofrece aprobar o comentar |
+| Comentario | Uno por enlace; 1–300 code points; antes de aprobar |
+| Ficha técnica | Hasta 9 tarjetas; PNG 2× y PDF A4; observaciones de 280 en la ficha |
+| Canales de respuesta | Email automático al taller; WhatsApp queda como compatibilidad legacy |
 | Fuentes | Inter y serif del sistema declaradas, pero no cargadas con `next/font` ni `@font-face` |
 
 ---
@@ -112,7 +112,7 @@ El desarrollo completo, con evidencia y referencias, está en `08-hallazgos-tran
 ## 6. Cómo mantenerlo
 
 - Actualizar el documento de la vista cuando cambie su UI, su copy o sus estados.
-- Mantener las referencias a archivos y las cifras (48 h, 15 activos, 280 caracteres) en un solo lugar por documento.
+- Mantener las referencias a archivos y las cifras (48 h, 15 activos, 300 caracteres del comentario, 280 de la ficha) en un solo lugar por documento.
 - Si se agrega una ruta o un modal, actualizar el mapa de `01` y el índice de este README.
 - Los hallazgos son descriptivos: si se corrige uno, moverlo a “resuelto” o eliminarlo, no dejarlo como deuda eterna.
 

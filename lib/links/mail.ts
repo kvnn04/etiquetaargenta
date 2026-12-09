@@ -2,9 +2,10 @@
  * EMAILS DEL ENLACE — posición 14
  * (spec_decision_y_observaciones_del_cliente.md §7 + R14.5/R14.6)
  * ----------------------------------------------------------------------------
- * Dos avisos legítimos al TALLER (R10 ampliada):
- *   · `decision_cliente`: rechazo, con el motivo (nuevo o reutilizado);
- *   · `observacion_cliente`: observación sola o posterior a una aprobación.
+ * Tres avisos legítimos al TALLER (R10 ampliada):
+ *   · `aprobacion_cliente`: el cliente aprobó el diseño (producto/versión);
+ *   · `decision_cliente`: rechazo legacy, con el motivo;
+ *   · `observacion_cliente`: comentario del cliente (siempre antes de aprobar).
  * El cliente NO deja datos de contacto: el cuerpo lo aclara y el Reply-To no
  * se setea. Todo valor del cliente se escapa (HTML/XSS). `sendMail` es
  * fail-soft: la fila ya quedó guardada antes de intentar el envío.
@@ -54,6 +55,49 @@ function linkPathLabel(linkUrl: string, linkId: string): string {
     // URL relativa o inválida: se cae al formato mínimo histórico.
   }
   return `/v/${linkId}`;
+}
+
+export interface LinkApprovalMailInput {
+  to: string;
+  linkId: string;
+  linkUrl: string;
+  workshopName: string;
+  linkTitle: string | null;
+  productLabel: string;
+  variantLabel: string | null;
+  approvedAtMs: number | null;
+}
+
+/**
+ * Aviso de APROBACIÓN. El cliente ya vio la confirmación en pantalla; este
+ * email le cuenta al taller qué producto/versión aprobó y le deja el enlace.
+ */
+export function mailApprovalCliente(input: LinkApprovalMailInput): MailContent {
+  const workshop = escapeHtml(input.workshopName);
+  const linkUrl = escapeHtml(input.linkUrl);
+  const linkPath = linkPathLabel(input.linkUrl, input.linkId);
+  const title = input.linkTitle ? escapeHtml(input.linkTitle) : null;
+  const product = escapeHtml(input.productLabel);
+  const variant = input.variantLabel ? escapeHtml(input.variantLabel) : null;
+  const approvedAt = formatDateTimeAR(input.approvedAtMs);
+
+  return {
+    kind: 'aprobacion_cliente',
+    to: input.to,
+    subject: `Tu cliente aprobó el diseño — ${linkPath}`,
+    html: `<div style="${MAIL_STYLE}">
+      <h2 style="margin:0 0 8px">Tu cliente aprobó el diseño</h2>
+      <p><strong>${workshop}</strong> · <a href="${linkUrl}">${escapeHtml(linkPath)}</a></p>
+      ${title ? `<p><strong>Propuesta:</strong> ${title}</p>` : ''}
+      <p><strong>Producto:</strong> ${product}</p>
+      ${variant ? `<p><strong>Opción aprobada:</strong> ${variant}</p>` : ''}
+      <p><strong>Fecha:</strong> ${approvedAt || '—'}</p>
+      <p>La aprobación quedó registrada y el proyecto figura como <strong>aprobado</strong>.</p>
+      <p style="${MUTED_STYLE}">Este aviso no incluye datos de contacto del cliente; respondé por el WhatsApp con el que le compartiste el enlace.</p>
+      <p><a href="${linkUrl}">Abrir la propuesta</a></p>
+    </div>`,
+    idempotencyKey: `link-approval:${input.linkId}`,
+  };
 }
 
 export interface LinkDecisionMailInput {
@@ -111,6 +155,8 @@ export interface LinkObservationMailInput {
   linkId: string;
   linkUrl: string;
   workshopName: string;
+  linkTitle?: string | null;
+  productLabel?: string | null;
   decision: LinkDecision | null;
   variantLabel: string | null;
   observation: string;
@@ -130,6 +176,8 @@ export function mailObservationCliente(input: LinkObservationMailInput): MailCon
   const observedAt = formatDateTimeAR(input.observedAtMs);
   const channel = channelOrDash(input.observationChannel);
   const variant = input.variantLabel ? escapeHtml(input.variantLabel) : null;
+  const title = input.linkTitle ? escapeHtml(input.linkTitle) : null;
+  const product = input.productLabel ? escapeHtml(input.productLabel) : null;
 
   const decisionLine =
     input.decision === 'approved'
@@ -141,13 +189,15 @@ export function mailObservationCliente(input: LinkObservationMailInput): MailCon
   return {
     kind: 'observacion_cliente',
     to: input.to,
-    subject: `Nueva observación de tu cliente — ${linkPath}`,
+    subject: `Nuevo comentario de tu cliente — ${linkPath}`,
     html: `<div style="${MAIL_STYLE}">
-      <h2 style="margin:0 0 8px">Nueva observación de tu cliente</h2>
+      <h2 style="margin:0 0 8px">Nuevo comentario de tu cliente</h2>
       <p><strong>${workshop}</strong> · <a href="${linkUrl}">${escapeHtml(linkPath)}</a></p>
+      ${title ? `<p><strong>Propuesta:</strong> ${title}</p>` : ''}
+      ${product ? `<p><strong>Producto:</strong> ${product}</p>` : ''}
       <p>${decisionLine}</p>
       <blockquote style="${QUOTE_STYLE}">${observation}</blockquote>
-      <p><strong>Fecha:</strong> ${observedAt || '—'}<br/><strong>Enviada por:</strong> ${channel}</p>
+      <p><strong>Fecha:</strong> ${observedAt || '—'}<br/><strong>Enviado por:</strong> ${channel}</p>
       <p style="${MUTED_STYLE}">Este aviso no incluye datos de contacto del cliente; respondé por el WhatsApp con el que le compartiste el enlace.</p>
       <p><a href="${linkUrl}">Abrir la propuesta</a></p>
     </div>`,
@@ -155,7 +205,13 @@ export function mailObservationCliente(input: LinkObservationMailInput): MailCon
   };
 }
 
-/** Envía el aviso de rechazo; nunca lanza. */
+/** Envía el aviso de aprobación; nunca lanza. */
+export async function sendLinkApprovalMail(input: LinkApprovalMailInput): Promise<MailOutcome> {
+  if (!input.to) return { sent: false, note: 'workshop-email-missing' };
+  return sendMail(mailApprovalCliente(input));
+}
+
+/** Envía el aviso de rechazo legacy; nunca lanza. */
 export async function sendLinkDecisionMail(input: LinkDecisionMailInput): Promise<MailOutcome> {
   if (!input.to) return { sent: false, note: 'workshop-email-missing' };
   return sendMail(mailDecisionCliente(input));

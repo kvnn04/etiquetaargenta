@@ -30,6 +30,7 @@ export type MailKind =
   | 'solicitud_legal'
   | 'alerta_legal'
   /* Posición 14 (R14.5): decisión/observación del cliente del enlace. */
+  | 'aprobacion_cliente'
   | 'decision_cliente'
   | 'observacion_cliente';
 

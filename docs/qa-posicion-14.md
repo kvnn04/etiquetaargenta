@@ -9,6 +9,16 @@ se usaron mocks de base de datos: la tabla, las constraints, las RPCs, el RLS y 
 endpoints públicos se ejercitan contra Supabase. La migración `0010_link_responses.sql`
 quedó **aplicada a mano** en el SQL Editor el 23-nov-2026.
 
+> **Actualización 09-dic-2026 — visor simplificado.** El flujo público cambió: el cliente
+> solo **aprueba** o **comenta** (ya no rechaza desde la UI). Aprobar marca el proyecto
+> como `aprobado` y envía email al taller; comentar guarda 1..300 code points, marca
+> `con_observaciones` y envía email; después de aprobar ya no se aceptan comentarios
+> nuevos. La tabla y los escenarios de este documento siguen siendo la referencia del
+> **backend legacy** (rechazo y WhatsApp), y `tests/qa/link-responses.qa.test.ts` ya está
+> actualizado al flujo nuevo. Para correrlo hay que aplicar también
+> `supabase/migrations/0016_aprobacion_y_comentarios.sql`; los resultados de abajo
+> corresponden a la corrida histórica del 23-nov.
+
 ---
 
 ## 1. Cómo se corre

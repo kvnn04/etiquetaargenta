@@ -11,13 +11,12 @@ import { registerObservation } from '@/lib/links/response-service';
  * POST /api/links/[linkId]/observations — OBSERVACIÓN DEL CLIENTE (pos 14)
  * ÚNICA FUENTE: spec_decision_y_observaciones_del_cliente.md §6.2 + R14.4
  * ----------------------------------------------------------------------------
- * PÚBLICA SIN SESIÓN. Escribe UNA observación por link (1..280 code points)
- * sin tocar la decisión: puede ir antes o después de aprobar. Si ya existe,
- * la RPC solo acepta el mismo texto/canal (idempotente) o el fallback
- * email→WhatsApp cuando el email no salió.
- *
- * El texto se guarda ANTES de abrir WhatsApp (R14.6). Si el email falla, la
- * fila queda y la UI ofrece WhatsApp/panel como respaldo.
+ * PÚBLICA SIN SESIÓN. Escribe UN comentario por link (1..300 code points) y
+ * marca el proyecto como `con_observaciones`. El visor nuevo siempre manda
+ * `email`; se conserva `whatsapp` para clientes legacy. Si ya existe, la RPC
+ * solo acepta el mismo texto/canal (idempotente) o el fallback email→WhatsApp
+ * cuando el email no salió. Después de aprobar, la RPC bloquea comentarios
+ * nuevos para no bajar el proyecto de `aprobado`.
  * ============================================================================ */
 
 export const runtime = 'nodejs';

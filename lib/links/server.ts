@@ -7,6 +7,7 @@
  * ============================================================================ */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { resolveProduct } from '@/lib/catalog';
 import { buildPublicView, type PublicLinkView } from '@/lib/links/view-shape';
 import { isLegacyPayload, type LinkPayload } from '@/lib/links/payload';
 import { workshopSlugOrFallback } from '@/lib/links/path';
@@ -16,6 +17,8 @@ export interface PublicLinkRow {
   user_id: string;
   expires_at: string;
   payload: unknown;
+  /** Nombre propio de la versión (0014); null en links viejos. */
+  title: string | null;
 }
 
 export type LoadPublicLinkResult =
@@ -63,7 +66,7 @@ export async function loadPublicLink(
 ): Promise<LoadPublicLinkResult> {
   const link = await service
     .from('links')
-    .select('link_id, user_id, expires_at, payload')
+    .select('link_id, user_id, expires_at, payload, title')
     .eq('link_id', linkId)
     .maybeSingle<PublicLinkRow>();
 
@@ -97,6 +100,11 @@ export function linkVariantExists(link: PublicLinkRow, variantId: string): boole
   if (isLegacyPayload(link.payload)) return false;
   const payload = link.payload as LinkPayload | null;
   return Boolean(payload?.variants?.some((variant) => variant.id === variantId));
+}
+
+/** Nombre legible del producto congelado (para asuntos/cuerpos de email). */
+export function productLabelOf(view: PublicLinkView): string {
+  return resolveProduct(view.mate.modelId).label;
 }
 
 /** Label congelado de la variante (fallback estable para el mensaje/email). */

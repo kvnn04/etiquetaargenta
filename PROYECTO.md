@@ -43,20 +43,26 @@ La primera ola (posiciones 1–10B) está cerrada y con QA en vivo del sandbox d
 "Verifico de nuevo" real** (22-nov), la posición **12 — páginas legales,
 aceptación en checkout y derechos del consumidor** (23-nov), la posición
 **13 — reembolsos y contracargos del Plan PRO** (23-nov) y la posición
-**14 — decisión y observaciones del cliente** (23-nov): el cliente aprueba o
-rechaza desde `/v/{slug}/hecho-para-vos/{linkId}` (el link viejo `/v/{id}` redirige), el rechazo exige un motivo de 1–280 code points y
-la observación única puede ir sola o antes/después de aprobar. El aviso sale por
-email al taller o por WhatsApp; la fila se guarda antes del envío y el email es
-fail-soft. El panel muestra badge, observación, fecha, canal y estado del email;
-la aprobación legacy de `link_approvals` cuenta como decisión.
+**14 — aprobación y comentarios del cliente** (23-nov; flujo actualizado 09-dic):
+el cliente ve el diseño 3D, la marca del taller y la vigencia, con dos acciones:
+**“Aprobar diseño”** y **“Comentar diseño”**. Aprobar es única e inmutable por
+link, marca `projects.status='aprobado'` + `approved_at` y envía un email al
+taller con producto, versión y enlace. Comentar guarda un texto de 1–300 code
+points, marca `projects.status='con_observaciones'` + `observed_at`, envía el
+comentario por email y permite aprobar después; una vez aprobado ya no se
+aceptan comentarios nuevos. El visor público no ofrece rechazar ni muestra
+fechas, canales, estados de email o códigos; el rechazo se conserva solo como
+compatibilidad legacy. El panel muestra badge, observación, fecha, canal y
+estado del email.
 **La ola queda completa y verificada.** `0008_legal.sql`,
 `0009_refunds_chargebacks.sql` y `0010_link_responses.sql` quedaron **aplicadas**
 en Supabase (23-nov); las posiciones 13 y 14 pasaron su **QA de integración
 12/12** contra Supabase TEST (`docs/qa-posicion-13.md` y
-`docs/qa-posicion-14.md`). Antes de abrir cobros reales faltan la identidad
-`LEGAL_ENTITY_*`, la revisión legal firmada y un end-to-end con un pago nuevo
-`live_mode:false` (los pagos semilla del QA son `live_mode:true`, así que no se
-reembolsaron).
+`docs/qa-posicion-14.md`). La migración **`0016_aprobacion_y_comentarios.sql`**
+queda **pendiente de aplicar** en TEST y producción. Antes de abrir cobros
+reales faltan la identidad `LEGAL_ENTITY_*`, la revisión legal firmada y un
+end-to-end con un pago nuevo `live_mode:false` (los pagos semilla del QA son
+`live_mode:true`, así que no se reembolsaron).
 
 **Actualización 04-dic-2026:** cada versión publicada tiene **nombre propio**
 (`links.title`, migración `0014`), editable en «Mis enlaces» sin tocar el título
@@ -91,13 +97,14 @@ El orden de construcción (`orden_de_implementacion.md`) manda **perchas primero
     append-only, revocación del ciclo vigente, parcial sin bajar el plan, carrera
     refund/approved y UI del Centro; QA técnico + **integración 12/12** en §8 y
     `docs/qa-posicion-13.md`)
-15. ✅ 14 — Decisión y observaciones del cliente ← ESTAMOS ACÁ
-    (23-nov: aprobar/rechazar + observación única 1–280, avisos email/WhatsApp,
-    panel con badge/fecha/canal/email, legacy como decisión; migración `0010`
-    **aplicada** y **QA de integración 12/12**; 28 tests unitarios nuevos)
+15. ✅ 14 — Aprobación y comentarios del cliente ← ESTAMOS ACÁ
+    (23-nov; actualizado 09-dic: “Aprobar diseño” + “Comentar diseño”, comentario
+    1–300, estado del proyecto `aprobado`/`con_observaciones`, email automático;
+    rechazo solo como compatibilidad legacy; migración `0010` **aplicada** y
+    `0016` pendiente; 30 tests unitarios)
 ```
 
-**Segunda ola:** 11 (sync) + 12 (legal) + 13 (reembolsos/contracargos) + 14 (decisión/observaciones).
+**Segunda ola:** 11 (sync) + 12 (legal) + 13 (reembolsos/contracargos) + 14 (aprobación/comentarios).
 
 La posición 4 entregó la **edición milimétrica de virola**, la **anatomía formal en 3 mallas**
 (`virolaTopMesh` corona superior anular plana para grabado/guías, `virolaOuterWallMesh` faldón
@@ -309,11 +316,11 @@ simulador-mates/
 │       ├── billing/checkout/route.ts      ← POS 10B/12/13: POST alta (gates sesión/email/precio/viva/legal ⇒ preapproval + seed; permite `revocada` y cancela el preapproval viejo)
 │       ├── billing/cancel/route.ts        ← POS 10B/R9: POST baja de la suscripción propia (sin body; preapproval de la sesión ⇒ PUT cancelled + `programada_cierre`)
 │       ├── billing/refresh/route.ts       ← POS 11: POST "Verifico de nuevo" real (401/429/502/503/200)
-│       ├── links/route.ts                 ← POS 10A/14: POST publish + GET versiones/agregados/decisión/observación + DELETE de una versión propia
+│       ├── links/route.ts                 ← POS 10A/14: POST publish + GET versiones/agregados/decisión/comentario + DELETE de una versión propia
 │       ├── links/[linkId]/title/route.ts        ← 04-dic: PATCH del nombre propio de la versión (service-role + ownership; fuera del payload)
-│       ├── links/[linkId]/decision/route.ts     ← POS 14: POST pública de decisión (aprobado/rechazado, motivo obligatorio, 404/410/409)
-│       ├── links/[linkId]/observations/route.ts ← POS 14: POST pública de observación única 1..280
-│       ├── links/[linkId]/approvals/route.ts    ← POS 10A/14: alias legacy sobre `link_register_decision` (doble escritura)
+│       ├── links/[linkId]/decision/route.ts     ← POS 14: POST pública de aprobación (rechazo legacy, 404/410/409)
+│       ├── links/[linkId]/observations/route.ts ← POS 14: POST pública de comentario único 1..300
+│       ├── links/[linkId]/approvals/route.ts    ← POS 10A/14: alias legacy sobre `link_register_decision` (doble escritura + email de aprobación)
 │       ├── webhooks/mercadopago/route.ts  ← POS 10B/13: firma HMAC + pull autoritativo + dedupe/CAS + refunds/chargebacks (topic de pagos y de contracargos) + emails
 │       └── auth/exit/route.ts      ← GET signOut server + redirect /auth?cuenta=inhabilitada
 │
@@ -326,7 +333,7 @@ simulador-mates/
 │   ├── links/link-modal.tsx       ← ★ POS 10A/14: MODAL del ENLACE — draft+versiones (badges R5 + `RECHAZADO`/`CON OBSERVACIÓN`, copiar, WhatsApp, eliminar) + publish (402⇒Paywall, desborde R7, re-encode R3) + observación/fecha/canal/email (R14.10) + nombre de la propuesta por versión (04-dic)
 │   ├── links/links-manager.tsx    ← «MIS ENLACES»: lista/filtros/orden + nombre editable por enlace (un solo link a la vez, 04-dic) + copiar/compartir/eliminar
 │   ├── links/variants-card.tsx    ← ★ POS 10A: tarjeta "Variantes del Enlace" — decisión nov-2026: A/B/C desactivadas, aviso "Solo se puede enviar un diseño por ahora" (el borrador legacy en projects.state se conserva)
-│   ├── links/client-viewer.tsx    ← ★ POS 10A/14: MODO CLIENTE UI — assets×URL única (fail⇒"no disponible"), crossfade ≤300 ms, chips A/B/C solo en links legacy, aprobar/rechazar + observación 1..280 (contador, foco, ≥44 px) y confirmaciones mínimas “Aprobado”/“Rechazado”/“Observación enviada”, sin ficha técnica ni estados de email
+│   ├── links/client-viewer.tsx    ← ★ POS 10A/14: MODO CLIENTE UI — assets×URL única (fail⇒"no disponible"), crossfade ≤300 ms, chips A/B/C solo en links legacy, “Aprobar diseño” + “Comentar diseño” con contador 300, foco, ≥44 px y confirmaciones claras, sin ficha técnica ni estados de email
 │   ├── links/viewer-scene.tsx     ← ★ POS 10A: ESCENA 3D PÚBLICA — mismas libs del editor (lathe+PBR+compositor) pero para el payload congelado; giro 0.5 RPM pausable, cámara fijada por silueta, SIN guías/medidas/watermark
 │   ├── legal/legal-footer.tsx     ← ★ POS 12: footer con los dos BOTONES (client-safe) + links a Términos/Privacidad/Defensa; variantes prominent/compact
 │   ├── legal/legal-identity.tsx   ← POS 12: bloque de identidad del proveedor (declara visiblemente lo que falta, no inventa)
@@ -370,9 +377,10 @@ simulador-mates/
 │   ├── links/states.ts             ← ★ POS 10A/14: vigencia/estados R5 (prioridad rechazado>aprobado>vencido>por_vencer>vigente) + URL canónica + wa.me share/aprobación R6/R8 + código APROBADA + RPM del visor
 │   ├── links/asset-encode.ts       ← ★ POS 10A: re-encode client-only (PNG ≤300 KB escalera 1024/768/512 con alpha) + original ≤10 MB
 │   ├── links/view-shape.ts         ← ★ POS 10A: buildPublicView (jsonb ⇒ vista del visor: re-arbitra contratos, presets válidos, gating por asset, legado 1:1)
-│   ├── links/responses.ts          ← ★ POS 14: PURO — 280 code points, normalización, validación decisión/canal, fila pública, badges, fecha AR con huso fijo, textos/hrefs WhatsApp
+│   ├── links/responses.ts          ← ★ POS 14: PURO — 300 code points, normalización, validación, fila pública, badges, fecha AR con huso fijo, textos/hrefs WhatsApp legacy
 │   ├── links/server.ts             ← ★ POS 14: carga pública service-role, existencia de variante/label congelado, email del taller, WhatsApp disponible
-│   ├── links/response-service.ts   ← ★ POS 14: orquestación RPC + email fail-soft + estado `*_email_*` + href de WhatsApp + alias legacy
+│   ├── links/response-service.ts   ← ★ POS 14: orquestación RPC + estado del proyecto + email fail-soft + estado `*_email_*` + alias legacy
+│   ├── links/mail.ts               ← ★ POS 14: emails `aprobacion_cliente` / `observacion_cliente` / `decision_cliente` legacy, con escape e Idempotency-Key
 │   ├── links/mail.ts               ← ★ POS 14: avisos `decision_cliente`/`observacion_cliente` (HTML escapado, sin datos del cliente, Idempotency-Key)
 │   ├── legal/config.ts            ← ★ POS 12: versiones, identidad `LEGAL_ENTITY_*`, metadata/canonical, leyenda de precio
 │   ├── legal/links.ts             ← ★ POS 12: rutas públicas client-safe (footer en componentes cliente)
@@ -439,9 +447,9 @@ simulador-mates/
 │   ├── unit/compose-engraving.test.ts ← 1 test: pipeline compartido del grabado (escena ⇄ ficha)
 │   ├── unit/legal-core.test.ts    ← 25 tests pos 12: códigos limpios, validación (email/nombre/fecha/mensaje/declaraciones), ventana 10 días AR, rate limit email/IP, token 64 hex + SHA-256 + TTL, gate de checkout versionado, escape/mask, honeypot/Origin
 │   ├── unit/payments-refunds.test.ts ← 15 tests pos 13: clamp/acumulado, estado autoritativo (approved con devolución ⇒ parcial/total), merge monótono, ciclo vigente, impacto Q1–Q4, `revocada` ⇒ free, transiciones y carrera refund/approved
-│   ├── unit/links-responses.test.ts ← 22 tests pos 14: 280 code points (emoji/acentos), normalización, decisión/canal, fila pública, badges/fecha AR, textos/hrefs WhatsApp
-│   ├── unit/links-mail.test.ts      ← 6 tests pos 14: asuntos, HTML escapado, motivo/canal/fecha, sin datos del cliente, Idempotency-Key
-│   ├── qa/link-responses.qa.test.ts ← QA de integración pos 14 (✅ 12/12, `docs/qa-posicion-14.md`): RPCs, inmutabilidad, doble escritura, 280, idempotencia, emails capturados, legacy, RLS anon
+│   ├── unit/links-responses.test.ts ← 22 tests pos 14: 300 code points (emoji/acentos), normalización, validación, fila pública, badges/fecha AR, textos/hrefs WhatsApp legacy
+│   ├── unit/links-mail.test.ts      ← 8 tests pos 14: aprobación/comentario/rechazo legacy, asuntos, HTML escapado, sin datos del cliente, Idempotency-Key
+│   ├── qa/link-responses.qa.test.ts ← QA de integración pos 14: RPCs, inmutabilidad, doble escritura, 300, aprobación/comentario + estado del proyecto, emails capturados, legacy, RLS anon
 │   └── unit/virola.test.ts        ← 31 tests: R1 clamps/rangos dinámicos, R2 métricas, R3 cascada <100ms, R4/R5 guías coplanares, R6 triada, R7 auto-giro
 ├── three/README.md                ← índice del motor 3D + contrato de costura UV (posiciones 3–7)
 ├── three/visual-skeleton.ts       ← constantes visuales pos 4 + LATHE_SEAM_PHI_START
@@ -780,37 +788,39 @@ taller + alerta operativa a `LEGAL_EMAIL`/`EMAIL_FROM`, sin prometer plazos.
   dinero, pero el impacto en el plan sigue la regla del ciclo vigente; el
   anti-resurrección no bloquea la auditoría del reembolso.
 
-### Posición 14 — Decisión y observaciones del cliente (según `spec_decision_y_observaciones_del_cliente.md`)
+### Posición 14 — Aprobación y comentarios del cliente (según `spec_decision_y_observaciones_del_cliente.md`)
 
-La posición 14 cierra el lazo comercial del link: el cliente ya no solo aprueba
-por WhatsApp, también puede **rechazar con motivo** y dejar **una observación**
-antes o después de aprobar. No reimplementa el visor ni la vigencia de 10A:
-extiende la barra inferior y agrega una tabla de respuesta única por link con
-RPCs transaccionales. La decisión es inmutable y global (otro dispositivo ve la
-misma); la observación es independiente y no se consume al aprobar.
+La posición 14 cierra el lazo comercial del link: el cliente ve el diseño 3D y
+solo puede **aprobar** o **dejar un comentario**. Aprobar es una decisión
+inmutable y global (otro dispositivo ve la misma); el comentario es único,
+puede enviarse antes de aprobar y queda asociado al proyecto. El rechazo se
+conserva únicamente como compatibilidad legacy y la UI pública no lo muestra.
+Cada acción actualiza el estado agregado del proyecto y dispara un email al
+taller.
 
 | Ref | Requisito | Implementación | Estado |
 | :-- | :-- | :-- | :-- |
-| R14.1 | Una decisión inmutable por link, global/server-side | `link_responses` PK `link_id` + `link_register_decision` con `select ... for update`; aprobar/rechazar dos veces ⇒ `409 DECISION_TAKEN` | ✅ |
-| R14.2 | La variante debe existir en el payload congelado | `linkVariantExists` + chequeo de la RPC contra `payload->variants`; el label del email/WhatsApp sale del payload | ✅ |
-| R14.3 | Rechazo con observación obligatoria 1–280 | RPC devuelve `OBSERVATION_REQUIRED`; el route responde `400 {error:'BAD_REQUEST', reason:'observation_required'}`; motivo nuevo o reutilizado en la misma fila | ✅ |
-| R14.4 | Una observación por link, sola o como motivo; aprobar no la consume | `link_register_observation`; rechazo reutiliza la existente; segundo texto distinto ⇒ `409 OBSERVATION_TAKEN`; mismo texto/canal ⇒ `200 already` | ✅ |
-| R14.5 | Canales email/WhatsApp | Dos botones; email al email de la cuenta del taller (`auth.admin.getUserById`) sin datos del cliente; WhatsApp con `wa.me` y texto pre-armado | ✅ |
-| R14.6 | Guardar antes de enviar; email fail-soft | La RPC persiste primero; `sendLinkDecisionMail`/`sendLinkObservationMail` marcan `*_email_sent_at` o `*_email_error`; si falla, la UI ofrece WhatsApp y el panel conserva el estado | ✅ |
-| R14.7 | Idempotencia sin duplicar fila ni email | Mismo payload ⇒ `200 already:true`; `Idempotency-Key` `link-decision:{id}`/`link-observation:{id}`; reintento no reenvía | ✅ |
-| R14.8 | UI del cliente | `client-viewer.tsx`: aprobar/rechazar separados, textarea obligatorio en rechazo, contador `n/280`, foco al primer error, targets ≥44 px, tarjetas de solo lectura y fallback | ✅ |
+| R14.1 | Una decisión inmutable por link, global/server-side | `link_responses` PK `link_id` + `link_register_decision` con `select ... for update`; una segunda decisión distinta ⇒ `409 DECISION_TAKEN` | ✅ |
+| R14.2 | La variante debe existir en el payload congelado | `linkVariantExists` + chequeo de la RPC contra `payload->variants`; el label del email sale del payload | ✅ |
+| R14.3 | Rechazo legacy con observación obligatoria 1–300 | RPC devuelve `OBSERVATION_REQUIRED`; el route responde `400 {error:'BAD_REQUEST', reason:'observation_required'}`; la UI nueva no ofrece rechazar | ✅ |
+| R14.4 | Un comentario por link; aprobar no lo consume y después se bloquea | `link_register_observation`; segundo texto distinto ⇒ `409 OBSERVATION_TAKEN`; comentario nuevo después de aprobar ⇒ `409 DECISION_TAKEN` | ✅ |
+| R14.5 | Email automático al taller | El visor manda `channel:'email'`; el email de aprobación incluye producto, versión y enlace; el comentario incluye texto y enlace; WhatsApp queda solo para clientes legacy | ✅ |
+| R14.6 | Guardar antes de enviar; email fail-soft | La RPC persiste y actualiza `projects.status` primero; `sendLinkApprovalMail`/`sendLinkObservationMail` marcan `*_email_sent_at` o `*_email_error`; el visor no muestra ese estado | ✅ |
+| R14.7 | Idempotencia sin duplicar fila ni email | Mismo payload ⇒ `200 already:true`; `Idempotency-Key` `link-approval:{id}`/`link-observation:{id}`; reintento no reenvía | ✅ |
+| R14.8 | UI del cliente | `client-viewer.tsx`: “Aprobar diseño” + “Comentar diseño”, contador `n/300`, foco al primer error, targets ≥44 px y confirmación “¡Aprobación registrada!…” | ✅ |
 | R14.9 | Vigencia/existencia | `loadPublicLink` ⇒ `410 LINK_EXPIRED` / `404 NOT_FOUND`; la página vencida no muestra contenido; sin escrituras | ✅ |
-| R14.10 | Panel del taller | `GET /api/links` devuelve decisión/observación/canales/emails; `link-modal.tsx` muestra `RECHAZADO`, `CON OBSERVACIÓN`, fecha AR, canal y estado del email; prioridad de badge `rechazado > aprobado > vencido` | ✅ |
+| R14.10 | Panel del taller | `GET /api/links` devuelve decisión/comentario/canales/emails; `link-modal.tsx` muestra `RECHAZADO`, `CON OBSERVACIÓN`, fecha AR, canal y estado del email | ✅ |
 | R14.11 | Seguridad | `link_responses` sin policies ni grants para `anon`/`authenticated`; RPCs `security definer` con EXECUTE solo `service_role`; el email no incluye contacto del cliente | ✅ |
-| R14.12 | Emails legítimos + escape | `decision_cliente`/`observacion_cliente` en `MailKind` y en la lista cerrada R10; HTML escapado; asunto sin saltos; `Reply-To` no se setea | ✅ |
-| R14.13 | Legacy `link_approvals` | La última aprobación vieja cuenta como decisión aprobada y bloquea una nueva; la observación sigue disponible una vez; `/approvals` queda como alias sobre la RPC | ✅ |
-| R14.14 | Límite real de 280 code points | `[...text].length` en el cliente/route + `char_length` en PostgreSQL; normaliza `\r\n`, controles y 3+ saltos; emojis/acentos cuentan como code points | ✅ |
-| §5 | Migración | `supabase/migrations/0010_link_responses.sql` (tabla + constraints + RLS service-role-only + 2 RPCs; idempotente, sin DROP) | ✅ aplicada 23-nov-2026 en Supabase TEST |
-| §9 | QA | `links-responses.test.ts` (22) + `links-mail.test.ts` (6) + `tests/qa/link-responses.qa.test.ts`; typecheck y build verdes | ✅ unitario + **integración 12/12** (`docs/qa-posicion-14.md`) |
+| R14.12 | Emails legítimos + escape | `aprobacion_cliente`/`observacion_cliente`/`decision_cliente` en `MailKind` y en la lista cerrada R10; HTML escapado; asunto sin saltos | ✅ |
+| R14.13 | Legacy `link_approvals` | La última aprobación vieja cuenta como decisión aprobada y bloquea una nueva; el comentario sigue disponible una vez; `/approvals` queda como alias sobre la RPC | ✅ |
+| R14.14 | Límite real de 300 code points | `[...text].length` en el cliente/route + `char_length` en PostgreSQL; normaliza `\r\n`, controles y 3+ saltos; emojis/acentos cuentan como code points | ✅ |
+| §5 | Migraciones | `0010_link_responses.sql` (tabla + constraints + RLS + 2 RPCs) aplicada 23-nov · `0016_aprobacion_y_comentarios.sql` (estado del proyecto + límite 300 + RPCs) pendiente de aplicar | ✅ / ⏳ |
+| §9 | QA | `links-responses.test.ts` + `links-mail.test.ts` + `tests/qa/link-responses.qa.test.ts`; typecheck y build verdes | ✅ unitario; QA actualizado al flujo nuevo |
 
-**Decisiones Q1–Q8 (v0.2) aplicadas:** una sola vez global/server-side; rechazo con
-motivo obligatorio; aprobar y observar independientes; 280 code points; dos botones
-(email/WhatsApp); email al taller sin datos del cliente; panel con badge, observación,
+**Decisiones Q1–Q8 (v0.2) aplicadas:** una sola vez global/server-side; el visor
+nuevo aprueba o comenta (rechazo solo legacy); aprobar y comentar son
+independientes, con el comentario disponible antes de aprobar; 300 code points;
+email automático al taller sin datos del cliente; panel con badge, observación,
 fecha y canal; spec primero y revisión antes de implementar. **Fuera de alcance:**
 chat, adjuntos, email al cliente, cambio de decisión y reapertura del mismo link.
 
