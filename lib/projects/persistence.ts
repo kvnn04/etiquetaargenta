@@ -51,6 +51,16 @@ import {
   normalizeMateBoxConfig,
   normalizeMateBoxScaleFor,
 } from '@/lib/matebox';
+import {
+  DEFAULT_IMPERIAL_BAND_DESIGN,
+  DEFAULT_IMPERIAL_BODY_DESIGN,
+  normalizeImperialBandDesign,
+  normalizeImperialBodyDesign,
+} from '@/lib/imperial-design';
+import {
+  DEFAULT_TORPEDO_BODY_DESIGN,
+  normalizeTorpedoBodyDesign,
+} from '@/lib/torpedo-design';
 import { normalizeVariantRows } from '@/lib/links/payload';
 import { defaultProjectTitle } from './title';
 
@@ -124,6 +134,9 @@ export function defaultSnapshot(): EditorStateSnapshot {
     box: { ...DEFAULT_BOX_CONFIG },
     board: { ...DEFAULT_BOARD_CONFIG },
     matebox: { ...DEFAULT_MATEBOX_CONFIG },
+    imperialBody: { ...DEFAULT_IMPERIAL_BODY_DESIGN },
+    imperialBand: { ...DEFAULT_IMPERIAL_BAND_DESIGN },
+    torpedoBody: { ...DEFAULT_TORPEDO_BODY_DESIGN },
     // pos 10A: sin linkDraft en el jsonb ⇒ sin filas de variantes (borrador vacío)
     linkDraft: [],
   };
@@ -222,6 +235,11 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
   const board = normalizeBoardConfig((raw as Record<string, unknown>).board);
   // Caja bolsa mate: colores, modo, posición e intensidad (las otras lo ignoran).
   const matebox = normalizeMateBoxConfig((raw as Record<string, unknown>).matebox);
+  // Imperial: ajustes de los diseños de cuerpo y banda (las otras familias los
+  // ignoran; las imágenes nunca viajan al jsonb).
+  const imperialBody = normalizeImperialBodyDesign((raw as Record<string, unknown>).imperialBody);
+  const imperialBand = normalizeImperialBandDesign((raw as Record<string, unknown>).imperialBand);
+  const torpedoBody = normalizeTorpedoBodyDesign((raw as Record<string, unknown>).torpedoBody);
 
   // Pos 10A: linkDraft (variantes del Enlace) — tolerante: ≤3 filas A–C,
   // ids únicos, labels ≤40 con truncado, escala/rotación canónicas.
@@ -257,6 +275,9 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
     box,
     board,
     matebox,
+    imperialBody,
+    imperialBand,
+    torpedoBody,
     linkDraft, // pos 10A
   };
 }

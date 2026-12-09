@@ -31,6 +31,7 @@ import {
   isBoxProduct,
   isMateBoxProduct,
   isThermoProduct,
+  isTorpedoProduct,
   resolveProduct,
   resolveMateModel,
   type BoardSpec,
@@ -60,6 +61,16 @@ import {
   normalizeMateBoxScaleFor,
   type MateBoxConfig,
 } from '@/lib/matebox';
+import {
+  normalizeImperialBandDesign,
+  normalizeImperialBodyDesign,
+  type ImperialBandDesignConfig,
+  type ImperialBodyDesignConfig,
+} from '@/lib/imperial-design';
+import {
+  normalizeTorpedoBodyDesign,
+  type TorpedoBodyDesignConfig,
+} from '@/lib/torpedo-design';
 import type { BodyPresetId, MetalPresetId } from '@/lib/color';
 
 /* Diámetros de la spec geométrica (defaults si el jsonb trae basura). */
@@ -113,6 +124,12 @@ export interface PublicLinkView {
     board: BoardConfig | null;
     /** Estado propio de la Caja Bolsa Mate (null en las otras familias). */
     matebox: MateBoxConfig | null;
+    /** Imperial: imagen + ajustes del cuerpo (null en el resto o sin diseño). */
+    imperialBody: { assetUrl: string; config: ImperialBodyDesignConfig } | null;
+    /** Imperial: imagen + ajustes de la banda (null en el resto o sin diseño). */
+    imperialBand: { assetUrl: string; config: ImperialBandDesignConfig } | null;
+    /** Torpedo: imagen + ajustes del cuerpo (null en el resto o sin diseño). */
+    torpedoBody: { assetUrl: string; config: TorpedoBodyDesignConfig } | null;
   };
   variants: PublicVariantView[];
 }
@@ -189,6 +206,40 @@ function normalizeWorkshop(raw: unknown): PublicLinkView['workshop'] {
   };
 }
 
+/** URL utilizable del asset congelado (http/https) — el resto ⇒ null. */
+function httpAssetUrl(v: unknown): string {
+  return typeof v === 'string' && /^https?:\/\//.test(v) ? v : '';
+}
+
+/**
+ * Bloque Imperial del jsonb ⇒ vista tolerante. Un payload sin bloque (links
+ * previos), con asset roto o con basura ⇒ null: la pieza sale lisa/plana como
+ * antes, sin tumbar el visor.
+ */
+function normalizeImperialBodyBlock(raw: unknown): PublicLinkView['mate']['imperialBody'] {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const block = raw as { assetUrl?: unknown; config?: unknown };
+  const assetUrl = httpAssetUrl(block.assetUrl);
+  if (!assetUrl) return null;
+  return { assetUrl, config: normalizeImperialBodyDesign(block.config) };
+}
+
+function normalizeImperialBandBlock(raw: unknown): PublicLinkView['mate']['imperialBand'] {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const block = raw as { assetUrl?: unknown; config?: unknown };
+  const assetUrl = httpAssetUrl(block.assetUrl);
+  if (!assetUrl) return null;
+  return { assetUrl, config: normalizeImperialBandDesign(block.config) };
+}
+
+function normalizeTorpedoBodyBlock(raw: unknown): PublicLinkView['mate']['torpedoBody'] {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const block = raw as { assetUrl?: unknown; config?: unknown };
+  const assetUrl = httpAssetUrl(block.assetUrl);
+  if (!assetUrl) return null;
+  return { assetUrl, config: normalizeTorpedoBodyDesign(block.config) };
+}
+
 function buildVariant(
   id: LinkVariantId,
   candidate: { label?: unknown; assetUrl?: unknown; scale?: unknown; rotation?: unknown; mirror?: unknown; tintApplies?: unknown },
@@ -227,26 +278,31 @@ function fromModernPayload(payload: LinkPayload): PublicLinkView {
   const box = isBoxProduct(product);
   const board = isBoardProduct(product);
   const matebox = isMateBoxProduct(product);
+  const fixed = isTorpedoProduct(product) ? product.fixed : null;
 
-  const extDiameter = thermo
-    ? Number((product.thermo.radiusMm * 2).toFixed(2))
-    : box
-      ? product.box.widthMm
-      : board
-        ? product.board.widthMm
-        : matebox
-          ? product.matebox.widthMm
-          : positiveMm(mc.extDiameter, DEFAULT_EXT_MM);
-  let intDiameter = thermo
-    ? extDiameter
-    : box
-      ? product.box.depthMm
-      : board
-        ? product.board.depthMm
-        : matebox
-          ? product.matebox.depthMm
-          : positiveMm(mc.intDiameter, DEFAULT_INT_MM);
-  if (!thermo && !box && !board && !matebox && intDiameter >= extDiameter)
+  const extDiameter = fixed
+    ? fixed.extDiameterMm
+    : thermo
+      ? Number((product.thermo.radiusMm * 2).toFixed(2))
+      : box
+        ? product.box.widthMm
+        : board
+          ? product.board.widthMm
+          : matebox
+            ? product.matebox.widthMm
+            : positiveMm(mc.extDiameter, DEFAULT_EXT_MM);
+  let intDiameter = fixed
+    ? fixed.intDiameterMm
+    : thermo
+      ? extDiameter
+      : box
+        ? product.box.depthMm
+        : board
+          ? product.board.depthMm
+          : matebox
+            ? product.matebox.depthMm
+            : positiveMm(mc.intDiameter, DEFAULT_INT_MM);
+  if (!fixed && !thermo && !box && !board && !matebox && intDiameter >= extDiameter)
     intDiameter = DEFAULT_INT_MM; // 1:1 geométrica R1
 
   const rawVariants = Array.isArray(payload.variants) ? payload.variants : [];
@@ -280,6 +336,8 @@ function fromModernPayload(payload: LinkPayload): PublicLinkView {
   const boxConfig = normalizeBoxConfig(mc.box);
   const boardConfig = normalizeBoardConfig(mc.board);
   const mateboxConfig = normalizeMateBoxConfig(mc.matebox);
+  const isImperial = product.id === 'imperial';
+  const isTorpedo = fixed !== null;
 
   return {
     linkId: typeof payload.linkId === 'string' ? payload.linkId : '',
@@ -298,6 +356,9 @@ function fromModernPayload(payload: LinkPayload): PublicLinkView {
       box: box ? { ...boxConfig } : null,
       board: board ? { ...boardConfig } : null,
       matebox: matebox ? { ...mateboxConfig } : null,
+      imperialBody: isImperial ? normalizeImperialBodyBlock(mc.imperialBody) : null,
+      imperialBand: isImperial ? normalizeImperialBandBlock(mc.imperialBand) : null,
+      torpedoBody: isTorpedo ? normalizeTorpedoBodyBlock(mc.torpedoBody) : null,
     },
     variants,
   };
@@ -350,6 +411,9 @@ function fromLegacyPayload(raw: unknown): PublicLinkView {
       box: null,
       board: null,
       matebox: null,
+      imperialBody: null,
+      imperialBand: null,
+      torpedoBody: null,
     },
     variants: [
       {

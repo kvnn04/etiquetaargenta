@@ -55,6 +55,11 @@ import {
 } from '@/lib/color';
 import { composeEngravingCanvas, composeEngravingHeightCanvas } from '@/lib/compose-engraving';
 import {
+  composeTorpedoBandReliefMaps,
+  TORPEDO_BAND_RELIEF_H,
+  TORPEDO_BAND_RELIEF_W,
+} from '@/lib/torpedo-band-engraving';
+import {
   composeThermoEngravingCanvas,
   thermoAssetAspect,
   thermoCanvasHeight,
@@ -114,7 +119,31 @@ import {
   createImperialLeatherMaterial,
   createImperialMetalMaterial,
   createImperialStitchMaterial,
+  imperialBandMetrics,
 } from '@/three/imperial-builder';
+import {
+  createImperialBandDesignMaterial,
+  createImperialBodyDesignMaterial,
+} from '@/three/imperial-design-material';
+import {
+  buildTorpedoBandEngravingGeometry,
+  buildTorpedoGeometries,
+  createTorpedoBandMaterial,
+  createTorpedoBandOuterMaterial,
+  createTorpedoGourdMaterial,
+  createTorpedoLeatherMaterial,
+  createTorpedoStitchMaterial,
+  torpedoDimensions,
+} from '@/three/torpedo-builder';
+import {
+  createTorpedoBandReliefMaterial,
+  createTorpedoBodyDesignMaterial,
+} from '@/three/torpedo-design-material';
+import type { TorpedoBodyDesignRenderInput } from '@/lib/torpedo-design';
+import type {
+  ImperialBandDesignRenderInput,
+  ImperialBodyDesignRenderInput,
+} from '@/lib/imperial-design';
 import {
   buildThermoBaseDiscGeometry,
   buildThermoBaseGeometry,
@@ -223,6 +252,12 @@ export interface MateViewInput {
   } | null;
   /** Caja: true ⇒ el tinte puede teñir el asset (SVG o imagen). */
   boxTintApplies?: boolean;
+  /** Imperial: diseño de sesión del cuerpo de cuero (null/ausente ⇒ liso). */
+  imperialBodyDesign?: ImperialBodyDesignRenderInput | null;
+  /** Imperial: diseño de sesión de la banda metálica (null/ausente ⇒ lisa). */
+  imperialBandDesign?: ImperialBandDesignRenderInput | null;
+  /** Torpedo: diseño de sesión del cuerpo de cuero (null/ausente ⇒ liso). */
+  torpedoBodyDesign?: TorpedoBodyDesignRenderInput | null;
   /** tamaño CSS del encuadre; el framebuffer es CSS × dpr (2× por defecto) */
   widthCss: number;
   heightCss: number;
@@ -259,9 +294,14 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   const product = resolveMateModel(input.mateModel);
   const intDiameter = input.intDiameterMm;
   const extDiameter = input.extDiameterMm;
+  /* Torpedo: banda metálica cónica FIJA (cono Ø71.8 → brida Ø89.9) y alto del
+   * prototipo; los sliders globales no participan. */
+  const fixed = product.fixed;
+  const engravingInt = fixed?.engravingInnerDiameterMm ?? intDiameter;
+  const engravingExt = fixed?.engravingOuterDiameterMm ?? extDiameter;
   const totalHeightMm = product.shape.totalHeightMm;
   const sealOverlapMm = product.shape.sealOverlapMm;
-  const topY = totalHeightMm + sealOverlapMm;
+  const topY = fixed ? fixed.totalHeightMm : totalHeightMm + sealOverlapMm;
   const skirtBottomY = totalHeightMm - VIROLA_SKIRT_HEIGHT_MM + VIROLA_COVER_BELOW_SEAM_MM;
   const innerBottomY = topY - VIROLA_INNER_DROP_MM;
 
@@ -275,7 +315,7 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   renderer.setSize(input.widthCss, input.heightCss, true);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0b0b0d');
+  scene.background = new THREE.Color('#f4f2ec');
 
   const camera = new THREE.PerspectiveCamera(
     FIELD_OF_VIEW_DEG,
@@ -283,16 +323,23 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     1,
     4000,
   );
-  /* Ficha/Foto HD: vista desde ARRIBA (≈15° de inclinación) apuntando a la
-   * corona, donde vive el grabado. La cámara 3/4 del editor/visor dejaba el
-   * anillo de la virola de canto y el diseño no se leía.
-   * El encuadre se calcula con el radio real del producto (no la esfera
-   * completa): así la corona ocupa la ficha y no queda chica. */
+  /* Ficha/Foto HD: en el Torpedo el grabado vive en la pared cónica de la
+   * banda, así que la cámara va de frente y algo por encima apuntando al cono.
+   * En el resto de los mates se conserva la vista cenital sobre la corona. */
   const { maxRadiusMm } = productFramingMm(product, intDiameter, extDiameter);
-  const target = new THREE.Vector3(0, topY, 0);
-  const dir = new THREE.Vector3(...TOP_VIEW_OFFSET_MM).normalize();
+  const torpedoDims = fixed ? torpedoDimensions(product) : null;
+  const target = new THREE.Vector3(
+    0,
+    torpedoDims
+      ? (torpedoDims.bandEngravingBaseY + torpedoDims.bandEngravingTopY) / 2
+      : topY,
+    0,
+  );
+  const dir = torpedoDims
+    ? new THREE.Vector3(0, 0.45, 1).normalize()
+    : new THREE.Vector3(...TOP_VIEW_OFFSET_MM).normalize();
   const dist = fitCameraDistanceMm(
-    maxRadiusMm,
+    torpedoDims ? torpedoDims.bandEngravingBaseR : maxRadiusMm,
     input.widthCss / input.heightCss,
     FIELD_OF_VIEW_DEG,
     TOP_VIEW_FIT_MARGIN,
@@ -331,28 +378,90 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   /* Corona anular plana: la usan el grabado HD y (en los mates de torno) la
    * tapa metálica de la virola. En el Imperial la corona ya vive en su propia
    * malla de virola, pero el grabado sigue proyectándose sobre esta geometría. */
-  const geoTop = buildVirolaTopGeometry(intDiameter, extDiameter);
+  const geoTop = buildVirolaTopGeometry(engravingInt, engravingExt);
   disposables.push(geoTop);
 
   const bodyPbr = resolveBodyPbr(input.bodyPreset as BodyPresetId, input.bodyColor);
   const virolaPbr = resolveVirolaPbr(input.metalPreset as MetalPresetId, input.virolaColor);
 
-  if (product.id === 'imperial') {
+  let torpedoEngraveGeo: THREE.BufferGeometry | null = null;
+
+  if (fixed) {
+    /* Torpedo: cuerpo de cuero hasta el hombro, calabaza, banda metálica
+     * cónica (perfil + cono exterior de grabado), base en cruz y costuras. El
+     * diseño del cuerpo usa un material DEDICADO; no tiñe la banda, la base ni
+     * las costuras. */
+    const torpedo = buildTorpedoGeometries(product);
+    const leatherMat = createTorpedoLeatherMaterial(bodyPbr);
+    const bandMat = createTorpedoBandMaterial(virolaPbr);
+    const bandOuterMat = createTorpedoBandOuterMaterial(virolaPbr);
+    const gourdMat = createTorpedoGourdMaterial();
+    const stitchMat = createTorpedoStitchMaterial();
+    const bodyDesignMat = input.torpedoBodyDesign
+      ? createTorpedoBodyDesignMaterial(bodyPbr, input.torpedoBodyDesign)
+      : null;
+
+    group.add(new THREE.Mesh(torpedo.body, bodyDesignMat ?? leatherMat));
+    group.add(new THREE.Mesh(torpedo.gourd, gourdMat));
+    group.add(new THREE.Mesh(torpedo.band, bandMat));
+    group.add(new THREE.Mesh(torpedo.bandEngraving, bandOuterMat));
+    group.add(new THREE.Mesh(torpedo.base, leatherMat));
+    group.add(new THREE.Mesh(torpedo.hub, leatherMat));
+    group.add(new THREE.Mesh(torpedo.stitches, stitchMat));
+
+    torpedoEngraveGeo = buildTorpedoBandEngravingGeometry(
+      torpedo.dims,
+      ENGRAVING_LIFT_MM,
+    );
+
+    disposables.push(
+      torpedo.body,
+      torpedo.gourd,
+      torpedo.band,
+      torpedo.bandEngraving,
+      torpedo.base,
+      torpedo.hub,
+      torpedo.stitches,
+      torpedoEngraveGeo,
+      leatherMat,
+      bandMat,
+      bandOuterMat,
+      gourdMat,
+      stitchMat,
+    );
+    if (bodyDesignMat) {
+      bodyDesignMat.map?.dispose();
+      bodyDesignMat.bumpMap?.dispose();
+      disposables.push(bodyDesignMat);
+    }
+  } else if (product.id === 'imperial') {
     /* Imperial: 7 mallas del prototipo (cuerpo, calabaza, virola, banda, base,
-     * disco y costuras) con los mismos presets/HEX del editor. */
+     * disco y costuras) con los mismos presets/HEX del editor. Los diseños de
+     * cuerpo/banda usan materiales DEDICADOS: el cuerpo no tiñe base ni disco y
+     * la banda no tiñe la virola. */
     const imperial = buildImperialGeometries(product, intDiameter, extDiameter);
     const leatherMat = createImperialLeatherMaterial(bodyPbr);
     const metalMat = createImperialMetalMaterial(virolaPbr);
     const gourdMat = createImperialGourdMaterial();
     const stitchMat = createImperialStitchMaterial();
+    const bodyDesignMat = input.imperialBodyDesign
+      ? createImperialBodyDesignMaterial(bodyPbr, input.imperialBodyDesign)
+      : null;
+    const bandDesignMat = input.imperialBandDesign
+      ? createImperialBandDesignMaterial(
+          virolaPbr,
+          input.imperialBandDesign,
+          imperialBandMetrics(imperial.dims),
+        )
+      : null;
 
-    group.add(new THREE.Mesh(imperial.body, leatherMat));
+    group.add(new THREE.Mesh(imperial.body, bodyDesignMat ?? leatherMat));
     group.add(new THREE.Mesh(imperial.gourd, gourdMat));
     group.add(new THREE.Mesh(imperial.base, leatherMat));
     group.add(new THREE.Mesh(imperial.hub, leatherMat));
     group.add(new THREE.Mesh(imperial.stitches, stitchMat));
     group.add(new THREE.Mesh(imperial.virola, metalMat));
-    group.add(new THREE.Mesh(imperial.band, metalMat));
+    group.add(new THREE.Mesh(imperial.band, bandDesignMat ?? metalMat));
 
     disposables.push(
       imperial.body,
@@ -367,6 +476,21 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
       gourdMat,
       stitchMat,
     );
+    if (bodyDesignMat) {
+      bodyDesignMat.map?.dispose();
+      bodyDesignMat.bumpMap?.dispose();
+      disposables.push(bodyDesignMat);
+    }
+    if (bandDesignMat) {
+      /* aoMap y roughnessMap comparten la MISMA textura de relieve. */
+      const bandTextures = new Set([
+        bandDesignMat.normalMap,
+        bandDesignMat.aoMap,
+        bandDesignMat.roughnessMap,
+      ]);
+      for (const texture of bandTextures) texture?.dispose();
+      disposables.push(bandDesignMat);
+    }
   } else {
     const camioneroDims =
       product.id === 'camionero'
@@ -428,48 +552,103 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     }
   }
 
-  // Grabado HD (compositor ÚNICO a 2048² — re-proyección R8) sobre la corona,
-  // con mapa de relieve derivado del mismo canvas (marca láser mate).
+  // Grabado HD (compositor ÚNICO — re-proyección R8) sobre la corona o sobre
+  // la tira envolvente de la banda del Torpedo. En la banda solo se generan
+  // mapas de relieve (altura/normal + AO/rugosidad): el color del metal sale
+  // de su PBR.
   if (input.designAsset) {
-    const burn = adaptiveLaserBurn(input.virolaColor);
-    const texCanvas = document.createElement('canvas');
-    texCanvas.width = ENGRAVING_HD_PX;
-    texCanvas.height = ENGRAVING_HD_PX;
-    const heightCanvas = document.createElement('canvas');
-    heightCanvas.width = ENGRAVING_HD_PX;
-    heightCanvas.height = ENGRAVING_HD_PX;
-    composeEngravingCanvas(
-      texCanvas,
-      input.designAsset,
-      input.rotationDeg,
-      input.mirror,
-      input.scalePct,
-      burn,
-      intDiameter / 2,
-      extDiameter / 2,
-    );
-    composeEngravingHeightCanvas(heightCanvas, texCanvas);
+    const isTorpedo = torpedoEngraveGeo != null;
     const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
-    const tex = new THREE.CanvasTexture(texCanvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = maxAnisotropy;
-    tex.needsUpdate = true;
-    const heightTex = new THREE.CanvasTexture(heightCanvas);
-    heightTex.colorSpace = THREE.NoColorSpace;
-    heightTex.anisotropy = maxAnisotropy;
-    heightTex.needsUpdate = true;
-    const engraveMat = createEngravingMaterial(tex, heightTex, burn.opacity);
-    const engraveMesh = new THREE.Mesh(geoTop, engraveMat);
-    engraveMesh.position.set(0, topY + ENGRAVING_LIFT_MM, 0);
+    let engraveMat: THREE.Material;
+
+    if (isTorpedo && torpedoDims) {
+      /* Torpedo: tira panorámica + Normal Map + AO/rugosidad del relieve. */
+      const heightCanvas = document.createElement('canvas');
+      heightCanvas.width = TORPEDO_BAND_RELIEF_W;
+      heightCanvas.height = TORPEDO_BAND_RELIEF_H;
+      const normalCanvas = document.createElement('canvas');
+      normalCanvas.width = TORPEDO_BAND_RELIEF_W;
+      normalCanvas.height = TORPEDO_BAND_RELIEF_H;
+      composeTorpedoBandReliefMaps(
+        { height: heightCanvas, normal: normalCanvas },
+        input.designAsset,
+        input.rotationDeg,
+        input.mirror,
+        input.scalePct,
+        torpedoDims.bandEngravingCircumferenceMm,
+        torpedoDims.bandEngravingSlantMm,
+      );
+
+      const normalTex = new THREE.CanvasTexture(normalCanvas);
+      normalTex.colorSpace = THREE.NoColorSpace;
+      normalTex.anisotropy = maxAnisotropy;
+      normalTex.wrapS = THREE.RepeatWrapping;
+      normalTex.wrapT = THREE.ClampToEdgeWrapping;
+      normalTex.needsUpdate = true;
+      const reliefTex = new THREE.CanvasTexture(heightCanvas);
+      reliefTex.colorSpace = THREE.NoColorSpace;
+      reliefTex.anisotropy = maxAnisotropy;
+      reliefTex.wrapS = THREE.RepeatWrapping;
+      reliefTex.wrapT = THREE.ClampToEdgeWrapping;
+      reliefTex.needsUpdate = true;
+      engraveMat = createTorpedoBandReliefMaterial(
+        virolaPbr,
+        normalTex,
+        reliefTex,
+      );
+      disposables.push(engraveMat, normalTex, reliefTex);
+    } else {
+      const texCanvas = document.createElement('canvas');
+      texCanvas.width = ENGRAVING_HD_PX;
+      texCanvas.height = ENGRAVING_HD_PX;
+      const heightCanvas = document.createElement('canvas');
+      heightCanvas.width = ENGRAVING_HD_PX;
+      heightCanvas.height = ENGRAVING_HD_PX;
+
+      /* Virola: grabado sobre metal ⇒ quemado adaptativo por luminancia. */
+      const burn = adaptiveLaserBurn(input.virolaColor);
+      composeEngravingCanvas(
+        texCanvas,
+        input.designAsset,
+        input.rotationDeg,
+        input.mirror,
+        input.scalePct,
+        burn,
+        engravingInt / 2,
+        engravingExt / 2,
+      );
+      composeEngravingHeightCanvas(heightCanvas, texCanvas);
+      const tex = new THREE.CanvasTexture(texCanvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAnisotropy;
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.needsUpdate = true;
+      const heightTex = new THREE.CanvasTexture(heightCanvas);
+      heightTex.colorSpace = THREE.NoColorSpace;
+      heightTex.anisotropy = maxAnisotropy;
+      heightTex.wrapS = THREE.ClampToEdgeWrapping;
+      heightTex.wrapT = THREE.ClampToEdgeWrapping;
+      heightTex.needsUpdate = true;
+      engraveMat = createEngravingMaterial(tex, heightTex, burn.opacity);
+      disposables.push(engraveMat, tex, heightTex);
+    }
+
+    const engraveMesh = new THREE.Mesh(torpedoEngraveGeo ?? geoTop, engraveMat);
+    /* Torpedo: el cono ya está en su cota de mundo y el lift es radial. */
+    engraveMesh.position.set(
+      0,
+      torpedoEngraveGeo ? 0 : topY + ENGRAVING_LIFT_MM,
+      0,
+    );
     engraveMesh.renderOrder = 1; // virola 0 < grabado 1 (sin guías: nada en 2)
     group.add(engraveMesh);
-    disposables.push(engraveMat, tex, heightTex);
   }
 
   // Suelo sutil (coherencia visual con la escena; NO gira)
   const floorGeo = new THREE.CircleGeometry(1200, 64);
   // Mismo color que el fondo (sin tonemapping): evita la línea de horizonte.
-  const floorMat = new THREE.MeshBasicMaterial({ color: '#0b0b0d', toneMapped: false });
+  const floorMat = new THREE.MeshBasicMaterial({ color: '#f4f2ec', toneMapped: false });
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
@@ -518,7 +697,7 @@ function renderBoardView(input: MateViewInput, product: BoardProduct): HTMLCanva
   renderer.setSize(input.widthCss, input.heightCss, true);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0b0b0d');
+  scene.background = new THREE.Color('#f4f2ec');
 
   const camera = new THREE.PerspectiveCamera(
     FIELD_OF_VIEW_DEG,
@@ -649,7 +828,7 @@ function renderBoardView(input: MateViewInput, product: BoardProduct): HTMLCanva
   }
 
   const floorGeo = new THREE.CircleGeometry(1200, 64);
-  const floorMat = new THREE.MeshBasicMaterial({ color: '#0b0b0d', toneMapped: false });
+  const floorMat = new THREE.MeshBasicMaterial({ color: '#f4f2ec', toneMapped: false });
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
@@ -698,7 +877,7 @@ function renderBoxView(input: MateViewInput, product: BoxProduct): HTMLCanvasEle
   renderer.setSize(input.widthCss, input.heightCss, true);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0b0b0d');
+  scene.background = new THREE.Color('#f4f2ec');
 
   const camera = new THREE.PerspectiveCamera(
     FIELD_OF_VIEW_DEG,
@@ -824,7 +1003,7 @@ function renderBoxView(input: MateViewInput, product: BoxProduct): HTMLCanvasEle
   }
 
   const floorGeo = new THREE.CircleGeometry(1200, 64);
-  const floorMat = new THREE.MeshBasicMaterial({ color: '#0b0b0d', toneMapped: false });
+  const floorMat = new THREE.MeshBasicMaterial({ color: '#f4f2ec', toneMapped: false });
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
@@ -875,7 +1054,7 @@ function renderMateBoxView(
   renderer.setSize(input.widthCss, input.heightCss, true);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0b0b0d');
+  scene.background = new THREE.Color('#f4f2ec');
 
   const camera = new THREE.PerspectiveCamera(
     FIELD_OF_VIEW_DEG,
@@ -1047,7 +1226,7 @@ function renderMateBoxView(
   disposables.push(handleGeo);
 
   const floorGeo = new THREE.CircleGeometry(1200, 64);
-  const floorMat = new THREE.MeshBasicMaterial({ color: '#0b0b0d', toneMapped: false });
+  const floorMat = new THREE.MeshBasicMaterial({ color: '#f4f2ec', toneMapped: false });
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
@@ -1103,7 +1282,7 @@ function renderThermoView(
   renderer.setSize(input.widthCss, input.heightCss, true);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0b0b0d');
+  scene.background = new THREE.Color('#f4f2ec');
 
   const camera = new THREE.PerspectiveCamera(
     FIELD_OF_VIEW_DEG,
@@ -1396,7 +1575,7 @@ function renderThermoView(
   }
 
   const floorGeo = new THREE.CircleGeometry(1200, 64);
-  const floorMat = new THREE.MeshBasicMaterial({ color: '#0b0b0d', toneMapped: false });
+  const floorMat = new THREE.MeshBasicMaterial({ color: '#f4f2ec', toneMapped: false });
   const floor = new THREE.Mesh(floorGeo, floorMat);
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
@@ -1553,6 +1732,8 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   const isBox = s.family === 'box' && s.box !== null;
   const isBoard = s.family === 'board' && s.board !== null;
   const isMateBox = s.family === 'matebox' && s.matebox !== null;
+  /* Torpedo: la pieza metálica se rotula "Banda" (cono sobre el hombro). */
+  const isTorpedo = s.productId === 'torpedo';
   /* Imperial y Camionero: la ficha no muestra la tarjeta Margen. */
   const hideMargen = s.productId === 'imperial' || s.productId === 'camionero';
   const prodValues: Array<string | null> = isMateBox
@@ -1929,7 +2110,7 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
           ['Color / Cuerpo', s.cuerpoEtiqueta],
         ]
       : [
-          ['Virola', s.virolaEtiqueta],
+          [isTorpedo ? 'Banda' : 'Virola', s.virolaEtiqueta],
           ['Color / Cuerpo', s.cuerpoEtiqueta],
         ];
   for (const [t, v] of acaCards) {

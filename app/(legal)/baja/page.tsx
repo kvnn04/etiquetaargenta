@@ -24,21 +24,23 @@ export default function BajaPage() {
   return (
     <article className="legal-prose">
       <header>
-        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-gold-soft">
+        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-accent">
           Derechos del consumidor
         </p>
-        <h1 className="mt-1 text-2xl font-bold text-cream sm:text-3xl">Botón de Baja de Servicio</h1>
-        <p className="mt-3 text-xs leading-relaxed text-stone-400">
+        <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          Botón de Baja de Servicio
+        </h1>
+        <p className="mt-3 text-xs leading-relaxed text-muted">
           Podés dar de baja el Plan PRO en cualquier momento. No tenés que justificar el motivo, no
           hace falta login y no hay penalidad. La baja cancela el débito automático; el acceso sigue
-          hasta el <strong className="text-stone-200">fin del ciclo ya pago</strong> y no se generan
+          hasta el <strong className="text-foreground/90">fin del ciclo ya pago</strong> y no se generan
           cobros posteriores.
         </p>
       </header>
 
-      <section className="not-prose rounded-2xl border border-gold/30 bg-panel/70 p-4 sm:p-5">
-        <h2 className="text-base font-bold text-cream">Pedir la baja</h2>
-        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+      <section className="not-prose rounded-2xl border border-accent/30 bg-panel/70 p-4 sm:p-5">
+        <h2 className="text-base font-bold text-foreground">Pedir la baja</h2>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
           Completá el email con el que contrataste. Te enviamos un enlace de confirmación válido 24
           horas: la baja se ejecuta recién cuando lo abrís. Así evitamos que un tercero cancele tu
           cuenta sin tu permiso.

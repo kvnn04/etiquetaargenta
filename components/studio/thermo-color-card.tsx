@@ -43,7 +43,7 @@ function Swatch({
       onClick={onClick}
       className={[
         'h-7 w-7 rounded-full border transition-all focus:outline-none',
-        active ? 'border-gold ring-2 ring-gold/60' : 'border-white/15 hover:border-white/40',
+        active ? 'border-accent ring-2 ring-accent/60' : 'border-line-strong hover:border-accent/40',
       ].join(' ')}
       style={{ backgroundColor: hex }}
     />
@@ -85,21 +85,21 @@ export default function ThermoColorCard() {
   return (
     <div className="rounded-xl border border-line bg-panel p-4 space-y-4">
       <div className="flex items-center gap-2">
-        <Palette className="h-4 w-4 text-gold-soft" aria-hidden />
-        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+        <Palette className="h-4 w-4 text-accent" aria-hidden />
+        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-accent/80">
           Materiales
         </p>
       </div>
       <div>
-        <h2 className="text-base font-semibold text-cream">Color y terminación</h2>
-        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+        <h2 className="text-base font-semibold text-foreground">Color y terminación</h2>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
           Elegí el color del cuerpo y el acabado del producto. El acero inoxidable se aplica
           siempre con acabado metálico.
         </p>
       </div>
 
       <section className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
           Color del cuerpo
         </p>
         <div className="flex flex-wrap gap-2">
@@ -118,7 +118,7 @@ export default function ThermoColorCard() {
         </div>
         {recent.length > 0 && (
           <div className="space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-500">
+            <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted-soft">
               Recientes
             </p>
             <div className="flex flex-wrap gap-2">
@@ -137,7 +137,7 @@ export default function ThermoColorCard() {
 
         <div className="flex items-center gap-2 pt-1">
           <span
-            className="h-8 w-8 shrink-0 rounded-lg border border-white/15"
+            className="h-8 w-8 shrink-0 rounded-lg border border-line-strong"
             style={{ backgroundColor: currentHex }}
             aria-hidden="true"
           />
@@ -152,9 +152,9 @@ export default function ThermoColorCard() {
             onKeyDown={(e) => {
               if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
             }}
-            className="h-8 w-28 rounded-md border border-white/10 bg-black/30 px-2 font-mono text-xs text-stone-100 outline-none transition focus:border-gold/50 focus:ring-1 focus:ring-gold/40"
+            className="h-8 w-28 rounded-md border border-line bg-surface px-2 font-mono text-xs text-foreground outline-none transition focus:border-accent/50 focus:ring-1 focus:ring-accent/40"
           />
-          <span className="text-[11px] text-stone-500">{thermoColorName(currentHex, spec)}</span>
+          <span className="text-[11px] text-muted-soft">{thermoColorName(currentHex, spec)}</span>
           <button
             type="button"
             title="Volver al color por defecto del producto"
@@ -162,7 +162,7 @@ export default function ThermoColorCard() {
               setBodyColor(defaultColor);
               addRecentColor('body', defaultColor);
             }}
-            className="ml-auto flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
+            className="ml-auto flex items-center gap-1 text-[11px] text-muted-soft transition hover:text-muted-strong focus:outline-none"
           >
             <RotateCcw className="h-3 w-3" />
             Reset
@@ -173,7 +173,7 @@ export default function ThermoColorCard() {
       <hr className="border-line" />
 
       <section className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">Acabado</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">Acabado</p>
         <div className="grid grid-cols-3 gap-1.5">
           {THERMO_FINISH_OPTIONS.map((option) => (
             <button
@@ -184,16 +184,16 @@ export default function ThermoColorCard() {
               className={[
                 'rounded-lg border px-2 py-2 text-[11px] transition-all focus:outline-none',
                 finish === option.id
-                  ? 'border-gold bg-gold/10 text-cream ring-2 ring-gold'
-                  : 'border-line text-stone-400 hover:border-gold/50 hover:text-cream',
+                  ? 'border-accent bg-accent/10 text-foreground ring-2 ring-accent'
+                  : 'border-line text-muted hover:border-accent/50 hover:text-foreground',
               ].join(' ')}
             >
               {option.label}
             </button>
           ))}
         </div>
-        <p className="text-[11px] text-stone-500">
-          Acabado vigente: <span className="text-stone-300">{thermoFinishLabel(finish)}</span>.
+        <p className="text-[11px] text-muted-soft">
+          Acabado vigente: <span className="text-muted-strong">{thermoFinishLabel(finish)}</span>.
         </p>
       </section>
     </div>

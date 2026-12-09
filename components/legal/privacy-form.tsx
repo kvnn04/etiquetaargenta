@@ -204,7 +204,7 @@ export default function PrivacyForm({ contactEmail }: { contactEmail: string }) 
           className={legalTextareaClass}
           placeholder="Ej. Quiero acceder a los datos asociados a mi cuenta y saber con quién se comparten."
         />
-        <p className="mt-1 text-right text-[11px] text-stone-500">{form.message.length}/2000</p>
+        <p className="mt-1 text-right text-[11px] text-muted-soft">{form.message.length}/2000</p>
       </Field>
 
       <FormError message={error} />
@@ -214,7 +214,7 @@ export default function PrivacyForm({ contactEmail }: { contactEmail: string }) 
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
           {busy ? 'Registrando pedido…' : 'Enviar solicitud de datos'}
         </Button>
-        <p className="text-[11px] leading-relaxed text-stone-500">
+        <p className="text-[11px] leading-relaxed text-muted-soft">
           Sin login. Respuesta en 5 días hábiles.
         </p>
       </div>

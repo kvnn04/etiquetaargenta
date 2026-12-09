@@ -1,0 +1,401 @@
+import { describe, expect, it } from 'vitest';
+import {
+  TORPEDO_FIXED,
+  TORPEDO_MM_PER_UNIT,
+  getProduct,
+  isTorpedoProduct,
+} from '@/lib/catalog';
+import {
+  DEFAULT_TORPEDO_BODY_DESIGN,
+  normalizeTorpedoBodyDesign,
+  TORPEDO_BODY_TEXTURE_H,
+  TORPEDO_BODY_TEXTURE_W,
+  torpedoLeatherInkColor,
+  torpedoOverflowBannerText,
+} from '@/lib/torpedo-design';
+import {
+  evaluateTorpedoBandOverflow,
+  TORPEDO_BAND_AO_INTENSITY,
+  TORPEDO_BAND_CANVAS_H,
+  TORPEDO_BAND_CANVAS_W,
+  TORPEDO_BAND_HEIGHT_BLUR_PX,
+  TORPEDO_BAND_RELIEF_DEPTH_MM,
+  TORPEDO_BAND_RELIEF_H,
+  TORPEDO_BAND_RELIEF_W,
+  TORPEDO_BAND_ROUGHNESS_SURFACE,
+  torpedoBandHeightFromStrip,
+  torpedoBandNormalFromHeight,
+  torpedoBandReliefFromHeight,
+} from '@/lib/torpedo-band-engraving';
+import { currentOverflowCheck } from '@/lib/quote/snapshot';
+import {
+  TORPEDO_BAND_UNIT,
+  TORPEDO_UNIT,
+  torpedoBodyRadiusAtY,
+  torpedoDimensions,
+  torpedoMaxRadiusMm,
+} from '@/lib/torpedo-geometry';
+import {
+  buildTorpedoBandEngravingGeometry,
+  buildTorpedoGeometries,
+  torpedoDimensions as torpedoBuilderDimensions,
+} from '@/three/torpedo-builder';
+import { productFramingMm } from '@/three/framing';
+
+/* =====================================================================
+ * Mate Torpedo — cotas FIJAS del prototipo `Mate_torpedo.html`:
+ * Ø90 exterior, Ø64 de boca, banda metálica cónica (brida 0.635 u →
+ * boca 1.21 u) y 98.75 mm de alto. Los sliders globales no participan.
+ * El grabado principal se proyecta sobre la pared exterior de la banda;
+ * el cuero termina en el hombro, debajo de la brida.
+ * ===================================================================== */
+
+const torpedo = getProduct('torpedo')!;
+
+function expectFiniteGeometry(geometry: {
+  getAttribute(name: string): { count: number } | undefined;
+}) {
+  const position = geometry.getAttribute('position');
+  expect(position).toBeDefined();
+  expect(position!.count).toBeGreaterThan(0);
+}
+
+describe('Torpedo — contrato fijo del catálogo', () => {
+  it('declara las medidas del prototipo y no depende de D_ext/D_int', () => {
+    expect(isTorpedoProduct(torpedo)).toBe(true);
+    expect(torpedo.fixed).toBeDefined();
+    expect(TORPEDO_FIXED.extDiameterMm).toBe(90);
+    expect(TORPEDO_FIXED.intDiameterMm).toBe(64);
+    expect(TORPEDO_FIXED.totalHeightMm).toBeCloseTo(98.754, 2);
+    expect(TORPEDO_FIXED.engravingInnerDiameterMm).toBeCloseTo(71.77, 1);
+    expect(TORPEDO_FIXED.engravingOuterDiameterMm).toBeCloseTo(89.86, 1);
+    expect(TORPEDO_MM_PER_UNIT).toBeCloseTo(36.1736, 3);
+  });
+
+  it('las dimensiones del builder salen del contrato fijo', () => {
+    const dims = torpedoDimensions(torpedo);
+    expect(dims).toEqual(torpedoBuilderDimensions(torpedo));
+    expect(dims.topY).toBeCloseTo(TORPEDO_FIXED.totalHeightMm, 6);
+    expect(dims.rOut).toBe(45);
+    expect(dims.rIn).toBe(32);
+    expect(dims.bandEngravingTopR).toBeCloseTo(
+      TORPEDO_BAND_UNIT.engravingTopR * TORPEDO_MM_PER_UNIT,
+      6,
+    );
+    expect(dims.bandEngravingBaseR).toBeCloseTo(
+      TORPEDO_BAND_UNIT.engravingBaseR * TORPEDO_MM_PER_UNIT,
+      6,
+    );
+    expect(dims.bandEngravingTopR).toBeCloseTo(35.88, 1);
+    expect(dims.bandEngravingBaseR).toBeCloseTo(44.93, 1);
+    expect(dims.bandBaseY).toBeCloseTo(
+      (TORPEDO_BAND_UNIT.baseY - TORPEDO_UNIT.baseBottom) * TORPEDO_MM_PER_UNIT,
+      6,
+    );
+    expect(dims.bandEngravingTopY).toBeCloseTo(
+      (TORPEDO_BAND_UNIT.engravingTopY - TORPEDO_UNIT.baseBottom) * TORPEDO_MM_PER_UNIT,
+      6,
+    );
+    expect(dims.bandEngravingSlantMm).toBeGreaterThan(dims.bandEngravingTopY - dims.bandEngravingBaseY);
+    expect(dims.bandEngravingCircumferenceMm).toBeGreaterThan(250);
+  });
+
+  it('perfil de cuero: polo en el piso, panza máxima y hombro bajo la brida', () => {
+    const dims = torpedoDimensions(torpedo);
+    expect(torpedoBodyRadiusAtY(dims, dims.bodyBottomY)).toBe(0);
+    expect(torpedoBodyRadiusAtY(dims, dims.bodyTopY)).toBeCloseTo(
+      TORPEDO_UNIT.shoulderRadius * dims.scale,
+      4,
+    );
+    /* El cuero termina en el hombro, apenas solapado bajo la brida metálica. */
+    expect(dims.bodyTopY).toBeGreaterThan(dims.bandBaseY);
+    expect(dims.bodyTopY).toBeLessThan(dims.bandFlangeTopY);
+    expect(torpedoMaxRadiusMm(dims)).toBeCloseTo(
+      TORPEDO_UNIT.bellyRadius * dims.scale,
+      4,
+    );
+  });
+
+  it('el encuadre usa el radio real y el alto fijo, no los sliders', () => {
+    const chico = productFramingMm(torpedo, 50, 70);
+    const grande = productFramingMm(torpedo, 150, 180);
+    expect(chico).toEqual(grande);
+    expect(chico.maxRadiusMm).toBeCloseTo(
+      TORPEDO_UNIT.bellyRadius * TORPEDO_MM_PER_UNIT,
+      3,
+    );
+    expect(chico.heightTopMm).toBeCloseTo(TORPEDO_FIXED.totalHeightMm, 6);
+  });
+});
+
+describe('Torpedo — mallas del prototipo', () => {
+  it('cuerpo: cierra en el polo y termina en el hombro, bajo la brida', () => {
+    const dims = torpedoDimensions(torpedo);
+    const geometry = buildTorpedoGeometries(torpedo).body;
+    expectFiniteGeometry(geometry);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.y).toBeCloseTo(dims.bodyBottomY, 3);
+    expect(box.max.y).toBeCloseTo(dims.bodyTopY, 3);
+    expect(box.max.x).toBeCloseTo(TORPEDO_UNIT.bellyRadius * dims.scale, 2);
+  });
+
+  it('banda: perfil metálico de la brida a la boca, con la boca Ø64', () => {
+    const dims = torpedoDimensions(torpedo);
+    const geometry = buildTorpedoGeometries(torpedo).band;
+    expectFiniteGeometry(geometry);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.y).toBeCloseTo(dims.bandBaseY, 3);
+    expect(box.max.y).toBeCloseTo(dims.topY, 3);
+    expect(box.max.x).toBeCloseTo(1.248 * dims.scale, 3);
+    /* El perfil del torno baja hasta la boca interior de Ø64. */
+    const points = geometry.parameters.points as Array<{ x: number }>;
+    expect(Math.min(...points.map((p) => p.x))).toBeCloseTo(
+      TORPEDO_BAND_UNIT.innerMouthR * dims.scale,
+      6,
+    );
+  });
+
+  it('cono de grabado: pared exterior abierta entre la brida y el labio', () => {
+    const dims = torpedoDimensions(torpedo);
+    const geometry = buildTorpedoBandEngravingGeometry(dims);
+    expectFiniteGeometry(geometry);
+    expect(geometry.parameters.openEnded).toBe(true);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.y).toBeCloseTo(dims.bandEngravingBaseY, 3);
+    expect(box.max.y).toBeCloseTo(dims.bandEngravingTopY, 3);
+    expect(box.max.x).toBeCloseTo(dims.bandEngravingBaseR, 3);
+    expect(geometry.parameters.radiusTop).toBeCloseTo(dims.bandEngravingTopR, 6);
+  });
+
+  it('base en cruz apoyada en el piso, con disco y costuras', () => {
+    const dims = torpedoDimensions(torpedo);
+    const set = buildTorpedoGeometries(torpedo);
+    expectFiniteGeometry(set.base);
+    expectFiniteGeometry(set.hub);
+    expectFiniteGeometry(set.stitches);
+
+    set.base.computeBoundingBox();
+    expect(set.base.boundingBox!.min.y).toBeGreaterThanOrEqual(-1e-9);
+    /* El bisel de la extrusión sobresale <1 mm sobre el contacto teórico. */
+    expect(set.base.boundingBox!.max.y).toBeGreaterThanOrEqual(dims.baseTopContactY);
+    expect(set.base.boundingBox!.max.y).toBeLessThan(dims.baseTopContactY + 1);
+  });
+});
+
+describe('Torpedo — diseño del cuerpo de cuero', () => {
+  it('defaults del prototipo: cuerpo envolvente', () => {
+    expect(DEFAULT_TORPEDO_BODY_DESIGN).toEqual({
+      mode: 'wrap360',
+      blendPct: 0,
+      offsetXDeg: 0,
+      offsetYPct: 0,
+      scalePct: 100,
+      rotationDeg: 0,
+      mirror: false,
+      finish: 'bajorrelieve',
+    });
+  });
+
+  it('normaliza los límites del cuerpo sin lanzar', () => {
+    const body = normalizeTorpedoBodyDesign({
+      mode: 'mosaico',
+      blendPct: 99,
+      offsetXDeg: -999,
+      offsetYPct: 999,
+      scalePct: 175,
+      rotationDeg: 45.7,
+      mirror: true,
+      finish: 'claro',
+    });
+    expect(body).toEqual({
+      mode: 'mosaico',
+      blendPct: 35,
+      offsetXDeg: -180,
+      offsetYPct: 60,
+      scalePct: 175,
+      rotationDeg: 46,
+      mirror: true,
+      finish: 'claro',
+    });
+    expect(normalizeTorpedoBodyDesign('roto')).toEqual(DEFAULT_TORPEDO_BODY_DESIGN);
+  });
+
+  it('el mapa del cuerpo tiene el tamaño propio del prototipo', () => {
+    expect([TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H]).toEqual([2048, 1024]);
+  });
+
+  it('el grabado principal va sobre la banda metálica, no sobre el cuero', () => {
+    /* El contrato fijo expone los radios del cono grabable: Ø71.8 arriba
+     * (boca) → Ø89.9 abajo (brida), para la tira envolvente de la banda. */
+    const dims = torpedoDimensions(torpedo);
+    expect(TORPEDO_FIXED.engravingInnerDiameterMm).toBeCloseTo(
+      2 * dims.bandEngravingTopR,
+      6,
+    );
+    expect(TORPEDO_FIXED.engravingOuterDiameterMm).toBeCloseTo(
+      2 * dims.bandEngravingBaseR,
+      6,
+    );
+    /* La tinta cálida sigue siendo del diseño del CUERPO de cuero. */
+    expect(torpedoLeatherInkColor('#2A211B')).not.toBe('#2A211B');
+  });
+
+  it('la tinta del cuero aclara el color base', () => {
+    expect(torpedoLeatherInkColor('#2A211B')).not.toBe('#2A211B');
+    expect(torpedoLeatherInkColor('#2A211B')).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it('el aviso de desborde habla de la tira de la banda metálica, nunca de una corona', () => {
+    const text = torpedoOverflowBannerText({
+      status: 'overflow',
+      overflowOuter: true,
+      overflowInner: false,
+      overflowOuterMm: 1.2,
+      overflowInnerMm: 0,
+    });
+    expect(text).toContain('banda metálica');
+    expect(text).toContain('se recorta');
+    expect(text).toContain('1.2 mm');
+    expect(text).not.toContain('corona');
+  });
+});
+
+describe('Torpedo — tira de la banda y relieve', () => {
+  it('usa la tira panorámica y un relieve de alta resolución', () => {
+    expect([TORPEDO_BAND_CANVAS_W, TORPEDO_BAND_CANVAS_H]).toEqual([2048, 256]);
+    expect([TORPEDO_BAND_RELIEF_W, TORPEDO_BAND_RELIEF_H]).toEqual([2048, 512]);
+    expect(TORPEDO_BAND_RELIEF_DEPTH_MM).toBeGreaterThan(0);
+    expect(TORPEDO_BAND_HEIGHT_BLUR_PX).toBeCloseTo(1.5, 6);
+    expect(TORPEDO_BAND_AO_INTENSITY).toBeGreaterThan(0);
+    expect(TORPEDO_BAND_AO_INTENSITY).toBeLessThan(1);
+    expect(TORPEDO_BAND_ROUGHNESS_SURFACE).toBeGreaterThan(0);
+    expect(TORPEDO_BAND_ROUGHNESS_SURFACE).toBeLessThan(1);
+  });
+
+  it('invierte la luminancia: el trazo blanco se hunde y el negro es metal', () => {
+    const rgba = new Uint8ClampedArray([
+      255, 255, 255, 255,
+      0, 0, 0, 255,
+      255, 0, 0, 255,
+    ]);
+    const height = torpedoBandHeightFromStrip(rgba);
+    expect(height[0]).toBe(0);
+    expect(height[4]).toBe(255);
+    expect(height[8]).toBe(179); // 255 − 0.299 × 255
+    expect(height[11]).toBe(255);
+  });
+
+  it('empaqueta el AO en R y la rugosidad en G del mismo mapa', () => {
+    const height = new Uint8ClampedArray([
+      255, 255, 255, 255,
+      0, 0, 0, 255,
+    ]);
+    const relief = torpedoBandReliefFromHeight(height);
+    expect(relief[0]).toBe(255); // superficie: AO sin oclusión
+    expect(relief[1]).toBe(Math.round(TORPEDO_BAND_ROUGHNESS_SURFACE * 255));
+    expect(relief[2]).toBe(255); // B conserva la altura
+    expect(relief[4]).toBe(0); // fondo hundido: AO oscuro
+    expect(relief[5]).toBe(255); // fondo hundido: rugosidad máxima
+    expect(relief[6]).toBe(0);
+    expect(relief[3]).toBe(255);
+    expect(relief[7]).toBe(255);
+  });
+
+  it('genera un Normal Map neutro en una superficie lisa', () => {
+    const flat = new Uint8ClampedArray(4 * 4 * 4).fill(255);
+    const normal = torpedoBandNormalFromHeight(flat, 4, 4, 254, 19.8);
+    expect(normal[0]).toBe(128);
+    expect(normal[1]).toBe(128);
+    expect(normal[2]).toBe(255);
+  });
+
+  it('con profundidad 0 el mapa de altura no inclina ninguna normal', () => {
+    const px = new Uint8ClampedArray(4 * 3 * 4);
+    for (let i = 0; i < px.length; i += 4) {
+      px[i] = i < px.length / 2 ? 0 : 255;
+      px[i + 1] = px[i];
+      px[i + 2] = px[i];
+      px[i + 3] = 255;
+    }
+    const normal = torpedoBandNormalFromHeight(px, 4, 3, 254, 19.8, 0);
+    for (let i = 0; i < normal.length; i += 4) {
+      expect(normal[i]).toBe(128);
+      expect(normal[i + 1]).toBe(128);
+      expect(normal[i + 2]).toBe(255);
+    }
+  });
+
+  it('inclina el Normal Map hacia el lado elevado del bisel', () => {
+    /* 4×3 con borde vertical: a la izquierda negro, a la derecha blanco. */
+    const px = new Uint8ClampedArray(4 * 3 * 4);
+    for (let y = 0; y < 3; y++) {
+      for (let x = 0; x < 4; x++) {
+        const i = (y * 4 + x) * 4;
+        const v = x < 2 ? 0 : 255;
+        px[i] = v;
+        px[i + 1] = v;
+        px[i + 2] = v;
+        px[i + 3] = 255;
+      }
+    }
+    const normal = torpedoBandNormalFromHeight(px, 4, 3, 254, 19.8);
+    const idx = (1 * 4 + 1) * 4;
+    expect(normal[idx]).toBeLessThan(128); // se inclina hacia -u
+    expect(normal[idx + 1]).toBe(128); // sin pendiente vertical
+    expect(normal[idx + 2]).toBe(255);
+  });
+
+  it('el gradiente del Normal Map se envuelve en la costura de la tira', () => {
+    /* Rampa con un escalón que cruza x = 0: el muestreo debe usar la costura,
+     * no un borde negro artificial. */
+    const width = 8;
+    const heightPx = 2;
+    const px = new Uint8ClampedArray(width * heightPx * 4);
+    for (let y = 0; y < heightPx; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        const v = x === 0 ? 0 : 255;
+        px[i] = v;
+        px[i + 1] = v;
+        px[i + 2] = v;
+        px[i + 3] = 255;
+      }
+    }
+    const normal = torpedoBandNormalFromHeight(px, width, heightPx, 254, 19.8);
+    const seam = normal[0];
+    /* En x = 0 los vecinos (x = 7 y x = 1) son ambos 255: no hay pendiente
+     * artificial en la costura. */
+    expect(seam).toBe(128);
+  });
+
+  it('la tira cubre la banda al 100 % y solo se recorta si la escala supera 100', () => {
+    const full = evaluateTorpedoBandOverflow(18, 100);
+    expect(full.status).toBe('safe');
+    expect(full.overflowOuter).toBe(false);
+    expect(full.overflowInner).toBe(false);
+
+    const zoom = evaluateTorpedoBandOverflow(20, 110);
+    expect(zoom.status).toBe('overflow');
+    expect(zoom.overflowOuter).toBe(true);
+    expect(zoom.overflowOuterMm).toBeCloseTo(1, 1);
+    expect(zoom.overflowInner).toBe(false);
+  });
+
+  it('el chequeo vigente ignora la envolvente polar obsoleta del anillo', () => {
+    const check = currentOverflowCheck({
+      hasDesignAsset: true,
+      /* Dato de una medición anular vieja: no debe disparar el aviso. */
+      inkEnvelope: { inkMaxMm: 120, inkMinMm: 1 },
+      inkScanDegraded: false,
+      baseSideMm: 90,
+      extDiameterMm: 90,
+      intDiameterMm: 64,
+      scalePct: 100,
+      torpedo: { bandHeightMm: 18 },
+    });
+    expect(check?.status).toBe('safe');
+  });
+});

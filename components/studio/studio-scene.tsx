@@ -17,12 +17,13 @@
  *    instante; en el editor la reanudación exige el botón (R7).
  *  · La cascada R3 termina acá: un único setDiameters ⇒ cuerpo/banda/guías
  *    reconstruyen SOLO su geometría (memo por diámetros), luces intactas.
- *  · Grabado del diseño (pos 6–7): CanvasTexture 1024² sobre la corona superior
- *    con el pipeline canónico ESCALA → ESPEJO → ROTACIÓN de
+ *  · Grabado del diseño (pos 6–7): CanvasTexture sobre la corona superior
+ *    (o tira envolvente de la banda Torpedo, solo relieve por altura/normal)
+ *    y el pipeline canónico ESCALA → ESPEJO → ROTACIÓN de
  *    spec_rotacion_archivo_svg_png.md + spec_escala_y_alerta_de_desborde.md —
  *    ángulo/escala/espejo JAMÁS reconstruyen geometría ni re-inicializan
  *    luces: solo re-compositan el canvas (DesignEngravingLayer: marco R1/R4,
- *    máscara anular y quemado).
+ *    máscara anular / tira y quemado).
  *  · Desborde "chorreo" (pos 7, R5): el motor vive en lib/overflow + el chequeo
  *    se alimenta de la envolvente de tinta de sesión (store). Las guías de
  *    bordes AFECTADAS (círculo exterior/interior) pulsan en ROJO 500 ms [&] lo
@@ -41,6 +42,7 @@ import {
   isBoxProduct,
   isMateBoxProduct,
   isThermoProduct,
+  isTorpedoProduct,
   type BoardProduct,
   type BoxProduct,
   type MateBoxProduct,
@@ -49,6 +51,10 @@ import {
 } from '@/lib/catalog';
 import { useEditorStore } from '@/lib/store/editor';
 import { adaptiveLaserBurn, resolveBodyPbr, resolveVirolaPbr } from '@/lib/color';
+import {
+  buildTorpedoBandEngravingGeometry,
+  torpedoDimensions,
+} from '@/three/torpedo-builder';
 import {
   clampThermoRotation,
   normalizeThermoOffset,
@@ -61,6 +67,7 @@ import BoxProductView from '@/components/box/box-product';
 import BoardProductView from '@/components/board/board-product';
 import MateBoxProductView from '@/components/matebox/matebox-product';
 import ImperialProductView from '@/components/imperial/imperial-product';
+import TorpedoProductView from '@/components/torpedo/torpedo-product';
 import {
   BOARD_CAMERA_OFFSET_MM,
   boardFramingMm,
@@ -80,6 +87,11 @@ import { EDITOR_AUTO_SPIN_RPM, rpmToRadPerSec } from '@/lib/virola';
 import { evaluateOverflow } from '@/lib/overflow';
 import { composeEngravingCanvas, composeEngravingHeightCanvas } from '@/lib/compose-engraving';
 import {
+  composeTorpedoBandReliefMaps,
+  TORPEDO_BAND_RELIEF_H,
+  TORPEDO_BAND_RELIEF_W,
+} from '@/lib/torpedo-band-engraving';
+import {
   BORDES_DASH_MM,
   CENTRO_DASH_MM,
   GUIDE_AXIS_STROKE,
@@ -90,6 +102,7 @@ import {
   guideRadialAxisPoints,
   guideRadialAxisTicks,
   guideCirclePoints,
+  uvToWorldPhi,
 } from '@/three/guides';
 import {
   VIROLA_SKIRT_HEIGHT_MM,
@@ -122,6 +135,10 @@ import {
 import { StudioEnvironment } from '@/three/studio-environment';
 import { woodGrainTexture } from '@/three/wood-grain';
 import { createEngravingMaterial, ENGRAVING_LIFT_MM } from '@/three/engraving-material';
+import {
+  createTorpedoBandReliefMaterial,
+  setTorpedoDesignAnisotropy,
+} from '@/three/torpedo-design-material';
 
 /** R5: patrones de punteado de los tres tipos de guía, tipados para drei Line. */
 const DASH_BORDES = BORDES_DASH_MM as { dashSize: number; gapSize: number };
@@ -224,6 +241,10 @@ function ImperialStudioProduct({ product }: { product: MateProduct }) {
   const bodyColor = useEditorStore((s) => s.bodyColor);
   const metalPreset = useEditorStore((s) => s.metalPreset);
   const virolaColor = useEditorStore((s) => s.virolaColor);
+  const imperialBody = useEditorStore((s) => s.imperialBody);
+  const imperialBand = useEditorStore((s) => s.imperialBand);
+  const imperialBodyAsset = useEditorStore((s) => s.imperialBodyAsset);
+  const imperialBandAsset = useEditorStore((s) => s.imperialBandAsset);
 
   const bodyPbr = useMemo(
     () => resolveBodyPbr(bodyPreset, bodyColor),
@@ -232,6 +253,17 @@ function ImperialStudioProduct({ product }: { product: MateProduct }) {
   const metalPbr = useMemo(
     () => resolveVirolaPbr(metalPreset, virolaColor),
     [metalPreset, virolaColor],
+  );
+
+  /* Los inputs de render se memoizan para no recomponer las texturas cuando
+   * cambia algo ajeno al diseño (p. ej. las medidas o el auto-giro). */
+  const bodyDesign = useMemo(
+    () => (imperialBodyAsset ? { canvas: imperialBodyAsset.canvas, config: imperialBody } : null),
+    [imperialBodyAsset, imperialBody],
+  );
+  const bandDesign = useMemo(
+    () => (imperialBandAsset ? { canvas: imperialBandAsset.canvas, config: imperialBand } : null),
+    [imperialBandAsset, imperialBand],
   );
 
   return (
@@ -245,6 +277,51 @@ function ImperialStudioProduct({ product }: { product: MateProduct }) {
       metalColor={metalPbr.color}
       metalRoughness={metalPbr.roughness}
       metalMetalness={metalPbr.metalness}
+      bodyDesign={bodyDesign}
+      bandDesign={bandDesign}
+    />
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Torpedo: piezas del prototipo (medidas FIJAS, independientes de los sliders).*/
+/* -------------------------------------------------------------------------- */
+
+function TorpedoStudioProduct({ product }: { product: MateProduct }) {
+  const bodyPreset = useEditorStore((s) => s.bodyPreset);
+  const bodyColor = useEditorStore((s) => s.bodyColor);
+  const metalPreset = useEditorStore((s) => s.metalPreset);
+  const virolaColor = useEditorStore((s) => s.virolaColor);
+  const torpedoBody = useEditorStore((s) => s.torpedoBody);
+  const torpedoBodyAsset = useEditorStore((s) => s.torpedoBodyAsset);
+
+  const bodyPbr = useMemo(
+    () => resolveBodyPbr(bodyPreset, bodyColor),
+    [bodyPreset, bodyColor],
+  );
+  const metalPbr = useMemo(
+    () => resolveVirolaPbr(metalPreset, virolaColor),
+    [metalPreset, virolaColor],
+  );
+
+  const bodyDesign = useMemo(
+    () =>
+      torpedoBodyAsset
+        ? { canvas: torpedoBodyAsset.canvas, config: torpedoBody }
+        : null,
+    [torpedoBodyAsset, torpedoBody],
+  );
+
+  return (
+    <TorpedoProductView
+      product={product}
+      bodyColor={bodyPbr.color}
+      bodyRoughness={bodyPbr.roughness}
+      bodyMetalness={bodyPbr.metalness}
+      metalColor={metalPbr.color}
+      metalRoughness={metalPbr.roughness}
+      metalMetalness={metalPbr.metalness}
+      bodyDesign={bodyDesign}
     />
   );
 }
@@ -440,15 +517,73 @@ function GuidesLayer() {
   const designScale = useEditorStore((s) => s.design.scale);
 
   const product = useMemo(() => resolveMateModel(mateModel), [mateModel]);
-  const totalHeightMm = product.shape.totalHeightMm;
-  const sealOverlapMm = product.shape.sealOverlapMm;
+  /* Torpedo: el grabado vive en la BANDA metálica cónica (cono superior →
+   * brida inferior); ignorar los sliders globales de diámetro. */
+  const fixed = product.fixed;
+  const guideInt = fixed ? fixed.engravingInnerDiameterMm : int;
+  const guideExt = fixed ? fixed.engravingOuterDiameterMm : ext;
+  const guideTopY = fixed ? fixed.totalHeightMm : product.shape.totalHeightMm + product.shape.sealOverlapMm;
+  const torpedoDims = useMemo(
+    () => (fixed ? torpedoDimensions(product) : null),
+    [fixed, product],
+  );
 
   const geo = useMemo(() => {
+    if (torpedoDims) {
+      /* Guías sobre el cono exterior: dos círculos en los extremos del carril
+       * (boca y brida) y la línea central a media altura. El lift es RADIAL
+       * (ε sobre la pared inclinada), no vertical; los ejes trepan la pared
+       * con ticks transversales. */
+      const yTop = torpedoDims.bandEngravingTopY;
+      const yBase = torpedoDims.bandEngravingBaseY;
+      const lift = GUIDE_SURFACE_OFFSET_MM;
+      const rTop = torpedoDims.bandEngravingTopR + lift;
+      const rBase = torpedoDims.bandEngravingBaseR + lift;
+      const yCentro = (yTop + yBase) / 2;
+      const rCentro = (rTop + rBase) / 2;
+      const axisPoints = (uvRad: number): [THREE.Vector3, THREE.Vector3] => {
+        const phi = uvToWorldPhi(uvRad);
+        const sin = Math.sin(phi);
+        const cos = Math.cos(phi);
+        return [
+          new THREE.Vector3(sin * rTop, yTop, cos * rTop),
+          new THREE.Vector3(sin * rBase, yBase, cos * rBase),
+        ];
+      };
+      const axisTicks = (uvRad: number): THREE.Vector3[] => {
+        const phi = uvToWorldPhi(uvRad);
+        const sin = Math.sin(phi);
+        const cos = Math.cos(phi);
+        const tick = 1.6 / 2;
+        const pts: THREE.Vector3[] = [];
+        for (let i = 1; i <= 5; i++) {
+          const t = i / 6;
+          const r = rTop + (rBase - rTop) * t;
+          const y = yTop + (yBase - yTop) * t;
+          const cx = sin * r;
+          const cz = cos * r;
+          pts.push(new THREE.Vector3(cx + cos * tick, y, cz - sin * tick));
+          pts.push(new THREE.Vector3(cx - cos * tick, y, cz + sin * tick));
+        }
+        return pts;
+      };
+
+      return {
+        ringInner: guideCirclePoints(rTop, yTop),
+        ringOuter: guideCirclePoints(rBase, yBase),
+        ringCentro: guideCirclePoints(rCentro, yCentro),
+        axis12h: axisPoints(0),
+        axis6h: axisPoints(Math.PI),
+        ticks12h: axisTicks(0),
+        ticks6h: axisTicks(Math.PI),
+      };
+    }
+
     // Corona superior plana + elevación ε sobre el metal (R4 coplanar)
-    const yGuides = totalHeightMm + sealOverlapMm + GUIDE_SURFACE_OFFSET_MM;
-    const rIn = int / 2;
-    const rOut = ext / 2;
-    const rCentro = (int + ext) / 4;
+    const yGuides = guideTopY + GUIDE_SURFACE_OFFSET_MM;
+    const rIn = guideInt / 2;
+    const rOut = guideExt / 2;
+    const rCentro = (guideInt + guideExt) / 4;
 
     return {
       // Bordes de chapa: 2 circunferencias concéntricas coplanares
@@ -463,19 +598,19 @@ function GuidesLayer() {
       ticks12h: guideRadialAxisTicks(rIn, rOut, yGuides, 0),
       ticks6h: guideRadialAxisTicks(rIn, rOut, yGuides, Math.PI),
     };
-  }, [ext, int, totalHeightMm, sealOverlapMm]);
+  }, [guideExt, guideInt, guideTopY, torpedoDims]);
 
   // R5 (pos 7): guías de bordes AFECTADAS pulsan en rojo 500 ms lo que dura
   // el estado. Modo degradado (§6): el trazo del chequeo cayó a envolvente
   // ⇒ el interior queda EN DUDA ⇒ pulsa conservadoramente (alerta de más).
   const burstOuter = useMemo(() => {
     if (!inkEnvelope) return false;
-    return evaluateOverflow(inkEnvelope, ext / 2, int / 2, designScale).overflowOuter;
-  }, [inkEnvelope, ext, int, designScale]);
+    return evaluateOverflow(inkEnvelope, guideExt / 2, guideInt / 2, designScale).overflowOuter;
+  }, [inkEnvelope, guideExt, guideInt, designScale]);
   const burstInner = useMemo(() => {
     if (!inkEnvelope) return inkScanDegraded; // sin envolvente: solo el modo degradado avisa
-    return evaluateOverflow(inkEnvelope, ext / 2, int / 2, designScale).overflowInner;
-  }, [inkEnvelope, inkScanDegraded, ext, int, designScale]);
+    return evaluateOverflow(inkEnvelope, guideExt / 2, guideInt / 2, designScale).overflowInner;
+  }, [inkEnvelope, inkScanDegraded, guideExt, guideInt, designScale]);
 
   return (
     <group renderOrder={2}>
@@ -519,31 +654,31 @@ function GuidesLayer() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Grabado del diseño (posiciones 6–7) — CanvasTexture viva 2048² sobre la    */
-/* corona + mapa de relieve para la lectura de marca láser.                   */
-/* R1/R4 (marco canónico): el canvas de la corona proyecta UV polar centrada  */
-/* x/(2R)+0.5 (lathe-builder) ⇒ px = C+x·s / py = C−z·s. El compositor        */
-/* invierte el eje V para que el diseño se lea derecho desde la cámara        */
-/* frontal y la costura lathe (ancla de guías pos 4) quede al DORSO.          */
-/* `rotate(+θ)` en canvas ≡ `rotateY(+θ)` en mundo ≡ giro visual horario:     */
-/* 0° Frente / 90° Der / 180° Dorso / 270° Izq (presets EXACTOS de la R4).    */
-/* R2 (pos 7 = spec_escala...): pipeline canónico ESCALA → ESPEJO → ROTACIÓN  */
-/* compositadas AL MISMO PIVOTE (centro del carril = origen X:50% Y:50%).     */
-/* R1 (pos 7): el ANCLAJE del 100 % ya vive en el ráster (contain-fit R8 de   */
-/* pos 6 = envolvente tocando el anillo); el asset congela su base en mm      */
-/* (baseSideMm = D_ext vigente al cargar) y el % multiplica SOLO esa base —   */
-/* editar D_ext/D_int después NO re-escala el diseño, solo re-chequea.        */
-/* R8: trabajo en vivo 2048² con smoothing 'high' (el SVG se rasteriza a esa  */
-/* resolución FINAL en design-card); la Ficha HD re-proyecta a 2048². La      */
-/* CanvasTexture del grabado usa anisotropía MÁXIMA: la virola vista de       */
-/* perfil no se desenfoca por el mipmap en ángulos rasantes.                  */
-/* Clipping anular con máscara destination-in SOLO entre R_int y R_ext, y     */
-/* tinte ÚNICO con el tono del quemado adaptativo R4 (pos 5 → pos 7: el modo  */
-/* de quemado no altera la escala). El bumpMap se DERIVA del mismo canvas     */
-/* compuesto (composeEngravingHeightCanvas): trazo mate y rebajado, no una    */
-/* calcomanía plana. El motor de desborde (R4 de spec_escala...) vive en      */
-/* lib/overflow + OverflowMonitor: supervisores al composite de la ESCENA     */
-/* (guías pulsan rojo vía el overlay de GuidesLayer).                         */
+/* Grabado del diseño (posiciones 6–7) — CanvasTexture viva sobre la corona   */
+/* (o la tira de la banda Torpedo) + mapa de relieve para la marca láser.     */
+/* Virola: el canvas de la corona proyecta UV polar centrada x/(2R)+0.5       */
+/* (lathe-builder) ⇒ px = C+x·s / py = C−z·s; el compositor invierte el eje V */
+/* para que el diseño se lea derecho desde la cámara frontal y la costura     */
+/* lathe (ancla de guías pos 4) quede al DORSO. `rotate(+θ)` en canvas ≡      */
+/* `rotateY(+θ)` en mundo ≡ giro visual horario: 0° Frente / 90° Der /        */
+/* 180° Dorso / 270° Izq (presets EXACTOS de la R4).                          */
+/* Torpedo: el cono conserva UV cilíndricas y recibe una tira panorámica      */
+/* (2048×256 de arte, relieve a 2048×512); 0° = tira centrada al frente y la  */
+/* rotación la desplaza por la circunferencia. La escala la acerca/aleja y el */
+/* espejo la invierte.                                                        */
+/* R2 (pos 7 = spec_escala...): en la virola el pipeline canónico es          */
+/* ESCALA → ESPEJO → ROTACIÓN al mismo pivote; en la banda la rotación es     */
+/* fase angular y la escala/espejo se aplican alrededor del centro.          */
+/* R8: trabajo en vivo con smoothing 'high' (el SVG se rasteriza a esa        */
+/* resolución FINAL en design-card); la Ficha HD re-proyecta a 2048. La       */
+/* CanvasTexture del grabado usa anisotropía MÁXIMA para que el metal visto   */
+/* de perfil no se desenfoque por el mipmap en ángulos rasantes.              */
+/* Virola: clipping anular entre R_int y R_ext. Banda: la tira se recorta al  */
+/* rectángulo desplegado y el trazo claro del archivo se hunde (altura). En   */
+/* la virola el tinte es el quemado adaptativo R4 (pos 5) y el bumpMap se     */
+/* deriva del mismo canvas. En la banda NO hay color: la luminancia invertida */
+/* alimenta el Normal Map y el mismo mapa da AO/rugosidad; el albedo sigue en */
+/* el metal del PBR.                                                          */
 /* -------------------------------------------------------------------------- */
 
 const ENGRAVING_CANVAS_PX = 2048; // R8: canvas de trabajo en vivo (SVG nítido)
@@ -556,6 +691,7 @@ function DesignEngravingLayer() {
   const int = useEditorStore((s) => s.intDiameter);
   const ext = useEditorStore((s) => s.extDiameter);
   const mateModel = useEditorStore((s) => s.mateModel);
+  const metalPreset = useEditorStore((s) => s.metalPreset);
   const virolaColor = useEditorStore((s) => s.virolaColor);
   const rotation = useEditorStore((s) => s.design.rotation);
   const mirror = useEditorStore((s) => s.design.mirror);
@@ -563,32 +699,84 @@ function DesignEngravingLayer() {
   const asset = useEditorStore((s) => s.designAsset);
 
   const product = useMemo(() => resolveMateModel(mateModel), [mateModel]);
-  const topY = product.shape.totalHeightMm + product.shape.sealOverlapMm;
+  /* Torpedo: banda metálica cónica fija (cono Ø≈71.8 → brida Ø≈89.9). */
+  const fixed = product.fixed;
+  const torpedoDims = useMemo(
+    () => (fixed ? torpedoDimensions(product) : null),
+    [fixed, product],
+  );
+  const engravingInt = fixed ? fixed.engravingInnerDiameterMm : int;
+  const engravingExt = fixed ? fixed.engravingOuterDiameterMm : ext;
+  const topY = fixed ? fixed.totalHeightMm : product.shape.totalHeightMm + product.shape.sealOverlapMm;
 
-  // MISMA geometría que VirolaGroup (misma cache ⇒ comparte buffers: ángulo,
-  // escala y espejo JAMÁS reconstruyen la virola — spec §3 comportamiento).
+  // MISMA geometría que la banda del producto (editor, Ficha y visor). En el
+  // Torpedo el arte se envuelve sobre el cono exterior con UV cilíndricas; en
+  // el resto sigue siendo la corona plana. El lift del Torpedo es RADIAL (no
+  // flota en Y).
   const geometry = useMemo(
-    () => cached(`virolaTop:${int}:${ext}`, () => buildVirolaTopGeometry(int, ext), virolaCache),
-    [int, ext],
+    () =>
+      torpedoDims
+        ? buildTorpedoBandEngravingGeometry(torpedoDims, ENGRAVING_LIFT_MM)
+        : cached(
+            `virolaTop:${engravingInt}:${engravingExt}`,
+            () => buildVirolaTopGeometry(engravingInt, engravingExt),
+            virolaCache,
+          ),
+    [torpedoDims, engravingInt, engravingExt],
   );
 
-  // Tono/selector de quemado adaptativo (R4 pos 5): preset metálico ⇒ oscuro.
+  // Tono/selector de quemado adaptativo (R4 pos 5) para la virola. En la banda
+  // Torpedo no hay tinte: el metal conserva su PBR y el diseño va en relieve.
   const burn = useMemo(() => adaptiveLaserBurn(virolaColor), [virolaColor]);
+  const metalPbr = useMemo(
+    () => resolveVirolaPbr(metalPreset, virolaColor),
+    [metalPreset, virolaColor],
+  );
 
-  const { canvas, heightCanvas, texture, heightTexture } = useMemo(() => {
+  const {
+    canvas,
+    heightCanvas,
+    normalCanvas,
+    texture,
+    heightTexture,
+    normalTexture,
+  } = useMemo(() => {
+    /* Torpedo: la banda usa la tira panorámica con el relieve a 2048×512
+     * (altura R + rugosidad G); el resto conserva el canvas polar cuadrado. */
+    const width = fixed ? TORPEDO_BAND_RELIEF_W : ENGRAVING_CANVAS_PX;
+    const height = fixed ? TORPEDO_BAND_RELIEF_H : ENGRAVING_CANVAS_PX;
     const c = document.createElement('canvas');
-    c.width = ENGRAVING_CANVAS_PX;
-    c.height = ENGRAVING_CANVAS_PX;
+    c.width = width;
+    c.height = height;
     const h = document.createElement('canvas');
-    h.width = ENGRAVING_CANVAS_PX;
-    h.height = ENGRAVING_CANVAS_PX;
+    h.width = width;
+    h.height = height;
+    const n = document.createElement('canvas');
+    n.width = fixed ? width : 1;
+    n.height = fixed ? height : 1;
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = fixed ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
     const heightTex = new THREE.CanvasTexture(h);
     // Mapa de datos (altura), NO color: sin conversión sRGB.
     heightTex.colorSpace = THREE.NoColorSpace;
-    return { canvas: c, heightCanvas: h, texture: tex, heightTexture: heightTex };
-  }, []);
+    heightTex.wrapS = fixed ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    heightTex.wrapT = THREE.ClampToEdgeWrapping;
+    const normalTex = new THREE.CanvasTexture(n);
+    // Normal Map (datos tangentes), NO color: sin conversión sRGB.
+    normalTex.colorSpace = THREE.NoColorSpace;
+    normalTex.wrapS = fixed ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    normalTex.wrapT = THREE.ClampToEdgeWrapping;
+    return {
+      canvas: c,
+      heightCanvas: h,
+      normalCanvas: n,
+      texture: tex,
+      heightTexture: heightTex,
+      normalTexture: normalTex,
+    };
+  }, [fixed]);
 
   // Nitidez de la virola vista de PERFIL (ángulo rasante): sin anisotropía el
   // mipmap colapsa y el grabado se ve borroso al acercarse al borde — igual
@@ -598,48 +786,88 @@ function DesignEngravingLayer() {
     const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
     texture.anisotropy = maxAnisotropy;
     heightTexture.anisotropy = maxAnisotropy;
+    normalTexture.anisotropy = maxAnisotropy;
     texture.needsUpdate = true;
     heightTexture.needsUpdate = true;
-  }, [texture, heightTexture, gl]);
+    normalTexture.needsUpdate = true;
+  }, [texture, heightTexture, normalTexture, gl]);
 
   // (a)+(c) del flujo §3: cada cambio de ángulo/escala/espejo/diametros
   // NORMALIZADO re-composita y emite la textura — sin reconstruir virola ni
   // re-inicializar luces. El relieve se deriva del canvas recién compuesto.
   useEffect(() => {
-    composeEngravingCanvas(canvas, asset?.canvas ?? null, rotation, mirror, scale, burn, int / 2, ext / 2);
-    composeEngravingHeightCanvas(heightCanvas, canvas);
+    if (fixed && torpedoDims) {
+      /* Torpedo: SOLO mapas de relieve. El color del metal sale del PBR de
+       * Materiales; el archivo nunca tiñe el albedo. El canvas de altura
+       * empaqueta R = altura y G = rugosidad para AO/roughness. */
+      composeTorpedoBandReliefMaps(
+        { height: heightCanvas, normal: normalCanvas },
+        asset?.canvas ?? null,
+        rotation,
+        mirror,
+        scale,
+        torpedoDims.bandEngravingCircumferenceMm,
+        torpedoDims.bandEngravingSlantMm,
+      );
+    } else {
+      composeEngravingCanvas(
+        canvas,
+        asset?.canvas ?? null,
+        rotation,
+        mirror,
+        scale,
+        burn,
+        engravingInt / 2,
+        engravingExt / 2,
+      );
+      composeEngravingHeightCanvas(heightCanvas, canvas);
+    }
     texture.needsUpdate = true;
     heightTexture.needsUpdate = true;
+    normalTexture.needsUpdate = true;
   }, [
     canvas,
     heightCanvas,
+    normalCanvas,
     texture,
     heightTexture,
+    normalTexture,
+    fixed,
+    torpedoDims,
     asset,
     rotation,
     mirror,
     scale,
     burn,
-    int,
-    ext,
+    engravingInt,
+    engravingExt,
   ]);
 
   const material = useMemo(
-    () => createEngravingMaterial(texture, heightTexture, burn.opacity),
-    [texture, heightTexture],
+    () =>
+      fixed
+        ? createTorpedoBandReliefMaterial(metalPbr, normalTexture, heightTexture)
+        : createEngravingMaterial(texture, heightTexture, burn.opacity),
+    [fixed, metalPbr, texture, heightTexture, normalTexture, burn.opacity],
   );
 
   useEffect(() => {
-    material.opacity = burn.opacity;
-  }, [material, burn.opacity]);
+    if (!fixed) material.opacity = burn.opacity;
+  }, [material, fixed, burn.opacity]);
 
-  if (!asset) return null; // sin diseño: la corona sale lisa (nada que grabar)
+  /* Nitidez del relieve en ángulos rasantes (misma anisotropía máxima). */
+  useEffect(() => {
+    setTorpedoDesignAnisotropy(material, gl.capabilities.getMaxAnisotropy());
+  }, [material, gl]);
+
+  if (!asset) return null; // sin diseño: la banda/corona sale lisa (nada que grabar)
 
   return (
     <mesh
       geometry={geometry}
       material={material}
-      position={[0, topY + ENGRAVING_LIFT_MM, 0]}
+      /* Torpedo: el cono ya está en su cota de mundo y el lift es radial. */
+      position={fixed ? [0, 0, 0] : [0, topY + ENGRAVING_LIFT_MM, 0]}
       renderOrder={1} /* virola 0 < grabado 1 < guías 2 */
     />
   );
@@ -745,7 +973,10 @@ function CameraDirector({
         ? mateboxFramingMm(matebox.matebox).centerYMm
         : thermo
           ? thermoFramingMm(thermo.thermo).centerYMm
-          : CAMERA_TARGET_Y_MM;
+          : /* Torpedo: alto fijo del prototipo (los sliders no participan). */
+            product.fixed
+            ? product.fixed.totalHeightMm / 2
+            : CAMERA_TARGET_Y_MM;
 
   /* Distancia de producto: centro visual de la FAMILIA (mate, termo, caja, tabla o caja bolsa). */
   const productDistance = useMemo(() => {
@@ -761,8 +992,9 @@ function CameraDirector({
     return fitCameraDistanceMm(sphereRadiusMm, aspect);
   }, [box, board, matebox, thermo, product, intDiameter, extDiameter, aspect]);
 
-  /* Pose de grabado: en el mate es la corona; en el termo, la pared lateral;
-   * en la caja y la tabla, la cara superior plana. */
+  /* Pose de grabado: en el mate es la corona plana (o la banda cónica del
+   * Torpedo); en el termo, la pared lateral; en la caja y la tabla, la cara
+   * superior plana. */
   const crownPose = useMemo<EngravingPose>(() => {
     if (box) {
       // La caja muestra el estampado desde arriba: vista cenital de la tapa.
@@ -1166,7 +1398,7 @@ export interface StudioSceneProps {
   onUserInteracted?: () => void;
   /** R4 (pos 8): marca de agua MODO DEMO cocida al render — SOLO plan free. */
   watermark?: boolean;
-  /** Vista cenital del anillo de grabado (botón "Ver grabado" del editor). */
+  /** Encuadre del grabado: la corona o, en el Torpedo, el cono de la banda. */
   engravingView?: boolean;
 }
 
@@ -1204,7 +1436,9 @@ export default function StudioScene({
           ? mateboxFramingMm(matebox.matebox).centerYMm
           : thermo
             ? thermoFramingMm(thermo.thermo).centerYMm
-            : CAMERA_TARGET_Y_MM;
+            : mateProduct?.fixed
+              ? mateProduct.fixed.totalHeightMm / 2
+              : CAMERA_TARGET_Y_MM;
   }
   const initialTargetY = initialTargetYRef.current;
   /* Cada familia arranca con la dirección que lee mejor su zona de diseño. */
@@ -1238,7 +1472,7 @@ export default function StudioScene({
       gl={{ antialias: true, alpha: false }}
       style={{ position: 'absolute', inset: 0 }}
     >
-      <color attach="background" args={['#0b0b0d']} />
+      <color attach="background" args={['#1C1A19']} />
       <StudioEnvironment />
       <hemisphereLight intensity={0.55} groundColor="#14100c" color="#fff4e0" />
       <directionalLight position={[200, 260, 220]} intensity={1.15} color="#ffe9c4" />
@@ -1264,6 +1498,8 @@ export default function StudioScene({
           <>
             {mateProduct?.id === 'imperial' ? (
               <ImperialStudioProduct product={mateProduct} />
+            ) : mateProduct && isTorpedoProduct(mateProduct) ? (
+              <TorpedoStudioProduct product={mateProduct} />
             ) : (
               <>
                 <MateBodyMesh />
@@ -1280,7 +1516,7 @@ export default function StudioScene({
           borde del disco como una línea de horizonte detrás del mate. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
         <circleGeometry args={[1200, 64]} />
-        <meshBasicMaterial color="#0b0b0d" toneMapped={false} />
+        <meshBasicMaterial color="#1C1A19" toneMapped={false} />
       </mesh>
 
       {/* La tabla es plana y la caja bolsa tiene un frente fijo: girar el grupo

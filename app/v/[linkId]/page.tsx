@@ -61,7 +61,7 @@ function WorkshopMark({ view, large }: { view: PublicLinkView | null; large?: bo
         />
       ) : (
         <span
-          className={`${large ? 'size-12 text-sm' : 'size-9 text-[11px]'} flex items-center justify-center rounded-lg bg-gold/20 font-bold text-gold-soft`}
+          className={`${large ? 'size-12 text-sm' : 'size-9 text-[11px]'} flex items-center justify-center rounded-lg bg-accent/20 font-bold text-accent`}
         >
           {name
             .split(/\s+/)
@@ -70,14 +70,14 @@ function WorkshopMark({ view, large }: { view: PublicLinkView | null; large?: bo
             .join('') || 'MO'}
         </span>
       )}
-      <p className="text-xs font-bold text-stone-200">{name}</p>
+      <p className="text-xs font-bold text-foreground/90">{name}</p>
     </div>
   );
 }
 
 function FriendlyShell({ children }: { children: ReactNode }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#0b0b0d] px-6 py-10">
+    <main className="flex min-h-screen items-center justify-center bg-background px-6 py-10">
       <div className="max-w-sm space-y-4 text-center">{children}</div>
     </main>
   );
@@ -92,8 +92,8 @@ function ExpiredNotice({ view }: { view: PublicLinkView }) {
       <div className="flex flex-col items-center gap-3">
         <WorkshopMark view={view} large />
       </div>
-      <h1 className="text-sm font-bold text-stone-100">Esta propuesta finalizó su vigencia</h1>
-      <p className="text-xs leading-relaxed text-stone-400">
+      <h1 className="text-sm font-bold text-foreground">Esta propuesta finalizó su vigencia</h1>
+      <p className="text-xs leading-relaxed text-muted">
         Las propuestas 3D quedan disponibles 48 horas. Si querés volver a ver tus opciones, pedí a{' '}
         {label} un enlace actualizado.
       </p>
@@ -104,12 +104,12 @@ function ExpiredNotice({ view }: { view: PublicLinkView }) {
           )}`}
           target="_blank"
           rel="noreferrer"
-          className="inline-block rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-xs font-semibold text-gold-soft transition hover:border-gold/60 hover:bg-gold/15"
+          className="inline-block rounded-full border border-accent/40 bg-accent/10 px-4 py-2 text-xs font-semibold text-accent transition hover:border-accent/60 hover:bg-accent/15"
         >
           Contactar al taller por WhatsApp
         </a>
       ) : (
-        <p className="text-[11px] leading-relaxed text-stone-500">
+        <p className="text-[11px] leading-relaxed text-muted-soft">
           Ponete en contacto con el taller para recibir una propuesta nueva.
         </p>
       )}
@@ -122,8 +122,8 @@ function UnavailableNotice({ view }: { view: PublicLinkView | null }) {
   return (
     <FriendlyShell>
       <WorkshopMark view={view} />
-      <h1 className="text-sm font-bold text-stone-100">La propuesta no se puede leer ahora</h1>
-      <p className="text-xs leading-relaxed text-stone-400">
+      <h1 className="text-sm font-bold text-foreground">La propuesta no se puede leer ahora</h1>
+      <p className="text-xs leading-relaxed text-muted">
         Es un problema nuestro, no tuyo. Probá de nuevo en un momento o pedile al taller el enlace
         otra vez.
       </p>

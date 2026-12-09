@@ -15,6 +15,7 @@ import type { MateProduct, ThermoSpec } from '@/lib/catalog';
 import { THERMO_MM_PER_UNIT, hasFixedFrontGeometry } from '@/lib/catalog';
 import { imperialDimensions, imperialMaxRadiusMm } from './imperial-builder';
 import { camioneroDimensions, camioneroMaxRadiusMm } from './camionero-builder';
+import { torpedoDimensions, torpedoMaxRadiusMm } from './torpedo-builder';
 
 export const CAMERA_FOV_DEG = 34;
 
@@ -65,10 +66,12 @@ export function productFramingMm(
   intDiameterMm: number,
   extDiameterMm: number,
 ): ProductFramingMm {
-  /* El Imperial y el Camionero tienen cuerpos propios: encuadran con su radio
-   * real, no con el perfil del torno del catálogo. */
-  const maxRadiusMm =
-    product.id === 'imperial'
+  /* El Imperial, el Camionero y el Torpedo tienen cuerpos propios: encuadran
+   * con su radio real, no con el perfil del torno del catálogo. El Torpedo
+   * además ignora los sliders: usa sus cotas fijas del prototipo. */
+  const maxRadiusMm = product.fixed
+    ? torpedoMaxRadiusMm(torpedoDimensions(product))
+    : product.id === 'imperial'
       ? imperialMaxRadiusMm(
           imperialDimensions(product, intDiameterMm, extDiameterMm),
         )
@@ -80,7 +83,9 @@ export function productFramingMm(
             extDiameterMm / 2, // la virola crece sólo hacia fuera (R1: Dext ≥ Dint+8)
             ...product.shape.points.map((p) => Math.max(0, p.x) * (intDiameterMm / 2)),
           );
-  const heightTopMm = product.shape.totalHeightMm + product.shape.sealOverlapMm;
+  const heightTopMm = product.fixed
+    ? product.fixed.totalHeightMm
+    : product.shape.totalHeightMm + product.shape.sealOverlapMm;
   // Se mide contra el punto de mira para cubrir también el pequeño desfase
   // entre el centro geométrico del producto y el centro visual de cámara.
   const halfSpanY = Math.max(heightTopMm - CAMERA_TARGET_Y_MM, CAMERA_TARGET_Y_MM);
@@ -150,9 +155,35 @@ export function engravingViewPoseMm(
   aspect: number,
   fovDeg = CAMERA_FOV_DEG,
 ): { target: [number, number, number]; position: [number, number, number]; distance: number } {
+  /* Torpedo: el grabado vive en la pared cónica de la banda, no en una corona
+   * plana. La vista de grabado se acerca de frente y algo por encima, con el
+   * punto de mira en el centro del cono. */
+  if (product.fixed) {
+    const dims = torpedoDimensions(product);
+    const targetY = (dims.bandEngravingBaseY + dims.bandEngravingTopY) / 2;
+    const distance = fitCameraDistanceMm(
+      Math.max(
+        dims.bandEngravingBaseR,
+        (dims.bandEngravingTopY - dims.bandEngravingBaseY) / 2,
+      ),
+      aspect,
+      fovDeg,
+      ENGRAVING_VIEW_FIT_MARGIN,
+    );
+    const len = Math.hypot(0.45, 1);
+    const oy = 0.45 / len;
+    const oz = 1 / len;
+    return {
+      target: [0, targetY, 0],
+      position: [0, targetY + oy * distance, oz * distance],
+      distance,
+    };
+  }
+
   const targetY = product.shape.totalHeightMm + product.shape.sealOverlapMm;
+  const ringExtMm = extDiameterMm;
   const distance = fitCameraDistanceMm(
-    extDiameterMm / 2,
+    ringExtMm / 2,
     aspect,
     fovDeg,
     ENGRAVING_VIEW_FIT_MARGIN,

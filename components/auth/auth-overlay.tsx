@@ -144,29 +144,29 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
           className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse at 50% 38%, #292521 0%, #171719 45%, #090a0d 100%)',
+              'radial-gradient(ellipse at 50% 38%, #433f3c 0%, #2b2927 55%, #1c1a19 100%)',
           }}
         />
         <div className="relative z-10 flex h-full flex-col justify-between p-10">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-gold/30 bg-white/5 font-bold text-gold-soft">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-accent/30 bg-foreground/[.04] font-bold text-accent">
               M
             </div>
-            <span className="text-xs font-bold uppercase tracking-[.2em] text-gold-soft">
+            <span className="text-xs font-bold uppercase tracking-[.2em] text-accent">
               MOCAP 3D
             </span>
           </div>
           <div className="max-w-lg">
-            <h1 className="font-display text-4xl leading-[1.1] text-cream">
+            <h1 className="font-display text-4xl leading-[1.1] text-foreground">
               Tu taller, mostrando mates personalizados en minutos.
             </h1>
-            <p className="mt-5 max-w-md text-sm leading-relaxed text-stone-400">{VALUE_PROP}</p>
-            <div className="mt-8 h-px w-16 bg-gold/40" />
-            <p className="mt-5 text-xs leading-relaxed text-stone-500">
+            <p className="mt-5 max-w-md text-sm leading-relaxed text-muted">{VALUE_PROP}</p>
+            <div className="mt-8 h-px w-16 bg-accent/40" />
+            <p className="mt-5 text-xs leading-relaxed text-muted-soft">
               Diseñá, compartí una propuesta interactiva y cerrá la venta por WhatsApp.
             </p>
           </div>
-          <p className="text-[11px] text-stone-500">
+          <p className="text-[11px] text-muted-soft">
             Hecho para talleres que venden por WhatsApp.
           </p>
         </div>
@@ -176,28 +176,28 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
       <section className="flex w-full items-center justify-center bg-background px-6 lg:w-[520px] lg:border-l lg:border-line">
         <div className="w-full max-w-sm py-12">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-gold/30 bg-white/5 font-bold text-gold-soft">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-accent/30 bg-foreground/[.04] font-bold text-accent">
               M
             </div>
-            <span className="text-xs font-bold uppercase tracking-[.2em] text-gold-soft">MOCAP 3D</span>
+            <span className="text-xs font-bold uppercase tracking-[.2em] text-accent">MOCAP 3D</span>
           </div>
 
           {banner && (
             <div
               role="status"
-              className="mb-6 rounded-xl border border-gold/30 bg-gold/10 px-3 py-2.5 text-xs leading-relaxed text-gold-soft"
+              className="mb-6 rounded-xl border border-accent/30 bg-accent/10 px-3 py-2.5 text-xs leading-relaxed text-accent"
             >
               {banner}
             </div>
           )}
 
-          <div className="mb-6 flex items-start gap-2 rounded-xl border border-gold/25 bg-white/[.03] p-3 lg:hidden">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-gold-soft" />
-            <p className="text-xs leading-relaxed text-stone-300">{VALUE_PROP}</p>
+          <div className="mb-6 flex items-start gap-2 rounded-xl border border-accent/25 bg-foreground/[.03] p-3 lg:hidden">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            <p className="text-xs leading-relaxed text-muted-strong">{VALUE_PROP}</p>
           </div>
 
-          <h2 className="text-2xl font-semibold text-cream">{copy.heading}</h2>
-          <p className="mt-1.5 text-sm text-stone-400">
+          <h2 className="text-2xl font-semibold text-foreground">{copy.heading}</h2>
+          <p className="mt-1.5 text-sm text-muted">
             Entrá con Google o tu email. Sin tarjeta.
           </p>
 
@@ -216,10 +216,10 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
             </Button>
           </div>
 
-          <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-[.18em] text-stone-500">
-            <span className="h-px flex-1 bg-white/10" />
+          <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-[.18em] text-muted-soft">
+            <span className="h-px flex-1 bg-foreground/[.06]" />
             o con tu email
-            <span className="h-px flex-1 bg-white/10" />
+            <span className="h-px flex-1 bg-foreground/[.06]" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3">
@@ -245,7 +245,7 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
                 <div className="mt-1.5 flex items-center justify-between">
                   <button
                     type="button"
-                    className="text-xs text-stone-400 transition hover:text-gold-soft"
+                    className="text-xs text-muted transition hover:text-accent"
                     onClick={() => setMode('recover')}
                   >
                     ¿Olvidaste tu contraseña?
@@ -255,12 +255,12 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
             )}
 
             {error && (
-              <p className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+              <p className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
                 {error}
               </p>
             )}
             {notice && !error && (
-              <p className="rounded-lg border border-gold/30 bg-gold/10 px-3 py-2 text-xs text-gold-soft">
+              <p className="rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-xs text-accent">
                 {notice}
               </p>
             )}
@@ -271,11 +271,11 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-stone-400">
+          <p className="mt-6 text-center text-sm text-muted">
             {mode === 'signup' ? '¿Ya tenés cuenta?' : '¿Primera vez por acá?'}{' '}
             <button
               type="button"
-              className="font-semibold text-gold-soft hover:underline"
+              className="font-semibold text-accent hover:underline"
               onClick={() => {
                 resetMessages();
                 setMode(mode === 'signup' ? 'signin' : 'signup');
@@ -285,7 +285,7 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
             </button>
           </p>
 
-          <p className="mt-8 text-center text-[11px] leading-relaxed text-stone-500">
+          <p className="mt-8 text-center text-[11px] leading-relaxed text-muted-soft">
             El Plan demo no requiere tarjeta. El Plan PRO se contrata dentro del editor y exige
             aceptar los Términos y la Política de Privacidad vigentes.
           </p>

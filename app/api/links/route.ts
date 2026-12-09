@@ -4,7 +4,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { planOf, type ExportsPlan } from '@/lib/exports/ticket-server';
 import { normalizeScale } from '@/lib/overflow';
 import { normalizeThermoConfig, normalizeThermoScale, normalizeThermoScaleFor } from '@/lib/thermo';
-import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, isTorpedoProduct, resolveProduct } from '@/lib/catalog';
 import {
   normalizeBoardConfig,
   normalizeBoardScale,
@@ -27,10 +27,15 @@ import {
   normalizeVariantLabel,
   rotationDegPayload,
   buildLinkPayload,
+  type LinkImperialBandDesignBlock,
+  type LinkImperialBodyDesignBlock,
   type LinkMateConfigBlock,
+  type LinkTorpedoBodyDesignBlock,
   type LinkVariantDraft,
   type LinkVariantId,
 } from '@/lib/links/payload';
+import { normalizeImperialBandDesign, normalizeImperialBodyDesign } from '@/lib/imperial-design';
+import { normalizeTorpedoBodyDesign } from '@/lib/torpedo-design';
 import { generateUniqueLinkId } from '@/lib/links/identity';
 import { defaultLinkTitle, normalizeLinkTitle } from '@/lib/links/title';
 import { normalizeProjectTitle } from '@/lib/projects/title';
@@ -78,6 +83,7 @@ export const dynamic = 'force-dynamic'; // sesión por cookies: nada de cache
 
 /* Cotas de la spec §3-R3/§6 (bytes EXACTOS tras decodificar el base64). */
 const TEXTURE_MAX_BYTES = 300 * 1024; // ≤300 KB (R3)
+const IMPERIAL_DESIGN_MAX_BYTES = 300 * 1024; // fuente cuerpo/banda (Imperial)
 const ORIGINAL_MAX_BYTES = 10 * 1024 * 1024; // tope del bucket `designs` (0004)
 const ALLOWED_IMAGE_MIMES = new Set([
   'image/png',
@@ -136,9 +142,21 @@ interface ProjectStateRow {
   box?: unknown;
   board?: unknown;
   matebox?: unknown;
+  imperialBody?: unknown;
+  imperialBand?: unknown;
+  torpedoBody?: unknown;
 }
 
-function buildMateConfigFromState(state: unknown): LinkMateConfigBlock {
+function buildMateConfigFromState(
+  state: unknown,
+  imperialDesigns?: {
+    body: LinkImperialBodyDesignBlock | null;
+    band: LinkImperialBandDesignBlock | null;
+  },
+  torpedoDesigns?: {
+    body: LinkTorpedoBodyDesignBlock | null;
+  },
+): LinkMateConfigBlock {
   const s = (state ?? {}) as ProjectStateRow;
   const num = (v: unknown, fallback: number): number =>
     typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : fallback;
@@ -151,30 +169,35 @@ function buildMateConfigFromState(state: unknown): LinkMateConfigBlock {
   const box = isBoxProduct(product);
   const board = isBoardProduct(product);
   const matebox = isMateBoxProduct(product);
+  const fixed = isTorpedoProduct(product) ? product.fixed : null;
   const thermoConfig = normalizeThermoConfig(s.thermo);
   const boxConfig = normalizeBoxConfig(s.box);
   const boardConfig = normalizeBoardConfig(s.board);
   const mateboxConfig = normalizeMateBoxConfig(s.matebox);
   return {
     model: product.id, // R4/R8: desconocido ⇒ camionero en el visor
-    extDiameter: thermo
-      ? Number((product.thermo.radiusMm * 2).toFixed(2))
-      : box
-        ? product.box.widthMm
-        : board
-          ? product.board.widthMm
-          : matebox
-            ? product.matebox.widthMm
-            : num(s.extDiameter, 123),
-    intDiameter: thermo
-      ? Number((product.thermo.radiusMm * 2).toFixed(2))
-      : box
-        ? product.box.depthMm
-        : board
-          ? product.board.depthMm
-          : matebox
-            ? product.matebox.depthMm
-            : num(s.intDiameter, 95),
+    extDiameter: fixed
+      ? fixed.extDiameterMm
+      : thermo
+        ? Number((product.thermo.radiusMm * 2).toFixed(2))
+        : box
+          ? product.box.widthMm
+          : board
+            ? product.board.widthMm
+            : matebox
+              ? product.matebox.widthMm
+              : num(s.extDiameter, 123),
+    intDiameter: fixed
+      ? fixed.intDiameterMm
+      : thermo
+        ? Number((product.thermo.radiusMm * 2).toFixed(2))
+        : box
+          ? product.box.depthMm
+          : board
+            ? product.board.depthMm
+            : matebox
+              ? product.matebox.depthMm
+              : num(s.intDiameter, 95),
     metal: preset(s.metalPreset, 'alpaca'),
     virolaColor: hex(s.virolaColor), // null ⇒ el visor cae al preset (compat R6 pos 5)
     topFaceColor: null, // campo de compat con payload legacy: los nuevos SIEMPRE lo traen null
@@ -185,6 +208,9 @@ function buildMateConfigFromState(state: unknown): LinkMateConfigBlock {
     box: box ? { ...boxConfig } : null,
     board: board ? { ...boardConfig } : null,
     matebox: matebox ? { ...mateboxConfig } : null,
+    imperialBody: product.id === 'imperial' ? (imperialDesigns?.body ?? null) : null,
+    imperialBand: product.id === 'imperial' ? (imperialDesigns?.band ?? null) : null,
+    torpedoBody: product.id === 'torpedo' ? (torpedoDesigns?.body ?? null) : null,
   };
 }
 
@@ -382,6 +408,101 @@ export async function POST(request: NextRequest) {
     });
   if (originalUpload.error) console.error('[links publish original]:', originalUpload.error.message);
 
+  /* ── Imperial: congelar las fuentes del CUERPO y de la BANDA ─────────────
+   * El editor las tiene solo en sesión: al publicar viajan con la config
+   * vigente y quedan en el bucket público de ESTA versión. El visor las
+   * recompone con los mismos compositores. Fuera de Imperial se ignoran. */
+  let imperialBodyBlock: LinkImperialBodyDesignBlock | null = null;
+  let imperialBandBlock: LinkImperialBandDesignBlock | null = null;
+  const stateRow = owned.data.state as ProjectStateRow;
+  const stateModel = typeof stateRow.mateModel === 'string' ? stateRow.mateModel : null;
+  if (resolveProduct(stateModel).id === 'imperial') {
+    const bodyUpload = body.imperialDesigns?.body;
+    if (bodyUpload) {
+      const bytes = decodeBase64(bodyUpload.base64);
+      if (!bytes || bytes.length > IMPERIAL_DESIGN_MAX_BYTES) {
+        return NextResponse.json(
+          { error: 'BAD_REQUEST', reason: 'imperial_body', maxBytes: IMPERIAL_DESIGN_MAX_BYTES },
+          { status: 400 },
+        );
+      }
+      const mime =
+        typeof bodyUpload.mime === 'string' && ALLOWED_IMAGE_MIMES.has(bodyUpload.mime)
+          ? bodyUpload.mime
+          : 'image/png';
+      const path = `${linkId}/body-design.${extForMime(mime)}`;
+      const uploaded = await service.storage
+        .from(LINK_ASSETS_BUCKET)
+        .upload(path, new Uint8Array(bytes), { contentType: mime, upsert: true });
+      if (uploaded.error) {
+        console.error('[links publish imperial body]:', uploaded.error.message);
+        return NextResponse.json({ error: 'STORAGE_UNAVAILABLE' }, { status: 503 });
+      }
+      imperialBodyBlock = {
+        assetUrl: service.storage.from(LINK_ASSETS_BUCKET).getPublicUrl(path).data.publicUrl,
+        config: normalizeImperialBodyDesign(bodyUpload.config ?? stateRow.imperialBody),
+      };
+    }
+
+    const bandUpload = body.imperialDesigns?.band;
+    if (bandUpload) {
+      const bytes = decodeBase64(bandUpload.base64);
+      if (!bytes || bytes.length > IMPERIAL_DESIGN_MAX_BYTES) {
+        return NextResponse.json(
+          { error: 'BAD_REQUEST', reason: 'imperial_band', maxBytes: IMPERIAL_DESIGN_MAX_BYTES },
+          { status: 400 },
+        );
+      }
+      const mime =
+        typeof bandUpload.mime === 'string' && ALLOWED_IMAGE_MIMES.has(bandUpload.mime)
+          ? bandUpload.mime
+          : 'image/png';
+      const path = `${linkId}/band-design.${extForMime(mime)}`;
+      const uploaded = await service.storage
+        .from(LINK_ASSETS_BUCKET)
+        .upload(path, new Uint8Array(bytes), { contentType: mime, upsert: true });
+      if (uploaded.error) {
+        console.error('[links publish imperial band]:', uploaded.error.message);
+        return NextResponse.json({ error: 'STORAGE_UNAVAILABLE' }, { status: 503 });
+      }
+      imperialBandBlock = {
+        assetUrl: service.storage.from(LINK_ASSETS_BUCKET).getPublicUrl(path).data.publicUrl,
+        config: normalizeImperialBandDesign(bandUpload.config ?? stateRow.imperialBand),
+      };
+    }
+  }
+
+  /* ── Torpedo: congelar la fuente del CUERPO de cuero ──────────────────── */
+  let torpedoBodyBlock: LinkTorpedoBodyDesignBlock | null = null;
+  if (resolveProduct(stateModel).id === 'torpedo') {
+    const bodyUpload = body.torpedoDesigns?.body;
+    if (bodyUpload) {
+      const bytes = decodeBase64(bodyUpload.base64);
+      if (!bytes || bytes.length > IMPERIAL_DESIGN_MAX_BYTES) {
+        return NextResponse.json(
+          { error: 'BAD_REQUEST', reason: 'torpedo_body', maxBytes: IMPERIAL_DESIGN_MAX_BYTES },
+          { status: 400 },
+        );
+      }
+      const mime =
+        typeof bodyUpload.mime === 'string' && ALLOWED_IMAGE_MIMES.has(bodyUpload.mime)
+          ? bodyUpload.mime
+          : 'image/png';
+      const path = `${linkId}/torpedo-body-design.${extForMime(mime)}`;
+      const uploaded = await service.storage
+        .from(LINK_ASSETS_BUCKET)
+        .upload(path, new Uint8Array(bytes), { contentType: mime, upsert: true });
+      if (uploaded.error) {
+        console.error('[links publish torpedo body]:', uploaded.error.message);
+        return NextResponse.json({ error: 'STORAGE_UNAVAILABLE' }, { status: 503 });
+      }
+      torpedoBodyBlock = {
+        assetUrl: service.storage.from(LINK_ASSETS_BUCKET).getPublicUrl(path).data.publicUrl,
+        config: normalizeTorpedoBodyDesign(bodyUpload.config ?? stateRow.torpedoBody),
+      };
+    }
+  }
+
   /* Logo congelado por versión: copia PÚBLICA del thumb privado (R1) — un
    * fallo acá DEGRADA a iniciales (fallback de la spec usuario), no bloquea. */
   let logoUrl: string | null = null;
@@ -405,7 +526,16 @@ export async function POST(request: NextRequest) {
 
   /* ── Payload R4 + fila inmutable ──────────────────────────────────────── */
   const nowMs = Date.now();
-  const mateConfig = buildMateConfigFromState(owned.data.state); // desde la DB, jamás del cliente
+  const mateConfig = buildMateConfigFromState(
+    owned.data.state,
+    {
+      body: imperialBodyBlock,
+      band: imperialBandBlock,
+    },
+    {
+      body: torpedoBodyBlock,
+    },
+  ); // desde la DB, jamás del cliente
   const product = resolveProduct(mateConfig.model);
   const family = product.family;
   const thermoSpec = isThermoProduct(product) ? product.thermo : null;
@@ -619,10 +749,25 @@ interface PublishDesignBody {
   textureBase64?: unknown;
   textureMime?: unknown;
 }
+/** Fuente Imperial (cuerpo/banda): raster ya compuesto + ajustes del editor. */
+interface PublishImperialDesignBody {
+  base64?: unknown;
+  mime?: unknown;
+  config?: unknown;
+}
 interface PublishBody {
   projectId?: unknown;
   /** Nombre propio de esta versión (opcional: fallback al proyecto). */
   title?: unknown;
   variants?: unknown;
   design?: PublishDesignBody;
+  /** Imperial: imágenes de sesión del cuerpo y de la banda. */
+  imperialDesigns?: {
+    body?: PublishImperialDesignBody;
+    band?: PublishImperialDesignBody;
+  };
+  /** Torpedo: imagen de sesión del cuerpo de cuero. */
+  torpedoDesigns?: {
+    body?: PublishImperialDesignBody;
+  };
 }

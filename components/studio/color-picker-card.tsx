@@ -12,6 +12,7 @@ import {
   type BodyPresetId,
 } from '@/lib/color';
 import { useEditorStore } from '@/lib/store/editor';
+import { isTorpedoProduct, resolveProduct } from '@/lib/catalog';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -36,8 +37,8 @@ function Swatch({ hex, title, size = 20, onClick, active = false }: SwatchProps)
       title={title}
       onClick={onClick}
       className={[
-        'rounded-full border border-white/20 transition-transform hover:scale-110 focus:outline-none',
-        active ? 'ring-2 ring-gold ring-offset-1 ring-offset-panel' : '',
+        'rounded-full border border-line-strong transition-transform hover:scale-110 focus:outline-none',
+        active ? 'ring-2 ring-accent ring-offset-1 ring-offset-panel' : '',
       ].join(' ')}
       style={{ width: size, height: size, backgroundColor: hex, flexShrink: 0 }}
     />
@@ -92,8 +93,8 @@ function HexInput({ value, onChange, onOpenPicker }: HexInputProps) {
         className={[
           'font-mono text-xs bg-transparent rounded px-2 py-1 w-28 border focus:outline-none focus:ring-1',
           invalid
-            ? 'border-red-500 focus:ring-red-500 text-red-400'
-            : 'border-line focus:ring-gold text-cream',
+            ? 'border-danger focus:ring-danger text-danger'
+            : 'border-line focus:ring-accent text-foreground',
         ].join(' ')}
       />
     </div>
@@ -104,6 +105,7 @@ function HexInput({ value, onChange, onOpenPicker }: HexInputProps) {
 
 export default function ColorPickerCard() {
   const {
+    mateModel,
     bodyPreset,
     metalPreset,
     bodyColor,
@@ -115,6 +117,10 @@ export default function ColorPickerCard() {
     setVirolaColor,
     addRecentColor,
   } = useEditorStore();
+
+  /* Torpedo: la banda metálica cónica usa el mismo selector de metal que la
+   * virola del resto de los mates. */
+  const torpedo = isTorpedoProduct(resolveProduct(mateModel));
 
   /* Refs for hidden native <input type="color"> */
   const bodyPickerRef = useRef<HTMLInputElement>(null);
@@ -159,21 +165,21 @@ export default function ColorPickerCard() {
     <div className="rounded-xl border border-line bg-panel p-4 space-y-4">
       {/* Header */}
       <div className="flex items-center gap-2">
-        <Palette className="h-4 w-4 text-gold-soft" aria-hidden />
-        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+        <Palette className="h-4 w-4 text-accent" aria-hidden />
+        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-accent/80">
           Materiales
         </p>
       </div>
       <div>
-        <h2 className="text-base font-semibold text-cream">Color y terminación</h2>
-        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+        <h2 className="text-base font-semibold text-foreground">Color y terminación</h2>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
           Elegí una terminación de la paleta o definí tu propio color.
         </p>
       </div>
 
       {/* ══════════════════ SECCIÓN A — CUERPO ══════════════════ */}
       <section className="space-y-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
           Cuerpo
         </p>
 
@@ -190,12 +196,12 @@ export default function ColorPickerCard() {
                 className={[
                   'flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs transition-all focus:outline-none',
                   isActive
-                    ? 'border-gold ring-2 ring-gold bg-gold/10 text-cream'
-                    : 'border-line text-stone-400 hover:border-gold/50 hover:text-cream',
+                    ? 'border-accent ring-2 ring-accent bg-accent/10 text-foreground'
+                    : 'border-line text-muted hover:border-accent/50 hover:text-foreground',
                 ].join(' ')}
               >
                 <span
-                  className="w-4 h-4 rounded-sm border border-white/20 inline-block shrink-0"
+                  className="w-4 h-4 rounded-sm border border-line-strong inline-block shrink-0"
                   style={{ backgroundColor: preset.pbr.color }}
                 />
                 {preset.label}
@@ -206,7 +212,7 @@ export default function ColorPickerCard() {
 
         {/* A2 — Color libre */}
         <div className="space-y-1.5">
-          <p className="text-[11px] font-medium uppercase tracking-[.12em] text-stone-500">Color personalizado</p>
+          <p className="text-[11px] font-medium uppercase tracking-[.12em] text-muted-soft">Color personalizado</p>
           <div className="flex items-center gap-3">
             {/* Hidden native color picker */}
             <input
@@ -224,14 +230,14 @@ export default function ColorPickerCard() {
               onOpenPicker={() => bodyPickerRef.current?.click()}
             />
             {bodyColor !== null && (
-              <span className="text-[11px] text-gold">● activo</span>
+              <span className="text-[11px] text-accent">● activo</span>
             )}
           </div>
         </div>
 
         {/* A3 — Paleta rápida */}
         <div className="space-y-1">
-          <p className="text-[11px] font-medium uppercase tracking-[.12em] text-stone-500">Colores rápidos</p>
+          <p className="text-[11px] font-medium uppercase tracking-[.12em] text-muted-soft">Colores rápidos</p>
           <div className="flex flex-wrap gap-1.5">
             {COMMERCIAL_QUICK_COLORS.map((c) => (
               <Swatch
@@ -251,7 +257,7 @@ export default function ColorPickerCard() {
         {/* A4 — Recientes */}
         {recentColors?.body && recentColors.body.length > 0 && (
           <div className="space-y-1">
-            <p className="text-[11px] font-medium uppercase tracking-[.12em] text-stone-500">Recientes</p>
+            <p className="text-[11px] font-medium uppercase tracking-[.12em] text-muted-soft">Recientes</p>
             <div className="flex flex-wrap gap-1.5">
               {recentColors.body.slice(0, 6).map((hex) => (
                 <Swatch
@@ -273,7 +279,7 @@ export default function ColorPickerCard() {
         <button
           type="button"
           onClick={() => setBodyPreset('algarrobo')}
-          className="flex items-center gap-1.5 text-[11px] text-stone-400 transition-colors hover:text-stone-200 focus:outline-none"
+          className="flex items-center gap-1.5 text-[11px] text-muted transition-colors hover:text-foreground/90 focus:outline-none"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           Restaurar Algarrobo
@@ -282,10 +288,10 @@ export default function ColorPickerCard() {
 
       <hr className="border-line my-4" />
 
-      {/* ══════════════════ SECCIÓN B — VIROLA ══════════════════ */}
+      {/* ══════════════════ SECCIÓN B — VIROLA / BANDA ══════════════════ */}
       <section className="space-y-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
-          Virola
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
+          {torpedo ? 'Banda metálica' : 'Virola'}
         </p>
 
         {/* B1 — Presets metálicos */}
@@ -301,12 +307,12 @@ export default function ColorPickerCard() {
                 className={[
                   'flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs transition-all focus:outline-none',
                   isActive
-                    ? 'border-gold ring-2 ring-gold bg-gold/10 text-cream'
-                    : 'border-line text-stone-400 hover:border-gold/50 hover:text-cream',
+                    ? 'border-accent ring-2 ring-accent bg-accent/10 text-foreground'
+                    : 'border-line text-muted hover:border-accent/50 hover:text-foreground',
                 ].join(' ')}
               >
                 <span
-                  className="w-4 h-4 rounded-sm border border-white/20 inline-block shrink-0"
+                  className="w-4 h-4 rounded-sm border border-line-strong inline-block shrink-0"
                   style={{ backgroundColor: preset.pbr.color }}
                 />
                 {preset.label}
@@ -317,7 +323,7 @@ export default function ColorPickerCard() {
 
         {/* B2 — Color libre */}
         <div className="space-y-1.5">
-          <p className="text-[11px] font-medium uppercase tracking-[.12em] text-stone-500">Color personalizado</p>
+          <p className="text-[11px] font-medium uppercase tracking-[.12em] text-muted-soft">Color personalizado</p>
           <div className="flex items-center gap-3">
             <input
               ref={virolaPickerRef}
@@ -334,14 +340,14 @@ export default function ColorPickerCard() {
               onOpenPicker={() => virolaPickerRef.current?.click()}
             />
             {virolaColor !== null && (
-              <span className="text-[11px] text-gold">● activo</span>
+              <span className="text-[11px] text-accent">● activo</span>
             )}
           </div>
         </div>
 
         {/* B3 — Paleta rápida */}
         <div className="space-y-1">
-          <p className="text-[11px] font-medium uppercase tracking-[.12em] text-stone-500">Colores rápidos</p>
+          <p className="text-[11px] font-medium uppercase tracking-[.12em] text-muted-soft">Colores rápidos</p>
           <div className="flex flex-wrap gap-1.5">
             {COMMERCIAL_QUICK_COLORS.map((c) => (
               <Swatch
@@ -361,7 +367,7 @@ export default function ColorPickerCard() {
         {/* B4 — Recientes */}
         {recentColors?.virola && recentColors.virola.length > 0 && (
           <div className="space-y-1">
-            <p className="text-[11px] font-medium uppercase tracking-[.12em] text-stone-500">Recientes</p>
+            <p className="text-[11px] font-medium uppercase tracking-[.12em] text-muted-soft">Recientes</p>
             <div className="flex flex-wrap gap-1.5">
               {recentColors.virola.slice(0, 6).map((hex) => (
                 <Swatch
@@ -383,7 +389,7 @@ export default function ColorPickerCard() {
         <button
           type="button"
           onClick={() => setMetalPreset('alpaca')}
-          className="flex items-center gap-1.5 text-[11px] text-stone-400 transition-colors hover:text-stone-200 focus:outline-none"
+          className="flex items-center gap-1.5 text-[11px] text-muted transition-colors hover:text-foreground/90 focus:outline-none"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           Restaurar Alpaca / Plata
@@ -391,19 +397,19 @@ export default function ColorPickerCard() {
 
         {/* B6 — Indicador grabado láser adaptativo (R4) */}
         <div
-          className="flex items-start gap-2 rounded-lg border border-line/60 bg-panel-soft px-3 py-2 mt-1"
+          className="flex items-start gap-2 rounded-lg border border-line/60 bg-surface-soft px-3 py-2 mt-1"
         >
           <span
-            className="mt-0.5 w-3 h-3 rounded-full shrink-0 border border-white/20"
+            className="mt-0.5 w-3 h-3 rounded-full shrink-0 border border-line-strong"
             style={{ backgroundColor: laserBurn.color }}
           />
           <div>
-            <p className="text-xs font-medium text-cream leading-tight">
+            <p className="text-xs font-medium text-foreground leading-tight">
               {laserBurn.mode === 'dark' ? '🔥 Quemado oscuro' : '✨ Destapado plateado'}
             </p>
-            <p className="mt-0.5 text-[11px] leading-snug text-stone-400">
+            <p className="mt-0.5 text-[11px] leading-snug text-muted">
               {laserBurn.mode === 'dark'
-                ? 'El láser quema la superficie dejando un tono oscuro sobre la virola.'
+                ? `El láser quema la superficie dejando un tono oscuro sobre ${torpedo ? 'la banda' : 'la virola'}.`
                 : 'El láser retira la capa de color, revelando el metal plateado subyacente.'}
             </p>
           </div>

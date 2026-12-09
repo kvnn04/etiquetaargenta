@@ -48,7 +48,7 @@ function Swatch({
       onClick={onClick}
       className={[
         'h-7 w-7 rounded-full border transition-all focus:outline-none',
-        active ? 'border-gold ring-2 ring-gold/60' : 'border-white/15 hover:border-white/40',
+        active ? 'border-accent ring-2 ring-accent/60' : 'border-line-strong hover:border-accent/40',
       ].join(' ')}
       style={{ backgroundColor: hex }}
     />
@@ -81,7 +81,7 @@ function CustomColor({
   return (
     <div className="flex items-center gap-2">
       <label
-        className="relative h-8 w-8 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-white/15"
+        className="relative h-8 w-8 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-line-strong"
         title="Elegir color libre"
         style={{ backgroundColor: value }}
       >
@@ -104,7 +104,7 @@ function CustomColor({
         onKeyDown={(e) => {
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
         }}
-        className="h-8 w-24 rounded-md border border-white/10 bg-black/30 px-2 font-mono text-xs text-stone-100 outline-none transition focus:border-gold/50 focus:ring-1 focus:ring-gold/40"
+        className="h-8 w-24 rounded-md border border-line bg-surface px-2 font-mono text-xs text-foreground outline-none transition focus:border-accent/50 focus:ring-1 focus:ring-accent/40"
       />
     </div>
   );
@@ -128,14 +128,14 @@ export default function MateBoxCard() {
   return (
     <div className="rounded-xl border border-line bg-panel p-4 space-y-4">
       <div className="flex items-center gap-2">
-        <Palette className="h-4 w-4 text-gold-soft" aria-hidden />
-        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+        <Palette className="h-4 w-4 text-accent" aria-hidden />
+        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-accent/80">
           Materiales
         </p>
       </div>
       <div>
-        <h2 className="text-base font-semibold text-cream">Color y acabado</h2>
-        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+        <h2 className="text-base font-semibold text-foreground">Color y acabado</h2>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
           Elegí el modo de aplicación, el color del cartón y el de la manija. El sticker conserva
           los colores del archivo.
         </p>
@@ -143,7 +143,7 @@ export default function MateBoxCard() {
 
       {/* ─────────────── MODO DE APLICACIÓN ─────────────── */}
       <section className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
           Modo de aplicación
         </p>
         <div className="grid grid-cols-2 gap-1.5">
@@ -158,8 +158,8 @@ export default function MateBoxCard() {
                 className={[
                   'flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-[11px] transition-all focus:outline-none',
                   on
-                    ? 'border-gold bg-gold/10 text-cream ring-2 ring-gold'
-                    : 'border-line text-stone-400 hover:border-gold/50 hover:text-cream',
+                    ? 'border-accent bg-accent/10 text-foreground ring-2 ring-accent'
+                    : 'border-line text-muted hover:border-accent/50 hover:text-foreground',
                 ].join(' ')}
               >
                 {option.id === 'laser' ? (
@@ -172,7 +172,7 @@ export default function MateBoxCard() {
             );
           })}
         </div>
-        <p className="text-[11px] leading-relaxed text-stone-500">
+        <p className="text-[11px] leading-relaxed text-muted-soft">
           {mateBoxModeDescription(matebox.mode)}
         </p>
       </section>
@@ -181,7 +181,7 @@ export default function MateBoxCard() {
 
       {/* ─────────────── COLOR DEL CARTÓN ─────────────── */}
       <section className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
           Color del cartón
         </p>
         <div className="flex flex-wrap gap-2">
@@ -201,12 +201,12 @@ export default function MateBoxCard() {
             label="Color del cartón"
             onChange={setMateBoxBoxColor}
           />
-          <span className="text-[11px] text-stone-500">{mateBoxColorName(boxHex)}</span>
+          <span className="text-[11px] text-muted-soft">{mateBoxColorName(boxHex)}</span>
           <button
             type="button"
             title="Volver al Kraft Natural"
             onClick={() => setMateBoxBoxColor(MATEBOX_BOX_COLORS[0]!.hex)}
-            className="ml-auto flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
+            className="ml-auto flex items-center gap-1 text-[11px] text-muted-soft transition hover:text-muted-strong focus:outline-none"
           >
             <RotateCcw className="h-3 w-3" />
             Reset
@@ -218,7 +218,7 @@ export default function MateBoxCard() {
 
       {/* ─────────────── COLOR DE LA MANIJA ─────────────── */}
       <section className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
           Color de la manija
         </p>
         <div className="flex flex-wrap gap-2">
@@ -238,12 +238,12 @@ export default function MateBoxCard() {
             label="Color de la manija"
             onChange={setMateBoxHandleColor}
           />
-          <span className="text-[11px] text-stone-500">{mateBoxHandleColorName(handleHex)}</span>
+          <span className="text-[11px] text-muted-soft">{mateBoxHandleColorName(handleHex)}</span>
           <button
             type="button"
             title="Volver al negro"
             onClick={() => setMateBoxHandleColor(MATEBOX_HANDLE_COLORS[0]!.hex)}
-            className="ml-auto flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
+            className="ml-auto flex items-center gap-1 text-[11px] text-muted-soft transition hover:text-muted-strong focus:outline-none"
           >
             <RotateCcw className="h-3 w-3" />
             Reset
@@ -256,11 +256,11 @@ export default function MateBoxCard() {
       {/* ─────────────── INTENSIDAD / OPACIDAD ─────────────── */}
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
-            <Flame className="h-3.5 w-3.5 text-gold" />
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
+            <Flame className="h-3.5 w-3.5 text-accent" />
             {mateBoxModeTitle(matebox.mode)}
           </p>
-          <span className="font-mono text-xs text-cream">{matebox.burnIntensity}%</span>
+          <span className="font-mono text-xs text-foreground">{matebox.burnIntensity}%</span>
         </div>
         <input
           type="range"
@@ -270,9 +270,9 @@ export default function MateBoxCard() {
           value={matebox.burnIntensity}
           aria-label={mateBoxModeTitle(matebox.mode)}
           onChange={(e) => setMateBoxBurn(Number(e.target.value))}
-          className="w-full accent-gold"
+          className="w-full accent-accent"
         />
-        <div className="flex justify-between text-[11px] text-stone-500">
+        <div className="flex justify-between text-[11px] text-muted-soft">
           <span>
             {MATEBOX_BURN_RANGE.min}% · {matebox.mode === 'sticker' ? 'suave' : 'apenas visible'}
           </span>
@@ -287,19 +287,19 @@ export default function MateBoxCard() {
       {/* ─────────────── POSICIÓN DEL DISEÑO ─────────────── */}
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
-            <Crosshair className="h-3.5 w-3.5 text-gold" />
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
+            <Crosshair className="h-3.5 w-3.5 text-accent" />
             Posición del diseño
           </p>
           <button
             type="button"
             onClick={() => setMateBoxPosition({ x: 0, y: 0 })}
-            className="flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
+            className="flex items-center gap-1 text-[11px] text-muted-soft transition hover:text-muted-strong focus:outline-none"
           >
             Centrar
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-2 text-[11px] text-stone-500">
+        <div className="grid grid-cols-2 gap-2 text-[11px] text-muted-soft">
           <label className="flex items-center gap-2">
             <span className="w-3">X</span>
             <input
@@ -310,9 +310,9 @@ export default function MateBoxCard() {
               value={matebox.posX}
               aria-label="Posición horizontal del diseño"
               onChange={(e) => setMateBoxPosition({ x: Number(e.target.value) })}
-              className="w-full accent-gold"
+              className="w-full accent-accent"
             />
-            <span className="w-8 text-right font-mono text-stone-300">{matebox.posX}</span>
+            <span className="w-8 text-right font-mono text-muted-strong">{matebox.posX}</span>
           </label>
           <label className="flex items-center gap-2">
             <span className="w-3">Y</span>
@@ -324,12 +324,12 @@ export default function MateBoxCard() {
               value={matebox.posY}
               aria-label="Posición vertical del diseño"
               onChange={(e) => setMateBoxPosition({ y: Number(e.target.value) })}
-              className="w-full accent-gold"
+              className="w-full accent-accent"
             />
-            <span className="w-8 text-right font-mono text-stone-300">{matebox.posY}</span>
+            <span className="w-8 text-right font-mono text-muted-strong">{matebox.posY}</span>
           </label>
         </div>
-        <p className="text-[11px] leading-relaxed text-stone-500">
+        <p className="text-[11px] leading-relaxed text-muted-soft">
           Mové el diseño con estos sliders X/Y. El área útil es de {spec?.printWidthMm ?? 134} ×{' '}
           {spec?.printHeightMm ?? 134} mm, con {spec?.printMarginMm ?? 8} mm de margen en los cuatro
           bordes.

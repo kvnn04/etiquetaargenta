@@ -19,7 +19,7 @@
 
 import { mateBoxDetailScale, mateBoxLayout, mateBoxVisualTopMm } from '@/lib/matebox';
 
-export const CATALOG_VERSION = 11;
+export const CATALOG_VERSION = 12;
 
 export type ProductFamily = 'mate' | 'thermo' | 'box' | 'board' | 'matebox';
 
@@ -64,6 +64,21 @@ export interface MateShape {
   /** mm del cuerpo ocultos bajo la virola para que nunca se vea una ranura. */
   sealOverlapMm: number;
   points: MateShapePoint[];
+}
+
+/**
+ * Producto de medidas FIJAS (Mate Torpedo): ignora los sliders globales de
+ * diámetro y se construye con las dimensiones del prototipo. `engraving…` fija
+ * los radios del cono de la BANDA metálica cónica que recibe el grabado
+ * principal como tira envolvente (radio del cono arriba y de la brida abajo).
+ */
+export interface MateFixedSpec {
+  extDiameterMm: number;
+  intDiameterMm: number;
+  totalHeightMm: number;
+  engravingInnerDiameterMm: number;
+  engravingOuterDiameterMm: number;
+  dimensionsLabel: string;
 }
 
 /** Variante de geometría procedural del termo/botella/mate térmico. */
@@ -250,6 +265,8 @@ export interface MateProduct extends CatalogProductBase {
   family: 'mate';
   category: 'mates';
   shape: MateShape;
+  /** Presente ⇒ el producto NO escala con D_ext/D_int (medidas del prototipo). */
+  fixed?: MateFixedSpec;
 }
 
 export interface ThermoProduct extends CatalogProductBase {
@@ -942,6 +959,64 @@ export const MATEBOX_21_SPEC: MateBoxSpec = {
   dimensionsLabel: '210 × 210 × 120 mm',
 };
 
+/* -------------------------------------------------------------------------- */
+/* Mate Torpedo (medidas FIJAS del prototipo)                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * El Mate Torpedo NO escala con D_ext/D_int: reproduce las proporciones de
+ * `Mate_torpedo.html` con escala 45 mm / 1.244 unidades (base Ø90 mm), boca
+ * interna 0.885 u (Ø64 mm) y altura total 1.21 − (−1.52) = 2.73 u (≈98.75 mm).
+ * Lleva una BANDA metálica cónica de 0.635 a 1.21 u: el grabado principal se
+ * proyecta sobre su pared exterior, entre el cono superior (Ø≈71.8 mm) y la
+ * brida inferior (Ø≈89.9 mm).
+ */
+export const TORPEDO_MM_PER_UNIT = 45 / 1.244;
+
+export const TORPEDO_FIXED: MateFixedSpec = {
+  extDiameterMm: 90,
+  intDiameterMm: 64,
+  totalHeightMm: (1.21 + 1.52) * TORPEDO_MM_PER_UNIT,
+  engravingInnerDiameterMm: 2 * 0.992 * TORPEDO_MM_PER_UNIT,
+  engravingOuterDiameterMm: 2 * 1.242 * TORPEDO_MM_PER_UNIT,
+  dimensionsLabel: 'Ø 90 × 64 mm · 98.8 mm de alto',
+};
+
+/**
+ * Silueta del catálogo (solo card/ficha): x normalizada al radio de la base
+ * (45 mm), y en mm desde el piso. La geometría real del Torpedo vive en
+ * `three/torpedo-builder` y usa las unidades exactas del prototipo.
+ */
+const TORPEDO_SHAPE: MateShape = {
+  totalHeightMm: TORPEDO_FIXED.totalHeightMm,
+  anchor: 'intDiameter',
+  sealOverlapMm: 0,
+  points: [
+    { x: 0, y: 0 },
+    { x: 0, y: 3.6 },
+    { x: 0.431, y: 8.3 },
+    { x: 0.603, y: 12.9 },
+    { x: 0.729, y: 17.6 },
+    { x: 0.827, y: 22.2 },
+    { x: 0.905, y: 26.9 },
+    { x: 0.966, y: 31.6 },
+    { x: 1.011, y: 36.2 },
+    { x: 1.042, y: 40.9 },
+    { x: 1.058, y: 45.5 },
+    { x: 1.061, y: 50.2 },
+    { x: 1.058, y: 54.8 },
+    { x: 1.053, y: 59.5 },
+    { x: 1.044, y: 64.2 },
+    { x: 1.032, y: 68.8 },
+    { x: 1.017, y: 73.5 },
+    /* Banda metálica cónica: brida Ø90 arriba del cuero y cono hasta la boca. */
+    { x: 1.0, y: 77.95 },
+    { x: 0.798, y: 96.8 },
+    { x: 0.767, y: TORPEDO_FIXED.totalHeightMm },
+    { x: 0.711, y: TORPEDO_FIXED.totalHeightMm },
+  ],
+};
+
 const RAW_CATALOG: MateCatalog = {
   catalogVersion: CATALOG_VERSION,
   products: [
@@ -962,6 +1037,16 @@ const RAW_CATALOG: MateCatalog = {
       family: 'mate',
       category: 'mates',
       shape: IMPERIAL_SHAPE,
+    },
+    {
+      id: 'torpedo',
+      label: 'Torpedo',
+      description: 'Cuerpo de cuero, banda metálica cónica y base en cruz',
+      pro: false,
+      family: 'mate',
+      category: 'mates',
+      shape: TORPEDO_SHAPE,
+      fixed: TORPEDO_FIXED,
     },
     {
       id: 'mate-recto-termico',
@@ -1079,6 +1164,23 @@ function isValidMateProduct(p: MateProduct): boolean {
   if (!Array.isArray(points) || points.length < 3) return false;
   if (!isPositiveNumber(totalHeightMm)) return false;
   if (typeof sealOverlapMm !== 'number' || sealOverlapMm < 0) return false;
+  if (p.fixed !== undefined) {
+    const f = p.fixed;
+    if (
+      !f ||
+      typeof f !== 'object' ||
+      !isPositiveNumber(f.extDiameterMm) ||
+      !isPositiveNumber(f.intDiameterMm) ||
+      !isPositiveNumber(f.totalHeightMm) ||
+      !isPositiveNumber(f.engravingInnerDiameterMm) ||
+      !isPositiveNumber(f.engravingOuterDiameterMm) ||
+      f.engravingOuterDiameterMm <= f.engravingInnerDiameterMm ||
+      typeof f.dimensionsLabel !== 'string' ||
+      f.dimensionsLabel.trim() === ''
+    ) {
+      return false;
+    }
+  }
   return points.every(
     (pt) =>
       typeof pt?.x === 'number' &&
@@ -1253,6 +1355,11 @@ export function isMateProduct(p: CatalogProduct): p is MateProduct {
   return p.family === 'mate';
 }
 
+/** Mate Torpedo: medidas fijas, independiente de D_ext/D_int. */
+export function isTorpedoProduct(p: CatalogProduct | MateProduct): p is MateProduct {
+  return p.family === 'mate' && p.id === TORPEDO_MODEL_ID && Boolean(p.fixed);
+}
+
 export function isThermoProduct(p: CatalogProduct): p is ThermoProduct {
   return p.family === 'thermo';
 }
@@ -1291,6 +1398,7 @@ export const SPORT_BOTTLE_MODEL_ID = 'botella-deportiva-500ml';
 export const RECTO_MATE_MODEL_ID = 'mate-recto-termico';
 export const ACERO_MATE_MODEL_ID = 'mate-acero-inoxidable';
 export const QUENCHER_MODEL_ID = 'vaso-quencher-40oz';
+export const TORPEDO_MODEL_ID = 'torpedo';
 export const BOX_MODEL_ID = 'caja-presentacion-matera';
 export const BOARD_MODEL_ID = 'tabla-asado';
 export const MATEBOX_MODEL_ID = 'caja-bolsa-mate-15x15x15';

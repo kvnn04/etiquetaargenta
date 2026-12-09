@@ -24,7 +24,13 @@ import {
   type LinkEditionState,
 } from '@/lib/links/states';
 import { ACTIVE_LINKS_LIMIT } from '@/lib/links/retention';
-import { encodeLinkTexture, encodeOriginalFromCanvas, LINK_TEXTURE_MAX_BYTES } from '@/lib/links/asset-encode';
+import {
+  encodeLinkTexture,
+  encodeLinkDesignTexture,
+  encodeOriginalFromCanvas,
+  LINK_DESIGN_TEXTURE_MAX_BYTES,
+  LINK_TEXTURE_MAX_BYTES,
+} from '@/lib/links/asset-encode';
 import { buildPublishVariant } from '@/lib/links/payload';
 import {
   LINK_TITLE_MAX,
@@ -39,7 +45,8 @@ import {
   type LinkDecision,
 } from '@/lib/links/responses';
 import { useEditorStore } from '@/lib/store/editor';
-import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, isTorpedoProduct, resolveProduct } from '@/lib/catalog';
+import { torpedoDimensions } from '@/lib/torpedo-geometry';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { boxAssetAspect } from '@/lib/compose-box-print';
 import { boardAssetAspect } from '@/lib/compose-board-print';
@@ -206,6 +213,14 @@ export default function LinkModal({
 
     /* Variantes desactivadas: se publica el diseño VIGENTE como única opción. */
     const activeProduct = resolveProduct(s.mateModel);
+    const fixedRing = isTorpedoProduct(activeProduct) ? activeProduct.fixed : null;
+    const activeTorpedo = isTorpedoProduct(activeProduct) ? activeProduct : null;
+    const torpedoBandHeightMm = activeTorpedo
+      ? (() => {
+          const dims = torpedoDimensions(activeTorpedo);
+          return dims.bandEngravingTopY - dims.bandEngravingBaseY;
+        })()
+      : 0;
     const variant = buildPublishVariant({
       scale: s.design.scale,
       rotation: s.design.rotation,
@@ -225,9 +240,12 @@ export default function LinkModal({
         hasDesignAsset: true,
         inkEnvelope: s.inkEnvelope,
         inkScanDegraded: s.inkScanDegraded,
-        baseSideMm: designAsset.baseSideMm,
-        extDiameterMm: s.extDiameter,
-        intDiameterMm: s.intDiameter,
+        baseSideMm:
+          designAsset.baseSideMm ||
+          fixedRing?.engravingOuterDiameterMm ||
+          s.extDiameter,
+        extDiameterMm: fixedRing?.engravingOuterDiameterMm ?? s.extDiameter,
+        intDiameterMm: fixedRing?.engravingInnerDiameterMm ?? s.intDiameter,
         scalePct: variant.scalePct,
         thermo: (() => {
           const p = resolveProduct(s.mateModel);
@@ -270,6 +288,7 @@ export default function LinkModal({
               }
             : null;
         })(),
+        torpedo: activeTorpedo ? { bandHeightMm: torpedoBandHeightMm } : null,
       });
       if (check?.status === 'overflow') {
         const ok = await onPublishConfirm(check, PUBLISH_CONFIRM_CTAS);
@@ -288,6 +307,78 @@ export default function LinkModal({
         return;
       }
 
+      /* Imperial: el enlace congela también las imágenes del CUERPO y de la
+       * BANDA (son de sesión). El visor las recompone con los mismos ajustes
+       * que el editor; sin imagen, el bloque queda afuera y la pieza sale lisa. */
+      let imperialDesigns:
+        | {
+            body?: { base64: string; mime: string; config: typeof s.imperialBody };
+            band?: { base64: string; mime: string; config: typeof s.imperialBand };
+          }
+        | undefined;
+      if (activeProduct.id === 'imperial') {
+        const bodyCanvas = s.imperialBodyAsset?.canvas ?? null;
+        const bandCanvas = s.imperialBandAsset?.canvas ?? null;
+        if (bodyCanvas || bandCanvas) {
+          imperialDesigns = {};
+          if (bodyCanvas) {
+            const encoded = await encodeLinkDesignTexture(bodyCanvas);
+            if (!encoded) {
+              setError(
+                `El diseño del cuerpo es demasiado denso (${LINK_DESIGN_TEXTURE_MAX_BYTES / 1024} KB max): simplificá la imagen.`,
+              );
+              return;
+            }
+            imperialDesigns.body = {
+              base64: encoded.base64,
+              mime: encoded.mime,
+              config: s.imperialBody,
+            };
+          }
+          if (bandCanvas) {
+            /* Banda: fondo negro opaco. El trazo claro se hunde; el negro y la
+             * transparencia quedan como metal liso en el compositor. */
+            const encoded = await encodeLinkDesignTexture(bandCanvas, undefined, 'black');
+            if (!encoded) {
+              setError(
+                `El diseño de la banda es demasiado denso (${LINK_DESIGN_TEXTURE_MAX_BYTES / 1024} KB max): simplificá la imagen.`,
+              );
+              return;
+            }
+            imperialDesigns.band = {
+              base64: encoded.base64,
+              mime: encoded.mime,
+              config: s.imperialBand,
+            };
+          }
+        }
+      }
+
+      let torpedoDesigns:
+        | {
+            body?: { base64: string; mime: string; config: typeof s.torpedoBody };
+          }
+        | undefined;
+      if (isTorpedoProduct(activeProduct)) {
+        const bodyCanvas = s.torpedoBodyAsset?.canvas ?? null;
+        if (bodyCanvas) {
+          const encoded = await encodeLinkDesignTexture(bodyCanvas);
+          if (!encoded) {
+            setError(
+              `El diseño del cuerpo es demasiado denso (${LINK_DESIGN_TEXTURE_MAX_BYTES / 1024} KB max): simplificá la imagen.`,
+            );
+            return;
+          }
+          torpedoDesigns = {
+            body: {
+              base64: encoded.base64,
+              mime: encoded.mime,
+              config: s.torpedoBody,
+            },
+          };
+        }
+      }
+
       /* Si el taller borra el nombre, el server decide el default con la
        * versión REAL (evita mandar un «· vN» calculado con datos viejos). */
       const titleForPublish = normalizeLinkTitle(linkTitle);
@@ -299,6 +390,8 @@ export default function LinkModal({
           projectId,
           ...(titleForPublish ? { title: titleForPublish } : {}),
           variants: [variant],
+          ...(imperialDesigns ? { imperialDesigns } : {}),
+          ...(torpedoDesigns ? { torpedoDesigns } : {}),
           design: {
             textureBase64: texture.base64,
             textureMime: texture.mime,
@@ -431,7 +524,7 @@ export default function LinkModal({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm outline-none"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm outline-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -442,15 +535,17 @@ export default function LinkModal({
       <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-panel p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-xl font-semibold text-cream">Compartir con tu cliente</h2>
-            <p className="mt-2 text-base leading-relaxed text-stone-200">
+            <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
+              Compartir con tu cliente
+            </h2>
+            <p className="mt-2 text-base leading-relaxed text-foreground/90">
               Cada publicación crea una versión nueva vigente 48 horas. Las versiones anteriores
               quedan intactas y una observación no renueva la vigencia.
             </p>
           </div>
           <button
             onClick={onClose}
-            className="rounded-md p-1 text-stone-500 hover:text-stone-200"
+            className="rounded-md p-1 text-muted-soft hover:text-foreground/90"
             aria-label="Cerrar"
           >
             <X className="size-4" />
@@ -460,7 +555,7 @@ export default function LinkModal({
         {error && (
           <p
             role="alert"
-            className="mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-base leading-relaxed text-rose-100"
+            className="mt-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-3 text-base leading-relaxed text-danger"
           >
             {error}
           </p>
@@ -469,18 +564,18 @@ export default function LinkModal({
         {result ? (
           /* ── §4: resultado — link corto + copiar + WhatsApp pre-armado ───── */
           <div className="mt-4 space-y-3">
-            <div className="flex items-center gap-2 text-base font-medium text-emerald-300">
+            <div className="flex items-center gap-2 text-base font-medium text-success">
               <Check className="size-4" />
               <span className="min-w-0 truncate">
                 Enlace listo · versión {result.version} · {result.title}
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <code className="flex-1 truncate rounded-lg border border-line bg-surface px-2.5 py-2 text-sm text-gold-soft">
+              <code className="flex-1 truncate rounded-lg border border-line bg-surface px-2.5 py-2 text-sm text-accent">
                 {result.url}
               </code>
               <Button variant="outline" size="sm" onClick={() => void handleCopy(result.url)}>
-                {copied ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
+                {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
                 {copied ? '¡Copiado!' : 'Copiar enlace'}
               </Button>
             </div>
@@ -490,14 +585,14 @@ export default function LinkModal({
                 Enviar por WhatsApp
               </Button>
             </a>
-            <p className="text-sm leading-relaxed text-stone-300">
+            <p className="text-sm leading-relaxed text-muted-strong">
               WhatsApp abre el selector de contactos: elegí a tu cliente. El número de tu Perfil
               queda como destino de la aprobación, no como destinatario de este envío.
             </p>
-            <div className="rounded-lg border border-line bg-surface px-3 py-2.5 text-sm leading-relaxed text-stone-200">
+            <div className="rounded-lg border border-line bg-surface px-3 py-2.5 text-sm leading-relaxed text-foreground/90">
               {result.message}
             </div>
-            <p className="text-sm leading-relaxed text-stone-300">
+            <p className="text-sm leading-relaxed text-muted-strong">
               Vigente 48 h · vence {formatEsDate(result.expiresAt)} (
               {linkTimeLeftLabel(Date.parse(result.expiresAt), Date.now())}).
             </p>
@@ -525,7 +620,7 @@ export default function LinkModal({
         ) : (
           /* ── draft + versiones ──────────────────────────────────────────── */
           <div className="mt-4 space-y-3">
-            <p className="rounded-lg border border-line bg-surface px-3 py-2.5 text-base leading-relaxed text-stone-300">
+            <p className="rounded-lg border border-line bg-surface px-3 py-2.5 text-base leading-relaxed text-muted-strong">
               {activeFamily === 'matebox'
                 ? 'Se publica el diseño actual con su escala, posición, modo y acabado.'
                 : activeFamily === 'board' || activeFamily === 'box'
@@ -535,8 +630,8 @@ export default function LinkModal({
             <div
               className={`flex items-center justify-between rounded-lg border px-3 py-2.5 text-base ${
                 activeLimitReached
-                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
-                  : 'border-line bg-surface text-stone-400'
+                  ? 'border-warning/40 bg-warning/10 text-warning'
+                  : 'border-line bg-surface text-muted'
               }`}
             >
               <span>Propuestas esperando respuesta</span>
@@ -545,20 +640,20 @@ export default function LinkModal({
               </span>
             </div>
             {activeLimitReached && (
-              <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-3 text-base leading-relaxed text-amber-100">
+              <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-3 text-base leading-relaxed text-warning">
                 Alcanzaste el máximo de {activeLimit} enlaces activos. Para publicar otro, esperá la
                 respuesta del cliente, eliminá un enlace o dejá que venza alguno.
               </p>
             )}
             {blocker && (
-              <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-3 text-base leading-relaxed text-amber-100">
+              <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-3 text-base leading-relaxed text-warning">
                 {blocker}
               </p>
             )}
             <div>
               <label
                 htmlFor="link-title"
-                className="text-sm font-semibold uppercase tracking-[.14em] text-stone-300"
+                className="text-sm font-semibold uppercase tracking-[.14em] text-muted-strong"
               >
                 Nombre de esta propuesta
               </label>
@@ -573,9 +668,9 @@ export default function LinkModal({
                   setLinkTitle(event.target.value);
                 }}
                 placeholder={defaultLinkTitle(projectTitle, 1)}
-                className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-base text-cream outline-none transition placeholder:text-stone-500 hover:border-white/20 focus:border-gold/60 focus:ring-2 focus:ring-gold/15 disabled:opacity-60"
+                className="mt-1.5 h-10 w-full rounded-lg border border-line bg-surface px-3 text-base text-foreground outline-none transition placeholder:text-muted-soft hover:border-line-strong focus:border-accent/60 focus:ring-2 focus:ring-accent/15 disabled:opacity-60"
               />
-              <p className="mt-1.5 text-sm leading-relaxed text-stone-400">
+              <p className="mt-1.5 text-sm leading-relaxed text-muted">
                 La vas a ver en «Mis enlaces» y en el mensaje de WhatsApp. Podés cambiarla
                 después, sin afectar a las otras versiones.
               </p>
@@ -592,12 +687,12 @@ export default function LinkModal({
             </Button>
 
             <div>
-              <h3 className="text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
+              <h3 className="text-sm font-semibold uppercase tracking-[.14em] text-muted-strong">
                 Versiones de este proyecto{versions ? ` (${versions.length})` : ''} · nueva primero
               </h3>
-              {versionsLoading && <p className="mt-2 text-base text-stone-300">Cargando versiones…</p>}
+              {versionsLoading && <p className="mt-2 text-base text-muted-strong">Cargando versiones…</p>}
               {versions && versions.length === 0 && (
-                <p className="mt-2 text-base text-stone-300">Todavía no publicaste enlaces.</p>
+                <p className="mt-2 text-base text-muted-strong">Todavía no publicaste enlaces.</p>
               )}
               {versions && versions.length > 0 && (
                 <ul className="mt-2 space-y-1.5">
@@ -634,35 +729,35 @@ export default function LinkModal({
                         className="rounded-lg border border-line bg-surface px-3 py-2.5 text-sm"
                       >
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-stone-400">#{v.version}</span>
+                          <span className="text-muted">#{v.version}</span>
                           <span
-                            className="max-w-[12rem] truncate font-semibold text-stone-200"
+                            className="max-w-[12rem] truncate font-semibold text-foreground/90"
                             title={v.title}
                           >
                             {v.title}
                           </span>
-                          <code className="text-gold-soft">/v/{v.linkId}</code>
+                          <code className="text-accent">/v/{v.linkId}</code>
                           <span
                             className={`ml-auto rounded-full border px-2 py-0.5 text-sm font-bold uppercase ${
                               state === 'rechazado'
-                                ? 'border-rose-500/40 text-rose-300'
+                                ? 'border-danger/40 text-danger'
                                 : state === 'aprobado'
-                                  ? 'border-gold/50 text-gold-soft'
+                                  ? 'border-accent/50 text-accent'
                                   : state === 'vigente'
-                                    ? 'border-emerald-500/40 text-emerald-400'
+                                    ? 'border-success/40 text-success'
                                     : state === 'por_vencer'
-                                      ? 'border-amber-500/40 text-amber-300'
-                                      : 'border-line text-stone-500'
+                                      ? 'border-warning/40 text-warning'
+                                      : 'border-line text-muted-soft'
                             }`}
                           >
                             {editionBadgeText(state, badgeVariant)}
                           </span>
                           {v.observation && (
-                            <span className="rounded-full border border-sky-500/40 px-2 py-0.5 text-sm font-bold uppercase text-sky-300">
+                            <span className="rounded-full border border-info/40 px-2 py-0.5 text-sm font-bold uppercase text-info">
                               CON OBSERVACIÓN
                             </span>
                           )}
-                          <span className="text-sm text-stone-300">
+                          <span className="text-sm text-muted-strong">
                             vence {formatEsDate(v.expiresAt)} (
                             {linkTimeLeftLabel(Date.parse(v.expiresAt), Date.now())})
                             {v.approvalsCount > 0 ? ` · ${v.approvalsCount} ✓` : ''}
@@ -670,7 +765,7 @@ export default function LinkModal({
                           <button
                             type="button"
                             onClick={() => navigator.clipboard?.writeText(url).catch(() => {})}
-                            className="text-stone-500 hover:text-stone-200"
+                            className="text-muted-soft hover:text-foreground/90"
                             aria-label={`Copiar enlace ${v.linkId}`}
                           >
                             <Copy className="size-3" />
@@ -683,8 +778,8 @@ export default function LinkModal({
                             disabled={deletingId !== null}
                             className={
                               confirmDeleteId === v.linkId
-                                ? 'text-rose-300'
-                                : 'text-stone-500 hover:text-rose-300'
+                                ? 'text-danger'
+                                : 'text-muted-soft hover:text-danger'
                             }
                             aria-label={`Eliminar enlace ${v.linkId}`}
                             title="Eliminar enlace"
@@ -693,22 +788,22 @@ export default function LinkModal({
                           </button>
                         </div>
                         {v.observation && (
-                          <details className="mt-1.5 rounded-md border border-white/10 bg-black/20 px-2 py-1.5">
-                            <summary className="cursor-pointer text-sm font-bold text-sky-300">
+                          <details className="mt-1.5 rounded-md border border-line bg-surface-soft px-2 py-1.5">
+                            <summary className="cursor-pointer text-sm font-bold text-info">
                               {v.decision === 'rejected'
                                 ? 'Motivo del rechazo'
                                 : 'Observación del cliente'}
                             </summary>
-                            <p className="mt-1 whitespace-pre-wrap break-words text-base leading-relaxed text-stone-200">
+                            <p className="mt-1 whitespace-pre-wrap break-words text-base leading-relaxed text-foreground/90">
                               {v.observation}
                             </p>
-                            <p className="mt-1 text-sm text-stone-300">
+                            <p className="mt-1 text-sm text-muted-strong">
                               {formatLinkDate(v.observedAt)} ·{' '}
                               {channelLabel(v.observationChannel)}
                               {observationEmailStatus ? ` · ${observationEmailStatus}` : ''}
                             </p>
                             {v.decision === 'rejected' && v.decisionChannel && (
-                              <p className="mt-0.5 text-sm text-stone-300">
+                              <p className="mt-0.5 text-sm text-muted-strong">
                                 Aviso de rechazo: {channelLabel(v.decisionChannel)}
                                 {decisionEmailStatus ? ` · ${decisionEmailStatus}` : ''}
                               </p>
@@ -716,21 +811,21 @@ export default function LinkModal({
                           </details>
                         )}
                         {v.decision && (
-                          <p className="mt-1 text-sm text-stone-300">
+                          <p className="mt-1 text-sm text-muted-strong">
                             Decisión: {v.decision === 'approved' ? 'aprobada' : 'rechazada'} ·{' '}
                             {formatLinkDate(v.decidedAt)}
                           </p>
                         )}
                         {confirmDeleteId === v.linkId && (
-                          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-2">
-                            <span className="text-base text-rose-100">
+                          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-danger/30 bg-danger/10 px-2.5 py-2">
+                            <span className="text-base text-danger">
                               ¿Eliminar /v/{v.linkId} y sus respuestas?
                             </span>
                             <button
                               type="button"
                               onClick={() => void handleDelete(v.linkId)}
                               disabled={deletingId === v.linkId}
-                              className="rounded-md border border-rose-400/40 px-2.5 py-1 text-sm font-bold text-rose-200 hover:bg-rose-500/20 disabled:opacity-60"
+                              className="rounded-md border border-danger/40 px-2.5 py-1 text-sm font-bold text-danger hover:bg-danger/20 disabled:opacity-60"
                             >
                               {deletingId === v.linkId ? 'Eliminando…' : 'Sí, eliminar'}
                             </button>
@@ -738,7 +833,7 @@ export default function LinkModal({
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
                               disabled={deletingId === v.linkId}
-                              className="px-2 py-1 text-sm text-stone-300 hover:text-stone-100 disabled:opacity-60"
+                              className="px-2 py-1 text-sm text-muted-strong hover:text-foreground disabled:opacity-60"
                             >
                               Cancelar
                             </button>
@@ -756,7 +851,7 @@ export default function LinkModal({
         <div className="mt-4 border-t border-line pt-3">
           <Link
             href="/enlaces"
-            className="inline-flex items-center gap-1.5 text-base font-semibold text-gold-soft hover:underline"
+            className="inline-flex items-center gap-1.5 text-base font-semibold text-accent hover:underline"
           >
             <Link2 className="size-3.5" />
             Ver todas mis propuestas

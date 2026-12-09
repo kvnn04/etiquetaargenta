@@ -104,23 +104,23 @@ export default function AppHeader({
         <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4">
           <Link
             href="/editor"
-            className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-panel-soft"
+            className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-panel-soft"
             aria-label="Ir al editor"
           >
             {logoThumbUrl ? (
               <img
                 src={logoThumbUrl}
                 alt=""
-                className="h-9 w-9 shrink-0 rounded-xl border border-gold/30 object-cover"
+                className="h-9 w-9 shrink-0 rounded-xl border border-accent/30 object-cover"
               />
             ) : (
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-white/5 text-sm font-bold text-gold-soft">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/30 bg-foreground/[.04] text-sm font-bold text-accent">
                 {initials}
               </span>
             )}
             <span className="min-w-0">
-              <span className="block truncate text-base font-semibold text-cream">{baseName}</span>
-              <span className="block text-sm uppercase tracking-[.18em] text-stone-400">
+              <span className="block truncate text-base font-semibold text-foreground">{baseName}</span>
+              <span className="block text-sm uppercase tracking-[.18em] text-muted">
                 MOCAP 3D
               </span>
             </span>
@@ -140,8 +140,8 @@ export default function AppHeader({
                   className={cn(
                     'inline-flex h-10 items-center gap-2 rounded-lg px-3.5 text-base font-medium transition-colors',
                     active
-                      ? 'bg-gold/[.12] text-gold-soft'
-                      : 'text-stone-400 hover:bg-white/[.05] hover:text-cream',
+                      ? 'bg-accent/[.12] text-accent'
+                      : 'text-muted hover:bg-foreground/[.04] hover:text-foreground',
                   )}
                 >
                   <Icon className="h-4 w-4" aria-hidden />
@@ -153,7 +153,7 @@ export default function AppHeader({
 
           <div className="ml-auto flex items-center gap-2 md:ml-0">
             {plan === 'free' && (
-              <span className="hidden rounded-full border border-gold/25 bg-gold/[.08] px-2.5 py-1 text-sm font-semibold text-gold-soft sm:inline">
+              <span className="hidden rounded-full border border-accent/25 bg-accent/[.08] px-2.5 py-1 text-sm font-semibold text-accent sm:inline">
                 Demo · {demoUsed ? '1 diseño usado' : '1 diseño gratis'}
               </span>
             )}
@@ -162,7 +162,7 @@ export default function AppHeader({
               <button
                 type="button"
                 onClick={onUnlockRequest}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#c9a26a] to-[#b88a4e] px-3.5 text-sm font-bold text-[#1a1208] shadow-lg shadow-amber-950/25 transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-panel-soft"
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-sm font-bold text-[#FFF9F5] shadow-sm shadow-primary/20 transition hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-panel-soft"
               >
                 <Sparkles className="h-4 w-4" aria-hidden />
                 <span className="hidden sm:inline">Pasar a PRO{priceText ? ` · ${priceText}` : ''}</span>
@@ -173,12 +173,12 @@ export default function AppHeader({
             {plan === 'pro_grace' && (
               <Link
                 href="/perfil#suscripcion"
-                className="hidden h-10 items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 text-sm font-semibold text-amber-200 transition hover:bg-amber-500/15 sm:inline-flex"
+                className="hidden h-10 items-center gap-1.5 rounded-lg border border-warning/35 bg-warning/10 px-3 text-sm font-semibold text-warning transition hover:bg-warning/15 sm:inline-flex"
               >
                 <AlertTriangle className="h-4 w-4" aria-hidden />
                 Actualizá tu pago
                 {graceDaysLeft != null && (
-                  <span className="text-amber-300/80">
+                  <span className="text-warning/80">
                     · {graceDaysLeft} {graceDaysLeft === 1 ? 'día' : 'días'}
                   </span>
                 )}
@@ -192,12 +192,12 @@ export default function AppHeader({
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 aria-label="Menú de cuenta"
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[.04] px-2.5 text-stone-300 transition hover:border-white/20 hover:bg-white/[.07] hover:text-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-panel-soft"
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line bg-foreground/[.03] px-2.5 text-muted-strong transition hover:border-line-strong hover:bg-foreground/[.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-panel-soft"
               >
                 {logoThumbUrl ? (
                   <img src={logoThumbUrl} alt="" className="h-6 w-6 rounded-md object-cover" />
                 ) : (
-                  <span className="flex h-6 w-6 items-center justify-center rounded-md bg-gold/15 text-sm font-bold text-gold-soft">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent/15 text-sm font-bold text-accent">
                     {initials}
                   </span>
                 )}
@@ -210,12 +210,12 @@ export default function AppHeader({
               {menuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-xl border border-line bg-panel shadow-2xl shadow-black/60"
+                  className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-xl border border-line bg-panel shadow-2xl shadow-black/50"
                 >
-                  <div className="border-b border-white/5 px-4 py-3">
-                    <p className="truncate text-base font-semibold text-cream">{baseName}</p>
+                  <div className="border-b border-line px-4 py-3">
+                    <p className="truncate text-base font-semibold text-foreground">{baseName}</p>
                     {plan && (
-                      <p className="mt-0.5 text-sm font-semibold uppercase tracking-wider text-gold-soft/80">
+                      <p className="mt-0.5 text-sm font-semibold uppercase tracking-wider text-accent/80">
                         {PLAN_LABEL[plan]}
                       </p>
                     )}
@@ -231,8 +231,8 @@ export default function AppHeader({
                         className={cn(
                           'flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-base transition-colors',
                           isActive(href)
-                            ? 'bg-gold/10 text-gold-soft'
-                            : 'text-stone-300 hover:bg-white/5 hover:text-cream',
+                            ? 'bg-accent/10 text-accent'
+                            : 'text-muted-strong hover:bg-foreground/[.04] hover:text-foreground',
                         )}
                       >
                         <Icon className="h-4 w-4" aria-hidden />
@@ -243,7 +243,7 @@ export default function AppHeader({
                       <Link
                         href="/perfil#suscripcion"
                         role="menuitem"
-                        className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-base text-stone-300 transition-colors hover:bg-white/5 hover:text-cream"
+                        className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-base text-muted-strong transition-colors hover:bg-foreground/[.04] hover:text-foreground"
                       >
                         <CreditCard className="h-4 w-4" aria-hidden />
                         Suscripción
@@ -251,12 +251,12 @@ export default function AppHeader({
                     )}
                   </div>
 
-                  <div className="border-t border-white/5 p-1.5">
+                  <div className="border-t border-line p-1.5">
                     <button
                       type="button"
                       role="menuitem"
                       onClick={handleLogout}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-base text-rose-300 transition-colors hover:bg-rose-500/10"
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-base text-danger transition-colors hover:bg-danger/10"
                     >
                       <LogOut className="h-4 w-4" aria-hidden />
                       Cerrar sesión
@@ -283,10 +283,10 @@ export default function AppHeader({
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'flex flex-col items-center gap-1 py-2.5 text-sm font-medium transition-colors',
-                  active ? 'text-gold-soft' : 'text-stone-500 hover:text-stone-300',
+                  active ? 'text-accent' : 'text-muted-soft hover:text-muted-strong',
                 )}
               >
-                <Icon className={cn('h-5 w-5', active && 'text-gold')} aria-hidden />
+                <Icon className={cn('h-5 w-5', active && 'text-accent')} aria-hidden />
                 {label}
               </Link>
             );

@@ -28,28 +28,28 @@ export default async function WithdrawalPage() {
   return (
     <article className="legal-prose">
       <header>
-        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-gold-soft">
+        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-accent">
           Derechos del consumidor
         </p>
-        <h1 className="mt-1 text-2xl font-bold text-cream sm:text-3xl">
+        <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           Botón de Arrepentimiento
         </h1>
-        <p className="mt-3 text-xs leading-relaxed text-stone-400">
+        <p className="mt-3 text-xs leading-relaxed text-muted">
           Si contrataste el Plan PRO y te arrepentiste, podés pedir la devolución del{' '}
-          <strong className="text-stone-200">100 %</strong> dentro de los{' '}
-          <strong className="text-stone-200">{LEGAL_WITHDRAWAL_DAYS} días corridos</strong> desde la
+          <strong className="text-foreground/90">100 %</strong> dentro de los{' '}
+          <strong className="text-foreground/90">{LEGAL_WITHDRAWAL_DAYS} días corridos</strong> desde la
           celebración del contrato o la entrega. Es un derecho legal: no tenés que justificar el
           motivo, no hace falta login y no perdés tus proyectos. Fuera de esa ventana no corresponde
           reembolso, pero podés cancelar la renovación en cualquier momento.
         </p>
       </header>
 
-      <section className="not-prose rounded-2xl border border-gold/30 bg-panel/70 p-4 sm:p-5">
-        <h2 className="text-base font-bold text-cream">Solicitar el arrepentimiento</h2>
-        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+      <section className="not-prose rounded-2xl border border-accent/30 bg-panel/70 p-4 sm:p-5">
+        <h2 className="text-base font-bold text-foreground">Solicitar el arrepentimiento</h2>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
           Completá tus datos. Recibís un código en pantalla y un acuse por email. La solicitud se
           registra aunque la fecha informada quede fuera de los 10 días. Si el pago real también
-          está fuera de la ventana, <strong className="text-stone-300">no corresponde reembolso</strong>:
+          está fuera de la ventana, <strong className="text-muted-strong">no corresponde reembolso</strong>:
           cancelamos la renovación y el acceso sigue hasta el fin del ciclo ya pago.
         </p>
         <div className="mt-4">

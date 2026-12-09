@@ -138,7 +138,7 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
         contactEmail={contactEmail || undefined}
         onReset={reset}
       >
-        <p className="rounded-lg border border-gold/30 bg-gold/10 px-3 py-2 text-gold-soft">
+        <p className="rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-accent">
           <MailCheck className="mr-1 inline h-3.5 w-3.5" aria-hidden />
           <strong>Todavía no cancelamos nada.</strong> Abrí el email que te enviamos y tocá
           &quot;Confirmar la baja&quot;. El enlace vence el <strong>{expiresLabel}</strong> y se puede
@@ -158,7 +158,7 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
             href={MERCADOPAGO_PORTAL_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-semibold text-gold-soft underline underline-offset-2"
+            className="font-semibold text-accent underline underline-offset-2"
           >
             Portal de Mercado Pago <ExternalLink className="inline h-3 w-3" aria-hidden />
           </a>
@@ -250,11 +250,11 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
           className={legalTextareaClass}
           placeholder="Contanos brevemente el motivo (opcional)"
         />
-        <p className="mt-1 text-right text-[11px] text-stone-500">{form.message.length}/2000</p>
+        <p className="mt-1 text-right text-[11px] text-muted-soft">{form.message.length}/2000</p>
       </Field>
 
       <div>
-        <label className="flex items-start gap-2.5 rounded-xl border border-line bg-black/20 px-3 py-3 text-xs leading-relaxed text-stone-300">
+        <label className="flex items-start gap-2.5 rounded-xl border border-line bg-surface-soft px-3 py-3 text-xs leading-relaxed text-muted-strong">
           <input
             type="checkbox"
             checked={confirmation}
@@ -270,7 +270,7 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
             }}
             aria-invalid={Boolean(fieldErrors.confirmation)}
             aria-describedby={fieldErrors.confirmation ? 'baja-confirmation-error' : undefined}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-[#b88a4e]"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
           />
           <span>
             Confirmo que quiero dar de baja el servicio y entiendo que la baja se ejecuta recién
@@ -278,7 +278,7 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
           </span>
         </label>
         {fieldErrors.confirmation && (
-          <p id="baja-confirmation-error" className="mt-1 text-[11px] text-red-300">
+          <p id="baja-confirmation-error" className="mt-1 text-[11px] text-danger">
             {fieldErrors.confirmation}
           </p>
         )}
@@ -291,7 +291,7 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserMinus className="h-4 w-4" />}
           {busy ? 'Registrando baja…' : 'Pedir baja del servicio'}
         </Button>
-        <p className="text-[11px] leading-relaxed text-stone-500">
+        <p className="text-[11px] leading-relaxed text-muted-soft">
           Sin registro ni login. La baja no se ejecuta en este paso.
         </p>
       </div>

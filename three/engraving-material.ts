@@ -19,7 +19,8 @@ import * as THREE from 'three';
  */
 export const ENGRAVING_BUMP_SCALE = 0.35;
 
-/** ε sobre la corona para no pelear Z con el metal (guías: +0.2 mm). */
+/** ε sobre la superficie grabable (corona plana o cono de la banda) para no
+ *  pelear Z con el metal (guías: +0.2 mm). */
 export const ENGRAVING_LIFT_MM = 0.02;
 
 /**

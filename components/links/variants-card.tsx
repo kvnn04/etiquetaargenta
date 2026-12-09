@@ -19,15 +19,15 @@ export default function VariantsCard() {
   return (
     <div className="rounded-xl border border-line bg-panel p-4">
       <div className="flex items-start gap-2">
-        <Info className="mt-0.5 size-3.5 shrink-0 text-stone-500" />
+        <Info className="mt-0.5 size-3.5 shrink-0 text-muted-soft" />
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
             Variantes del Enlace
           </h3>
-          <p className="mt-1 text-[11px] leading-relaxed text-stone-300">
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-strong">
             Solo se puede enviar un diseño por ahora.
           </p>
-          <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-soft">
             El enlace publica el diseño actual con su rotación, escala y espejo. Las opciones
             A/B/C quedaron desactivadas; los enlaces viejos que ya las tienen siguen abriéndose
             igual.

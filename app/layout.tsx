@@ -1,5 +1,19 @@
 import type { Metadata } from 'next';
+import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
+
+const sans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  variable: '--font-plus-jakarta',
+  display: 'swap',
+});
+
+const display = Fraunces({
+  subsets: ['latin'],
+  variable: '--font-fraunces',
+  display: 'swap',
+  axes: ['SOFT', 'WONK', 'opsz'],
+});
 
 export const metadata: Metadata = {
   title: 'Simulador 3D de Mates — MOCAP',
@@ -11,7 +25,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es">
+    <html lang="es" className={`${sans.variable} ${display.variable}`}>
       <body className="min-h-screen antialiased">{children}</body>
     </html>
   );

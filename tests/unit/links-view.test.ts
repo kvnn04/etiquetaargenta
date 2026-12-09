@@ -14,6 +14,11 @@ import { describe, expect, it } from 'vitest';
 import { buildPublicView } from '@/lib/links/view-shape';
 import { approvalCode, whatsappApprovalHref, whatsappApprovalText } from '@/lib/links/states';
 import { LINK_LABEL_MAX, LINK_SCHEMA_VERSION, type LinkPayload } from '@/lib/links/payload';
+import {
+  DEFAULT_IMPERIAL_BAND_DESIGN,
+  DEFAULT_IMPERIAL_BODY_DESIGN,
+} from '@/lib/imperial-design';
+import { DEFAULT_TORPEDO_BODY_DESIGN } from '@/lib/torpedo-design';
 
 /* ── Specs ejemplo freezer del payload v2 (idéntica a la que congela el POST) ── */
 function payloadFixture(overrides?: Partial<LinkPayload>): LinkPayload {
@@ -191,6 +196,223 @@ describe('buildPublicView — re-arbitra los contratos del payload (§6/QA1)', (
       } as unknown as Partial<LinkPayload>),
     );
     expect(view.variants.map((v) => v.id)).toEqual(['A']);
+  });
+});
+
+describe('Imperial en el link — cuerpo y banda congelados (retrocompatible)', () => {
+  function imperialPayload(overrides?: {
+    body?: unknown;
+    band?: unknown;
+    model?: string;
+  }): LinkPayload {
+    const base = payloadFixture();
+    return {
+      ...base,
+      mateConfig: {
+        ...base.mateConfig,
+        model: overrides?.model ?? 'imperial',
+        imperialBody:
+          overrides?.body === undefined
+            ? {
+                assetUrl: 'https://cdn.example.com/link-assets/3a8f9b/body-design.png',
+                config: { ...DEFAULT_IMPERIAL_BODY_DESIGN },
+              }
+            : (overrides.body as LinkPayload['mateConfig']['imperialBody']),
+        imperialBand:
+          overrides?.band === undefined
+            ? {
+                assetUrl: 'https://cdn.example.com/link-assets/3a8f9b/band-design.png',
+                config: { ...DEFAULT_IMPERIAL_BAND_DESIGN },
+              }
+            : (overrides.band as LinkPayload['mateConfig']['imperialBand']),
+      },
+    };
+  }
+
+  it('v2: URL + ajustes normalizados viajan a la vista del cliente', () => {
+    const view = buildPublicView(
+      imperialPayload({
+        body: {
+          assetUrl: 'https://cdn.example.com/body.png',
+          config: {
+            mode: 'mosaico',
+            blendPct: 99, // clamp 35
+            offsetXDeg: -999, // clamp −180
+            offsetYPct: 999, // clamp 60
+            scalePct: 175, // paso 5 ⇒ 175
+            rotationDeg: 45.7, // paso 1 ⇒ 46
+            mirror: true,
+            finish: 'claro',
+          },
+        },
+        band: {
+          assetUrl: 'https://cdn.example.com/band.png',
+          config: { mirror: true, repeat: 99, depth: 0.049, finish: 'relieve' },
+        },
+      }),
+    );
+
+    expect(view.mate.imperialBody).toEqual({
+      assetUrl: 'https://cdn.example.com/body.png',
+      config: {
+        mode: 'mosaico',
+        blendPct: 35,
+        offsetXDeg: -180,
+        offsetYPct: 60,
+        scalePct: 175,
+        rotationDeg: 46,
+        mirror: true,
+        finish: 'claro',
+      },
+    });
+    expect(view.mate.imperialBand).toEqual({
+      assetUrl: 'https://cdn.example.com/band.png',
+      config: { mirror: true, repeat: 8, depth: 0.045, finish: 'relieve' },
+    });
+  });
+
+  it('sin URL válida o con config basura ⇒ null / defaults (nunca lanza)', () => {
+    const sinUrl = buildPublicView(
+      imperialPayload({ body: { assetUrl: 'data:image/png;base64,AAAA' }, band: null }),
+    );
+    expect(sinUrl.mate.imperialBody).toBeNull();
+    expect(sinUrl.mate.imperialBand).toBeNull();
+
+    const basura = buildPublicView(
+      imperialPayload({
+        body: { assetUrl: 'https://cdn.example.com/body.png', config: 'roto' },
+        band: { assetUrl: 'https://cdn.example.com/band.png', config: null },
+      }),
+    );
+    expect(basura.mate.imperialBody?.config).toEqual(DEFAULT_IMPERIAL_BODY_DESIGN);
+    expect(basura.mate.imperialBand?.config).toEqual(DEFAULT_IMPERIAL_BAND_DESIGN);
+  });
+
+  it('payload previo (sin bloques) y modelo no Imperial ⇒ null (compat 1:1)', () => {
+    const anterior = buildPublicView(payloadFixture()); // sin imperialBody/Band
+    expect(anterior.mate.imperialBody).toBeNull();
+    expect(anterior.mate.imperialBand).toBeNull();
+
+    const camionero = buildPublicView(imperialPayload({ model: 'camionero' }));
+    expect(camionero.mate.imperialBody).toBeNull();
+    expect(camionero.mate.imperialBand).toBeNull();
+
+    const legacy = buildPublicView({
+      schemaVersion: 1,
+      mateModel: 'imperial',
+      textureDataUrl: 'data:image/png;base64,QUJD',
+    });
+    expect(legacy.mate.imperialBody).toBeNull();
+    expect(legacy.mate.imperialBand).toBeNull();
+  });
+});
+
+describe('Torpedo en el link — cuerpo congelado (retrocompatible)', () => {
+  function torpedoPayload(overrides?: {
+    body?: unknown;
+    model?: string;
+  }): LinkPayload {
+    const base = payloadFixture();
+    return {
+      ...base,
+      mateConfig: {
+        ...base.mateConfig,
+        model: overrides?.model ?? 'torpedo',
+        extDiameter: 135, // ignorado: el Torpedo usa su cota fija
+        intDiameter: 108,
+        torpedoBody:
+          overrides?.body === undefined
+            ? {
+                assetUrl: 'https://cdn.example.com/link-assets/3a8f9b/torpedo-body.png',
+                config: { ...DEFAULT_TORPEDO_BODY_DESIGN },
+              }
+            : (overrides.body as LinkPayload['mateConfig']['torpedoBody']),
+      },
+    };
+  }
+
+  it('v2: URL + ajustes normalizados viajan a la vista y mandan las cotas fijas', () => {
+    const view = buildPublicView(
+      torpedoPayload({
+        body: {
+          assetUrl: 'https://cdn.example.com/torpedo-body.png',
+          config: {
+            mode: 'mosaico',
+            blendPct: 99, // clamp 35
+            offsetXDeg: -999, // clamp −180
+            offsetYPct: 999, // clamp 60
+            scalePct: 175,
+            rotationDeg: 45.7, // paso 1 ⇒ 46
+            mirror: true,
+            finish: 'claro',
+          },
+        },
+      }),
+    );
+
+    expect(view.mate.modelId).toBe('torpedo');
+    expect(view.mate.extDiameter).toBe(90);
+    expect(view.mate.intDiameter).toBe(64);
+    expect(view.mate.torpedoBody).toEqual({
+      assetUrl: 'https://cdn.example.com/torpedo-body.png',
+      config: {
+        mode: 'mosaico',
+        blendPct: 35,
+        offsetXDeg: -180,
+        offsetYPct: 60,
+        scalePct: 175,
+        rotationDeg: 46,
+        mirror: true,
+        finish: 'claro',
+      },
+    });
+  });
+
+  it('sin URL válida o con config basura ⇒ null / defaults (nunca lanza)', () => {
+    const sinUrl = buildPublicView(
+      torpedoPayload({ body: { assetUrl: 'data:image/png;base64,AAAA' } }),
+    );
+    expect(sinUrl.mate.torpedoBody).toBeNull();
+
+    const basura = buildPublicView(
+      torpedoPayload({
+        body: { assetUrl: 'https://cdn.example.com/body.png', config: 'roto' },
+      }),
+    );
+    expect(basura.mate.torpedoBody?.config).toEqual(DEFAULT_TORPEDO_BODY_DESIGN);
+  });
+
+  it('payload previo o modelo ajeno ⇒ null (compat 1:1)', () => {
+    const anterior = buildPublicView(payloadFixture());
+    expect(anterior.mate.torpedoBody).toBeNull();
+
+    const imperial = buildPublicView(torpedoPayload({ model: 'imperial' }));
+    expect(imperial.mate.torpedoBody).toBeNull();
+
+    const legacy = buildPublicView({
+      schemaVersion: 1,
+      mateModel: 'torpedo',
+      textureDataUrl: 'data:image/png;base64,QUJD',
+    });
+    expect(legacy.mate.torpedoBody).toBeNull();
+  });
+
+  it('un bloque viejo de banda en el payload se ignora sin romper la vista', () => {
+    const base = torpedoPayload();
+    const withBand = {
+      ...base,
+      mateConfig: {
+        ...base.mateConfig,
+        torpedoBand: {
+          assetUrl: 'https://cdn.example.com/torpedo-band.png',
+          config: { mirror: true, repeat: 4, depth: 0.03, finish: 'relieve' },
+        },
+      },
+    } as unknown as LinkPayload;
+    const view = buildPublicView(withBand);
+    expect(view.mate.torpedoBody).not.toBeNull();
+    const raw = view.mate as unknown as Record<string, unknown>;
+    expect(raw.torpedoBand).toBeUndefined();
   });
 });
 

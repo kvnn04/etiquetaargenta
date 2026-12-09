@@ -178,6 +178,25 @@ describe('R1/R5 — captureFichaSnapshot: grilla congelada + margen canónico', 
     expect(hashFichaSnapshot(snap)).toBe(snap.hash);
   });
 
+  it('Torpedo: la ficha imprime sus cotas FIJAS aunque los sliders digan otra cosa', () => {
+    const snap = captureFichaSnapshot(
+      baseInput({
+        state: {
+          ...baseInput().state,
+          mateModel: 'torpedo',
+          extDiameter: 180,
+          intDiameter: 150,
+        },
+      }),
+    );
+    expect(snap.modeloEtiqueta).toBe('Mate Torpedo');
+    expect(snap.productId).toBe('torpedo');
+    expect(formatMmCard(snap.extDiameterMm)).toBe('90.0 mm');
+    expect(formatMmCard(snap.intDiameterMm)).toBe('64.0 mm');
+    expect(formatMmCard(snap.bandaMm)).toBe('13.0 mm');
+    expect(snap.virolaEtiqueta).toContain('Grabado en relieve');
+  });
+
   it('margen SEGURO ⇒ "Seguro" con estado verde', () => {
     const snap = captureFichaSnapshot(
       baseInput({ overflow: evaluateOverflow(ENVELOPE_SEGURO, 61.5, 47.5, 100) }),

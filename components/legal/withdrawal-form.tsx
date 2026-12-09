@@ -358,11 +358,11 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
           className={legalTextareaClass}
           placeholder="Contanos brevemente qué pasó (opcional)"
         />
-        <p className="mt-1 text-right text-[11px] text-stone-500">{form.message.length}/2000</p>
+        <p className="mt-1 text-right text-[11px] text-muted-soft">{form.message.length}/2000</p>
       </Field>
 
       <div>
-        <label className="flex items-start gap-2.5 rounded-xl border border-line bg-black/20 px-3 py-3 text-xs leading-relaxed text-stone-300">
+        <label className="flex items-start gap-2.5 rounded-xl border border-line bg-surface-soft px-3 py-3 text-xs leading-relaxed text-muted-strong">
           <input
             type="checkbox"
             checked={declaration}
@@ -378,7 +378,7 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
             }}
             aria-invalid={Boolean(fieldErrors.declaration)}
             aria-describedby={fieldErrors.declaration ? 'arr-declaration-error' : undefined}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-[#b88a4e]"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
           />
           <span>
             Declaro que esta solicitud se hace dentro de los <strong>10 días corridos</strong> desde
@@ -386,7 +386,7 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
           </span>
         </label>
         {fieldErrors.declaration && (
-          <p id="arr-declaration-error" className="mt-1 text-[11px] text-red-300">
+          <p id="arr-declaration-error" className="mt-1 text-[11px] text-danger">
             {fieldErrors.declaration}
           </p>
         )}
@@ -399,7 +399,7 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           {busy ? 'Registrando solicitud…' : 'Enviar solicitud de arrepentimiento'}
         </Button>
-        <p className="text-[11px] leading-relaxed text-stone-500">
+        <p className="text-[11px] leading-relaxed text-muted-soft">
           Sin registro ni login. Recibís un código y un acuse por email.
         </p>
       </div>

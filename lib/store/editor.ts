@@ -97,6 +97,20 @@ import {
   type MateBoxMode,
 } from '@/lib/matebox';
 import { normalizeRotation, DEFAULT_DESIGN_STATE, type DesignState, type DesignAsset } from '@/lib/design';
+import {
+  DEFAULT_IMPERIAL_BAND_DESIGN,
+  DEFAULT_IMPERIAL_BODY_DESIGN,
+  normalizeImperialBandDesign,
+  normalizeImperialBodyDesign,
+  type ImperialBandDesignConfig,
+  type ImperialBodyDesignConfig,
+  type ImperialDesignAsset,
+} from '@/lib/imperial-design';
+import {
+  DEFAULT_TORPEDO_BODY_DESIGN,
+  normalizeTorpedoBodyDesign,
+  type TorpedoBodyDesignConfig,
+} from '@/lib/torpedo-design';
 import { normalizeScale } from '@/lib/overflow';
 import type { InkEnvelope } from '@/lib/overflow';
 import {
@@ -146,6 +160,19 @@ export interface EditorStateSnapshot {
    */
   matebox: MateBoxConfig;
   /**
+   * Imperial: ajustes persistibles del diseño del CUERPO de cuero y de la
+   * BANDA metálica. Las imágenes son de sesión (ver `imperialBodyAsset` /
+   * `imperialBandAsset`); los ajustes viajan en projects.state.
+   */
+  imperialBody: ImperialBodyDesignConfig;
+  imperialBand: ImperialBandDesignConfig;
+  /**
+   * Torpedo: ajustes persistibles del cuerpo de cuero. La imagen es de sesión
+   * (`torpedoBodyAsset`); los ajustes viajan en projects.state. El Torpedo no
+   * lleva virola: todo el cuero usa este diseño.
+   */
+  torpedoBody: TorpedoBodyDesignConfig;
+  /**
    * pos 10A: borrador de Variantes del Enlace (A–C con included) — persiste
    * en projects.state (spec shareable-link §5: la configuración del link es
    * trabajo del editor, el payload fijo queda en la tabla `links`). El
@@ -165,6 +192,12 @@ export interface EditorStore extends EditorStateSnapshot {
   offlineDraft: boolean;
   /** pos 6: asset de diseño de la SESIÓN (nunca persistido; restore ⇒ null). */
   designAsset: DesignAsset | null;
+  /** Imperial: imagen de sesión del cuerpo de cuero (nunca persistida). */
+  imperialBodyAsset: ImperialDesignAsset | null;
+  /** Imperial: imagen de sesión de la banda metálica (nunca persistida). */
+  imperialBandAsset: ImperialDesignAsset | null;
+  /** Torpedo: imagen de sesión del cuerpo de cuero (nunca persistida). */
+  torpedoBodyAsset: ImperialDesignAsset | null;
   /**
    * pos 7: envolvente de tinta al 100 % (mm) — DERIVADA de sesión (la mide el
    * motor de desborde al cargar el asset). NO se persiste ni marca dirty
@@ -237,6 +270,18 @@ export interface EditorStore extends EditorStateSnapshot {
    * se persiste ni marca dirty: no cambia nada del estado contractual.
    */
   loadDesignAsset: (asset: DesignAsset | null) => void;
+  /** Imperial: ajustes del diseño del cuerpo (persisten; la imagen es de sesión). */
+  setImperialBodyDesign: (patch: Partial<ImperialBodyDesignConfig>) => void;
+  /** Imperial: ajustes del diseño de la banda (persisten; la imagen es de sesión). */
+  setImperialBandDesign: (patch: Partial<ImperialBandDesignConfig>) => void;
+  /** Imperial: carga/limpia la imagen de sesión del cuerpo (sin dirty). */
+  loadImperialBodyAsset: (asset: ImperialDesignAsset | null) => void;
+  /** Imperial: carga/limpia la imagen de sesión de la banda (sin dirty). */
+  loadImperialBandAsset: (asset: ImperialDesignAsset | null) => void;
+  /** Torpedo: ajustes del diseño del cuerpo (persisten; imagen de sesión). */
+  setTorpedoBodyDesign: (patch: Partial<TorpedoBodyDesignConfig>) => void;
+  /** Torpedo: carga/limpia la imagen de sesión del cuerpo (sin dirty). */
+  loadTorpedoBodyAsset: (asset: ImperialDesignAsset | null) => void;
   /** pos 7: publica la envolvente de tinta medida (derivado de sesión; sin dirty). */
   setInkEnvelope: (ink: InkEnvelope | null) => void;
   /** pos 7 (§6): publica el modo degradado del chequeo (envolvente conservador). */
@@ -269,12 +314,18 @@ export const useEditorStore = create<EditorStore>((set) => ({
   box: { ...DEFAULT_BOX_CONFIG },
   board: { ...DEFAULT_BOARD_CONFIG },
   matebox: { ...DEFAULT_MATEBOX_CONFIG },
+  imperialBody: { ...DEFAULT_IMPERIAL_BODY_DESIGN },
+  imperialBand: { ...DEFAULT_IMPERIAL_BAND_DESIGN },
+  torpedoBody: { ...DEFAULT_TORPEDO_BODY_DESIGN },
   linkDraft: [],
   projectId: null,
   dirty: false,
   lastSavedAt: null,
   offlineDraft: false,
   designAsset: null,
+  imperialBodyAsset: null,
+  imperialBandAsset: null,
+  torpedoBodyAsset: null,
   inkEnvelope: null,
   inkScanDegraded: false,
 
@@ -293,6 +344,9 @@ export const useEditorStore = create<EditorStore>((set) => ({
       box: normalizeBoxConfig((s as { box?: unknown }).box),
       board: normalizeBoardConfig((s as { board?: unknown }).board),
       matebox: normalizeMateBoxConfig((s as { matebox?: unknown }).matebox),
+      imperialBody: normalizeImperialBodyDesign((s as { imperialBody?: unknown }).imperialBody),
+      imperialBand: normalizeImperialBandDesign((s as { imperialBand?: unknown }).imperialBand),
+      torpedoBody: normalizeTorpedoBodyDesign((s as { torpedoBody?: unknown }).torpedoBody),
       // pos 10A: el draft de variantes llegó normalizado desde el jsonb.
       linkDraft: s.linkDraft ?? [],
       projectId,
@@ -301,6 +355,11 @@ export const useEditorStore = create<EditorStore>((set) => ({
       // pos 6: el archivo del diseño es de sesión — al restaurar NO revivimos
       // la imagen (la rotación sí persiste; el asset se re-carga a mano).
       designAsset: null,
+      // Imperial: los ajustes persisten; las imágenes son de sesión.
+      imperialBodyAsset: null,
+      imperialBandAsset: null,
+      // Torpedo: mismo contrato de sesión.
+      torpedoBodyAsset: null,
       // pos 7 (R8): el estado de margen NO se persiste — se recalcula al abrir.
       inkEnvelope: null,
       inkScanDegraded: false,
@@ -538,6 +597,31 @@ export const useEditorStore = create<EditorStore>((set) => ({
   // por payload igual; esto evita autosaves con payload idéntico).
   loadDesignAsset: (asset) => set((prev) => ({ ...prev, designAsset: asset })),
 
+  // Imperial: los ajustes SÍ persisten (dirty); las imágenes no.
+  setImperialBodyDesign: (patch) =>
+    set((prev) => ({
+      ...prev,
+      imperialBody: normalizeImperialBodyDesign({ ...prev.imperialBody, ...patch }),
+      dirty: true,
+    })),
+  setImperialBandDesign: (patch) =>
+    set((prev) => ({
+      ...prev,
+      imperialBand: normalizeImperialBandDesign({ ...prev.imperialBand, ...patch }),
+      dirty: true,
+    })),
+  loadImperialBodyAsset: (asset) => set((prev) => ({ ...prev, imperialBodyAsset: asset })),
+  loadImperialBandAsset: (asset) => set((prev) => ({ ...prev, imperialBandAsset: asset })),
+
+  // Torpedo: los ajustes SÍ persisten (dirty); las imágenes no.
+  setTorpedoBodyDesign: (patch) =>
+    set((prev) => ({
+      ...prev,
+      torpedoBody: normalizeTorpedoBodyDesign({ ...prev.torpedoBody, ...patch }),
+      dirty: true,
+    })),
+  loadTorpedoBodyAsset: (asset) => set((prev) => ({ ...prev, torpedoBodyAsset: asset })),
+
   // pos 7: la envolvente es derivada de sesión — jamás persistida (R8 §5),
   // por eso tampoco marca dirty: el autosave no ve un cambio contractual.
   setInkEnvelope: (ink) => set((prev) => ({ ...prev, inkEnvelope: ink })),
@@ -571,6 +655,9 @@ export function snapshotOf(store: EditorStore): EditorStateSnapshot {
     box: { ...store.box },
     board: { ...store.board },
     matebox: { ...store.matebox },
+    imperialBody: { ...store.imperialBody },
+    imperialBand: { ...store.imperialBand },
+    torpedoBody: { ...store.torpedoBody },
     linkDraft: store.linkDraft.map((r) => ({ ...r })),
   };
 }

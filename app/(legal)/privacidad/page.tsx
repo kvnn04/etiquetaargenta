@@ -32,10 +32,12 @@ export default async function PrivacyPage() {
   return (
     <article className="legal-prose">
       <header>
-        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-gold-soft">Legal</p>
-        <h1 className="mt-1 text-2xl font-bold text-cream sm:text-3xl">Política de Privacidad</h1>
+        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-accent">Legal</p>
+        <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          Política de Privacidad
+        </h1>
         <LegalMeta document="privacy" />
-        <p className="mt-4 text-xs leading-relaxed text-stone-400">
+        <p className="mt-4 text-xs leading-relaxed text-muted">
           Esta política explica cómo {LEGAL_ENTITY.name} trata los datos personales del taller y de
           las personas que reciben sus propuestas. Se rige por la Ley 25.326 de Protección de Datos
           Personales y por la Ley 24.240 de Defensa del Consumidor.
@@ -205,10 +207,10 @@ export default async function PrivacyPage() {
 
       <div
         id="formulario-derechos"
-        className="not-prose my-6 rounded-2xl border border-gold/25 bg-panel/70 p-4 sm:p-5"
+        className="not-prose my-6 rounded-2xl border border-accent/25 bg-panel/70 p-4 sm:p-5"
       >
-        <h2 className="text-base font-bold text-cream">Ejercer un derecho de datos</h2>
-        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+        <h2 className="text-base font-bold text-foreground">Ejercer un derecho de datos</h2>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
           Completá el formulario y recibí un código <span className="font-mono">PRIV-…</span> en
           pantalla. No hace falta contar el motivo de tu baja ni datos de tarjeta.
         </p>

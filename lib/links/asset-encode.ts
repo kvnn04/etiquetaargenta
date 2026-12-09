@@ -18,6 +18,9 @@
 /** Cota R3 EXACTA del enlace (igual al chequeo del route en POST /api/links). */
 export const LINK_TEXTURE_MAX_BYTES = 300 * 1024;
 
+/** Cota de las imágenes fuente Imperial (cuerpo/banda) congeladas en el link. */
+export const LINK_DESIGN_TEXTURE_MAX_BYTES = 300 * 1024;
+
 /** Tope del bucket `designs` (migración 0004) — la referencia del ORIGINAL. */
 export const LINK_ORIGINAL_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -90,4 +93,64 @@ export async function encodeOriginalFromCanvas(
   const encoded = dataUrlToEncoded(source.toDataURL('image/png'), source.width, source.height);
   if (!encoded || encoded.bytes > maxBytes) return null;
   return encoded;
+}
+
+/**
+ * Imagen FUENTE del diseño Imperial (cuerpo/banda) preservando su aspecto.
+ * El editor la rasteriza a ≤2048 del lado largo; acá baja a la escalera del
+ * enlace (1024/768/512) y prueba PNG (trazo vectorial nítido) y, si el peso
+ * excede, JPEG (fotos). El compositor del visor recibe este raster con el
+ * fondo semántico de la pieza: blanco en el cuerpo, negro en la banda (el negro
+ * es metal liso; el trazo claro se hunde).
+ */
+export async function encodeLinkDesignTexture(
+  canvas: HTMLCanvasElement,
+  maxBytes: number = LINK_DESIGN_TEXTURE_MAX_BYTES,
+  background: 'white' | 'black' = 'white',
+): Promise<EncodedLinkAsset | null> {
+  const longSide = Math.max(canvas.width || 1, canvas.height || 1);
+  let lastSide = Number.POSITIVE_INFINITY;
+  for (const cap of [1024, 768, 512]) {
+    /* Nunca agranda: una fuente chica se prueba tal cual y, si excede el
+     * peso, recién ahí baja a los escalones menores. */
+    const side = Math.min(cap, longSide);
+    if (side >= lastSide) continue;
+    lastSide = side;
+    const target = scaledDesignCanvas(canvas, side, background);
+    const png = dataUrlToEncoded(target.toDataURL('image/png'), target.width, target.height);
+    if (png && png.bytes <= maxBytes) return png;
+    /* Fondo opaco: JPEG es seguro y baja el peso de las fotos. */
+    const jpeg = dataUrlToEncoded(
+      target.toDataURL('image/jpeg', 0.92),
+      target.width,
+      target.height,
+    );
+    if (jpeg && jpeg.bytes <= maxBytes) return jpeg;
+  }
+  return null;
+}
+
+/** Clona el canvas al lado largo indicado SIN deformar el aspecto. */
+function scaledDesignCanvas(
+  source: HTMLCanvasElement,
+  longSide: number,
+  background: 'white' | 'black',
+): HTMLCanvasElement {
+  const srcW = Math.max(1, source.width || longSide);
+  const srcH = Math.max(1, source.height || longSide);
+  const scale = Math.min(1, longSide / Math.max(srcW, srcH));
+  const width = Math.max(1, Math.round(srcW * scale));
+  const height = Math.max(1, Math.round(srcH * scale));
+  const target = document.createElement('canvas');
+  target.width = width;
+  target.height = height;
+  const ctx = target.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = background === 'black' ? '#000000' : '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, width, height);
+  }
+  return target;
 }

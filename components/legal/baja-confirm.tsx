@@ -108,37 +108,37 @@ export default function BajaConfirm({
   if (result) {
     const periodEnd = formatMs(result.periodEndMs);
     return (
-      <div role="status" aria-live="polite" className="rounded-2xl border border-emerald-500/35 bg-emerald-950/20 p-5">
-        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] text-emerald-300">
+      <div role="status" aria-live="polite" className="rounded-2xl border border-success/35 bg-success/20 p-5">
+        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] text-success">
           <Check className="h-4 w-4" aria-hidden />
           {result.manual ? 'Baja en proceso' : 'Baja confirmada'}
         </p>
-        <code className="mt-3 block rounded-lg border border-emerald-500/25 bg-black/30 px-3 py-2 font-mono text-sm text-cream">
+        <code className="mt-3 block rounded-lg border border-success/25 bg-surface px-3 py-2 font-mono text-sm text-foreground">
           {result.code}
         </code>
-        <p className="mt-3 text-sm leading-relaxed text-stone-200">{result.message}</p>
+        <p className="mt-3 text-sm leading-relaxed text-foreground/90">{result.message}</p>
         {periodEnd && !result.manual && (
-          <p className="mt-2 text-xs leading-relaxed text-stone-400">
-            Tu acceso PRO sigue hasta el <strong className="text-stone-200">{periodEnd}</strong>.
+          <p className="mt-2 text-xs leading-relaxed text-muted">
+            Tu acceso PRO sigue hasta el <strong className="text-foreground/90">{periodEnd}</strong>.
             Después vuelven los límites del Plan demo, conservando proyectos, diseños y enlaces.
           </p>
         )}
         {/* El caso manual ya viene explicado con precisión en `result.message`
             (reembolso procesado, rechazado o en curso). No se agrega un texto
             genérico que podría contradecirlo. */}
-        <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
+        <p className="mt-4 text-[11px] leading-relaxed text-muted-soft">
           Guardá este código. Si necesitás revertir la baja, escribinos dentro de los 30 días.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
             href="/editor"
-            className="inline-flex min-h-9 items-center rounded-lg border border-white/15 px-3 text-xs font-semibold text-stone-200 hover:border-gold/40 hover:text-gold-soft"
+            className="inline-flex min-h-9 items-center rounded-lg border border-line-strong px-3 text-xs font-semibold text-foreground/90 hover:border-accent/40 hover:text-accent"
           >
             Volver al simulador
           </Link>
           <Link
             href={LEGAL_LINKS.privacy}
-            className="inline-flex min-h-9 items-center rounded-lg border border-white/15 px-3 text-xs font-semibold text-stone-200 hover:border-gold/40 hover:text-gold-soft"
+            className="inline-flex min-h-9 items-center rounded-lg border border-line-strong px-3 text-xs font-semibold text-foreground/90 hover:border-accent/40 hover:text-accent"
           >
             Política de Privacidad
           </Link>
@@ -150,12 +150,12 @@ export default function BajaConfirm({
   if (confirmed) {
     return (
       <div role="status" className="rounded-2xl border border-line bg-panel p-5">
-        <p className="text-sm font-semibold text-cream">Esta solicitud ya estaba confirmada</p>
-        <p className="mt-2 text-xs leading-relaxed text-stone-400">
-          Código <span className="font-mono text-stone-200">{code}</span>. Si querés consultar el
+        <p className="text-sm font-semibold text-foreground">Esta solicitud ya estaba confirmada</p>
+        <p className="mt-2 text-xs leading-relaxed text-muted">
+          Código <span className="font-mono text-foreground/90">{code}</span>. Si querés consultar el
           estado o revertir la baja, escribinos desde el canal publicado.
         </p>
-        <Link href={LEGAL_LINKS.cancellation} className="mt-4 inline-block text-xs font-semibold text-gold-soft underline underline-offset-4">
+        <Link href={LEGAL_LINKS.cancellation} className="mt-4 inline-block text-xs font-semibold text-accent underline underline-offset-4">
           Ir al Botón de Baja
         </Link>
       </div>
@@ -164,16 +164,16 @@ export default function BajaConfirm({
 
   if (expired) {
     return (
-      <div role="status" className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-5">
-        <p className="flex items-center gap-2 text-sm font-semibold text-amber-200">
+      <div role="status" className="rounded-2xl border border-warning/35 bg-warning/10 p-5">
+        <p className="flex items-center gap-2 text-sm font-semibold text-warning">
           <ShieldAlert className="h-4 w-4" aria-hidden /> El enlace de confirmación venció
         </p>
-        <p className="mt-2 text-xs leading-relaxed text-amber-100/90">
+        <p className="mt-2 text-xs leading-relaxed text-warning/90">
           Por seguridad, el enlace de la solicitud <span className="font-mono">{code}</span> dura 24
           horas. No se canceló nada. Pedí uno nuevo desde el Botón de Baja con el mismo email: se
           conserva el código.
         </p>
-        <Link href={LEGAL_LINKS.cancellation} className="mt-4 inline-block text-xs font-semibold text-gold-soft underline underline-offset-4">
+        <Link href={LEGAL_LINKS.cancellation} className="mt-4 inline-block text-xs font-semibold text-accent underline underline-offset-4">
           Generar un enlace nuevo
         </Link>
       </div>
@@ -182,27 +182,29 @@ export default function BajaConfirm({
 
   return (
     <div className="rounded-2xl border border-line bg-panel p-5">
-      <p className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-soft">
+      <p className="text-[11px] font-bold uppercase tracking-[.22em] text-accent">
         Confirmación de baja
       </p>
-      <h1 className="mt-1 text-xl font-bold text-cream">Confirmá la baja del servicio</h1>
-      <p className="mt-2 text-xs leading-relaxed text-stone-400">
-        Solicitud <span className="font-mono text-stone-200">{code}</span> para{' '}
-        <span className="font-semibold text-stone-200">{emailMasked}</span>.
+      <h1 className="mt-1 font-display text-xl font-bold tracking-tight text-foreground">
+        Confirmá la baja del servicio
+      </h1>
+      <p className="mt-2 text-xs leading-relaxed text-muted">
+        Solicitud <span className="font-mono text-foreground/90">{code}</span> para{' '}
+        <span className="font-semibold text-foreground/90">{emailMasked}</span>.
         {expiresLabel && (
           <>
             {' '}
-            El enlace vence el <span className="text-stone-200">{expiresLabel}</span>.
+            El enlace vence el <span className="text-foreground/90">{expiresLabel}</span>.
           </>
         )}
       </p>
 
-      <div className="mt-4 rounded-xl border border-gold/25 bg-gold/5 px-3.5 py-3 text-xs leading-relaxed text-stone-300">
+      <div className="mt-4 rounded-xl border border-accent/25 bg-accent/5 px-3.5 py-3 text-xs leading-relaxed text-muted-strong">
         <p>
           Al confirmar, cancelamos el débito automático en Mercado Pago. <strong>Tu acceso sigue
           hasta el fin del ciclo ya pago</strong> y no se generan cobros posteriores.
         </p>
-        <p className="mt-2 text-stone-500">
+        <p className="mt-2 text-muted-soft">
           Si no pediste esta baja, cerrá esta página: no se cancela nada.
         </p>
       </div>
@@ -222,7 +224,7 @@ export default function BajaConfirm({
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserMinus className="h-4 w-4" />}
         {busy ? 'Confirmando baja…' : 'Confirmar baja del servicio'}
       </Button>
-      <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
+      <p className="mt-3 text-[11px] leading-relaxed text-muted-soft">
         Un solo uso. No pedimos tarjeta ni contraseña. Si el email no coincide con la cuenta, no
         cancelamos nada y te contactamos.
       </p>

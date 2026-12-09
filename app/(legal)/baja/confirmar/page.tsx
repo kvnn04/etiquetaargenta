@@ -31,15 +31,15 @@ export default async function BajaConfirmPage({
     return (
       <article className="legal-prose">
         <header>
-          <p className="text-[11px] font-bold uppercase tracking-[.24em] text-gold-soft">
+          <p className="text-[11px] font-bold uppercase tracking-[.24em] text-accent">
             Confirmación de baja
           </p>
-          <h1 className="mt-1 text-2xl font-bold text-cream sm:text-3xl">
+          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             El enlace no es válido
           </h1>
         </header>
 
-        <div className="not-prose rounded-2xl border border-amber-500/35 bg-amber-500/10 p-5 text-xs leading-relaxed text-amber-100/90">
+        <div className="not-prose rounded-2xl border border-warning/35 bg-warning/10 p-5 text-xs leading-relaxed text-warning/90">
           <p>
             El enlace de confirmación no existe, ya se usó o venció. <strong>No se canceló nada.</strong>{' '}
             Podés pedir uno nuevo desde el Botón de Baja con el mismo email: el código se conserva.

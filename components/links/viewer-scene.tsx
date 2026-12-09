@@ -31,9 +31,15 @@ import {
   isBoxProduct,
   isMateBoxProduct,
   isThermoProduct,
+  isTorpedoProduct,
 } from '@/lib/catalog';
 import { adaptiveLaserBurn, resolveBodyPbr, resolveVirolaPbr } from '@/lib/color';
 import { composeEngravingCanvas, composeEngravingHeightCanvas } from '@/lib/compose-engraving';
+import {
+  composeTorpedoBandReliefMaps,
+  TORPEDO_BAND_RELIEF_H,
+  TORPEDO_BAND_RELIEF_W,
+} from '@/lib/torpedo-band-engraving';
 import { normalizeThermoConfig, clampThermoRotation } from '@/lib/thermo';
 import { normalizeBoardConfig } from '@/lib/board';
 import { normalizeMateBoxConfig } from '@/lib/matebox';
@@ -44,6 +50,7 @@ import BoxProductView from '@/components/box/box-product';
 import BoardProductView from '@/components/board/board-product';
 import MateBoxProductView from '@/components/matebox/matebox-product';
 import ImperialProductView from '@/components/imperial/imperial-product';
+import TorpedoProductView from '@/components/torpedo/torpedo-product';
 import { BOX_CAMERA_OFFSET_MM, boxFramingMm } from '@/three/box-builder';
 import { BOARD_CAMERA_OFFSET_MM, boardFramingMm } from '@/three/board-builder';
 import { MATEBOX_CAMERA_OFFSET_MM, mateboxFramingMm } from '@/three/matebox-builder';
@@ -78,6 +85,14 @@ import {
 import { StudioEnvironment } from '@/three/studio-environment';
 import { woodGrainTexture } from '@/three/wood-grain';
 import { createEngravingMaterial, ENGRAVING_LIFT_MM } from '@/three/engraving-material';
+import {
+  createTorpedoBandReliefMaterial,
+  setTorpedoDesignAnisotropy,
+} from '@/three/torpedo-design-material';
+import {
+  buildTorpedoBandEngravingGeometry,
+  torpedoDimensions,
+} from '@/three/torpedo-builder';
 
 /** Mismo encuadre del editor (QA: la variante se presenta igual que en el estudio). */
 const FIELD_OF_VIEW_DEG = CAMERA_FOV_DEG;
@@ -253,7 +268,15 @@ function ViewerVirola({ view }: { view: PublicLinkView }) {
 /* congelado en el payload del link (sin store ni sesión).                    */
 /* -------------------------------------------------------------------------- */
 
-function ViewerImperial({ view }: { view: PublicLinkView }) {
+function ViewerImperial({
+  view,
+  bodyCanvas,
+  bandCanvas,
+}: {
+  view: PublicLinkView;
+  bodyCanvas: HTMLCanvasElement | null;
+  bandCanvas: HTMLCanvasElement | null;
+}) {
   const product = useMemo(() => resolveMateModel(view.mate.modelId), [view.mate.modelId]);
   const bodyPbr = useMemo(
     () => resolveBodyPbr(view.mate.cupMaterial, view.mate.cupColor),
@@ -262,6 +285,24 @@ function ViewerImperial({ view }: { view: PublicLinkView }) {
   const metalPbr = useMemo(
     () => resolveVirolaPbr(view.mate.metal, view.mate.virolaColor),
     [view.mate.metal, view.mate.virolaColor],
+  );
+
+  /* Identidad estable por canvas+bloque: evita recomponer las texturas en
+   * cada render del visor (giro/crossfade) — el material nuevo solo nace si
+   * cambia el payload o termina de cargar la imagen. */
+  const bodyDesign = useMemo(
+    () =>
+      bodyCanvas && view.mate.imperialBody
+        ? { canvas: bodyCanvas, config: view.mate.imperialBody.config }
+        : null,
+    [bodyCanvas, view.mate.imperialBody],
+  );
+  const bandDesign = useMemo(
+    () =>
+      bandCanvas && view.mate.imperialBand
+        ? { canvas: bandCanvas, config: view.mate.imperialBand.config }
+        : null,
+    [bandCanvas, view.mate.imperialBand],
   );
 
   return (
@@ -275,6 +316,52 @@ function ViewerImperial({ view }: { view: PublicLinkView }) {
       metalColor={metalPbr.color}
       metalRoughness={metalPbr.roughness}
       metalMetalness={metalPbr.metalness}
+      bodyDesign={bodyDesign}
+      bandDesign={bandDesign}
+    />
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Torpedo del visor: cuerpo de cuero, gourd, banda metálica cónica y base con  */
+/* las cotas FIJAS del prototipo y el PBR congelado en el payload.              */
+/* -------------------------------------------------------------------------- */
+
+function ViewerTorpedo({
+  view,
+  bodyCanvas,
+}: {
+  view: PublicLinkView;
+  bodyCanvas: HTMLCanvasElement | null;
+}) {
+  const product = useMemo(() => resolveMateModel(view.mate.modelId), [view.mate.modelId]);
+  const bodyPbr = useMemo(
+    () => resolveBodyPbr(view.mate.cupMaterial, view.mate.cupColor),
+    [view.mate.cupMaterial, view.mate.cupColor],
+  );
+  const metalPbr = useMemo(
+    () => resolveVirolaPbr(view.mate.metal, view.mate.virolaColor),
+    [view.mate.metal, view.mate.virolaColor],
+  );
+
+  const bodyDesign = useMemo(
+    () =>
+      bodyCanvas && view.mate.torpedoBody
+        ? { canvas: bodyCanvas, config: view.mate.torpedoBody.config }
+        : null,
+    [bodyCanvas, view.mate.torpedoBody],
+  );
+
+  return (
+    <TorpedoProductView
+      product={product}
+      bodyColor={bodyPbr.color}
+      bodyRoughness={bodyPbr.roughness}
+      bodyMetalness={bodyPbr.metalness}
+      metalColor={metalPbr.color}
+      metalRoughness={metalPbr.roughness}
+      metalMetalness={metalPbr.metalness}
+      bodyDesign={bodyDesign}
     />
   );
 }
@@ -287,112 +374,232 @@ function ViewerImperial({ view }: { view: PublicLinkView }) {
 function ViewerEngraving({ view, layers }: { view: PublicLinkView; layers: ViewerEngravingLayer[] }) {
   const { extDiameter, intDiameter, virolaColor, modelId } = view.mate;
   const product = useMemo(() => resolveMateModel(modelId), [modelId]);
-  const topY = product.shape.totalHeightMm + product.shape.sealOverlapMm;
+  /* Torpedo: banda metálica cónica FIJA (cono Ø≈71.8 → brida Ø≈89.9),
+   * independiente de los sliders congelados en el payload. */
+  const fixed = product.fixed;
+  const torpedoDims = useMemo(
+    () => (fixed ? torpedoDimensions(product) : null),
+    [fixed, product],
+  );
+  const ringIntDiameter = fixed?.engravingInnerDiameterMm ?? intDiameter;
+  const ringExtDiameter = fixed?.engravingOuterDiameterMm ?? extDiameter;
+  const topY = fixed
+    ? fixed.totalHeightMm
+    : product.shape.totalHeightMm + product.shape.sealOverlapMm;
 
   const geometry = useMemo(
     () =>
-      cached(
-        `virolaTop:${intDiameter}:${extDiameter}`,
-        () => buildVirolaTopGeometry(intDiameter, extDiameter),
-        virolaCache,
-      ),
-    [intDiameter, extDiameter],
+      torpedoDims
+        ? buildTorpedoBandEngravingGeometry(torpedoDims, ENGRAVING_LIFT_MM)
+        : cached(
+            `virolaTop:${ringIntDiameter}:${ringExtDiameter}`,
+            () => buildVirolaTopGeometry(ringIntDiameter, ringExtDiameter),
+            virolaCache,
+          ),
+    [torpedoDims, ringIntDiameter, ringExtDiameter],
   );
 
+  /* El grabado del Torpedo va sobre la banda metálica como RELIEVE
+   * (altura/normal + AO/rugosidad) y conserva el color real del metal. La
+   * virola sigue con el quemado adaptativo por luminancia del acabado. */
   const burn = useMemo(() => adaptiveLaserBurn(virolaColor), [virolaColor]);
+  const metalPbr = useMemo(
+    () => resolveVirolaPbr(view.mate.metal, virolaColor),
+    [view.mate.metal, virolaColor],
+  );
 
-  const { canvas, heightCanvas, texture, heightTexture, offscreen } = useMemo(() => {
+  const {
+    canvas,
+    heightCanvas,
+    normalCanvas,
+    texture,
+    heightTexture,
+    normalTexture,
+    offscreen,
+  } = useMemo(() => {
+    /* Torpedo: tira panorámica de la banda con el relieve a 2048×512
+     * (altura R + rugosidad G); el resto conserva el canvas polar cuadrado. */
+    const width = fixed ? TORPEDO_BAND_RELIEF_W : ENGRAVING_CANVAS_PX;
+    const height = fixed ? TORPEDO_BAND_RELIEF_H : ENGRAVING_CANVAS_PX;
     const c = document.createElement('canvas');
-    c.width = ENGRAVING_CANVAS_PX;
-    c.height = ENGRAVING_CANVAS_PX;
+    c.width = width;
+    c.height = height;
     const h = document.createElement('canvas');
-    h.width = ENGRAVING_CANVAS_PX;
-    h.height = ENGRAVING_CANVAS_PX;
+    h.width = width;
+    h.height = height;
+    const n = document.createElement('canvas');
+    n.width = fixed ? width : 1;
+    n.height = fixed ? height : 1;
     const o = document.createElement('canvas');
-    o.width = ENGRAVING_CANVAS_PX;
-    o.height = ENGRAVING_CANVAS_PX;
+    o.width = width;
+    o.height = height;
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = fixed ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
     const heightTex = new THREE.CanvasTexture(h);
     heightTex.colorSpace = THREE.NoColorSpace;
-    return { canvas: c, heightCanvas: h, texture: tex, heightTexture: heightTex, offscreen: o };
-  }, []);
+    heightTex.wrapS = fixed ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    heightTex.wrapT = THREE.ClampToEdgeWrapping;
+    const normalTex = new THREE.CanvasTexture(n);
+    normalTex.colorSpace = THREE.NoColorSpace;
+    normalTex.wrapS = fixed ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    normalTex.wrapT = THREE.ClampToEdgeWrapping;
+    return {
+      canvas: c,
+      heightCanvas: h,
+      normalCanvas: n,
+      texture: tex,
+      heightTexture: heightTex,
+      normalTexture: normalTex,
+      offscreen: o,
+    };
+  }, [fixed]);
 
   const gl = useThree((s) => s.gl);
   useEffect(() => {
     const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
     texture.anisotropy = maxAnisotropy;
     heightTexture.anisotropy = maxAnisotropy;
+    normalTexture.anisotropy = maxAnisotropy;
     texture.needsUpdate = true;
     heightTexture.needsUpdate = true;
-  }, [texture, heightTexture, gl]);
+    normalTexture.needsUpdate = true;
+  }, [texture, heightTexture, normalTexture, gl]);
 
   /* Capa 1 (nueva) abajo; capas que SALDEN encima con su alpha — crossfade
    * de textura sin tocar malla, materiales ni cámara (QA3). */
   useEffect(() => {
     const [main, ...fading] = layers;
+
+    /* Mismo compositor que el editor y la Ficha HD: en el Torpedo la banda
+     * recibe solo altura/normal (relieve); en el resto, la máscara anular. */
+    const paint = (
+      colorTarget: HTMLCanvasElement,
+      heightTarget: HTMLCanvasElement | null,
+      normalTarget: HTMLCanvasElement | null,
+      layer: ViewerEngravingLayer,
+    ) => {
+      if (fixed && torpedoDims) {
+        if (!heightTarget || !normalTarget) return;
+        composeTorpedoBandReliefMaps(
+          { height: heightTarget, normal: normalTarget },
+          layer.asset,
+          layer.variant?.rotationDeg ?? 0,
+          layer.variant?.mirror ?? false,
+          layer.variant?.scalePct ?? 100,
+          torpedoDims.bandEngravingCircumferenceMm,
+          torpedoDims.bandEngravingSlantMm,
+        );
+      } else {
+        composeEngravingCanvas(
+          colorTarget,
+          layer.asset,
+          layer.variant?.rotationDeg ?? 0,
+          layer.variant?.mirror ?? false,
+          layer.variant?.scalePct ?? 100,
+          burn,
+          ringIntDiameter / 2,
+          ringExtDiameter / 2,
+        );
+      }
+    };
+
     if (!main) {
       const ctx = canvas.getContext('2d');
       ctx?.clearRect(0, 0, canvas.width, canvas.height);
     } else {
-      composeEngravingCanvas(
+      paint(
         canvas,
-        main.asset,
-        main.variant?.rotationDeg ?? 0,
-        main.variant?.mirror ?? false,
-        main.variant?.scalePct ?? 100,
-        burn,
-        intDiameter / 2,
-        extDiameter / 2,
+        fixed ? heightCanvas : null,
+        fixed ? normalCanvas : null,
+        main,
       );
       if (fading.length > 0) {
         const ctx = canvas.getContext('2d');
-        for (const fade of fading) {
-          composeEngravingCanvas(
-            offscreen,
-            fade.asset,
-            fade.variant?.rotationDeg ?? 0,
-            fade.variant?.mirror ?? false,
-            fade.variant?.scalePct ?? 100,
-            burn,
-            intDiameter / 2,
-            extDiameter / 2,
-          );
-          if (!ctx) continue;
-          ctx.globalAlpha = Math.max(0, Math.min(1, fade.alpha));
-          ctx.drawImage(offscreen, 0, 0);
-          ctx.globalAlpha = 1;
+        if (fixed) {
+          /* El relieve tiene DOS mapas (normal + altura con AO/rugosidad):
+           * el crossfade también los mezcla para que la luz acompañe al metal
+           * durante la transición. */
+          const offHeight = document.createElement('canvas');
+          offHeight.width = canvas.width;
+          offHeight.height = canvas.height;
+          const offNormal = document.createElement('canvas');
+          offNormal.width = canvas.width;
+          offNormal.height = canvas.height;
+          const hctx = heightCanvas.getContext('2d');
+          const nctx = normalCanvas.getContext('2d');
+          for (const fade of fading) {
+            paint(offscreen, offHeight, offNormal, fade);
+            const alpha = Math.max(0, Math.min(1, fade.alpha));
+            if (hctx) {
+              hctx.globalAlpha = alpha;
+              hctx.drawImage(offHeight, 0, 0);
+              hctx.globalAlpha = 1;
+            }
+            if (nctx) {
+              nctx.globalAlpha = alpha;
+              nctx.drawImage(offNormal, 0, 0);
+              nctx.globalAlpha = 1;
+            }
+          }
+        } else {
+          for (const fade of fading) {
+            paint(offscreen, null, null, fade);
+            if (!ctx) continue;
+            ctx.globalAlpha = Math.max(0, Math.min(1, fade.alpha));
+            ctx.drawImage(offscreen, 0, 0);
+            ctx.globalAlpha = 1;
+          }
         }
       }
     }
-    // El relieve se deriva del canvas final (incluye el crossfade).
-    composeEngravingHeightCanvas(heightCanvas, canvas);
+    // La virola deriva el relieve del canvas final (incluye el crossfade).
+    if (!fixed) composeEngravingHeightCanvas(heightCanvas, canvas);
     texture.needsUpdate = true;
     heightTexture.needsUpdate = true;
+    normalTexture.needsUpdate = true;
   }, [
     canvas,
     heightCanvas,
+    normalCanvas,
     texture,
     heightTexture,
+    normalTexture,
     offscreen,
     layers,
     burn,
-    intDiameter,
-    extDiameter,
+    fixed,
+    torpedoDims,
+    ringIntDiameter,
+    ringExtDiameter,
   ]);
 
   const material = useMemo(
-    () => createEngravingMaterial(texture, heightTexture, burn.opacity),
-    [texture, heightTexture],
+    () =>
+      fixed
+        ? createTorpedoBandReliefMaterial(metalPbr, normalTexture, heightTexture)
+        : createEngravingMaterial(texture, heightTexture, burn.opacity),
+    [fixed, metalPbr, texture, heightTexture, normalTexture, burn.opacity],
   );
 
-  if (!layers[0]?.asset || !layers[0]?.variant) return null; // sin asset: corona lisa
+  useEffect(() => {
+    if (!fixed) material.opacity = burn.opacity;
+  }, [material, fixed, burn.opacity]);
+
+  /* Nitidez del relieve en ángulos rasantes (misma anisotropía máxima). */
+  useEffect(() => {
+    setTorpedoDesignAnisotropy(material, gl.capabilities.getMaxAnisotropy());
+  }, [material, gl]);
+
+  if (!layers[0]?.asset || !layers[0]?.variant) return null; // sin asset: banda lisa
 
   return (
     <mesh
       geometry={geometry}
       material={material}
-      position={[0, topY + ENGRAVING_LIFT_MM, 0]}
+      /* Torpedo: el cono ya está en su cota de mundo y el lift es radial. */
+      position={fixed ? [0, 0, 0] : [0, topY + ENGRAVING_LIFT_MM, 0]}
       renderOrder={1}
     />
   );
@@ -450,11 +657,24 @@ export interface ViewerSceneProps {
   /** Capa ACTIVA del grabado + la que se desvanece (null ⇒ estable). */
   layer: ViewerEngravingLayer;
   fadeLayer: ViewerEngravingLayer | null;
+  /** Imperial: fuentes congeladas del cuerpo y la banda (null ⇒ lisos). */
+  imperialBodyCanvas?: HTMLCanvasElement | null;
+  imperialBandCanvas?: HTMLCanvasElement | null;
+  /** Torpedo: fuente congelada del cuerpo de cuero. */
+  torpedoBodyCanvas?: HTMLCanvasElement | null;
   /** Pausa instantánea en OrbitControls 'start' (hint "Arrastrá…" sale acá). */
   onUserInteracted?: () => void;
 }
 
-export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }: ViewerSceneProps) {
+export default function ViewerScene({
+  view,
+  layer,
+  fadeLayer,
+  imperialBodyCanvas = null,
+  imperialBandCanvas = null,
+  torpedoBodyCanvas = null,
+  onUserInteracted,
+}: ViewerSceneProps) {
   const groupRef = useRef<THREE.Group | null>(null);
   /* Pausa/reanudación por gesto (§4: "pausable por el dedo"): se frena con el
    * dedo apoyado y el ritmo REANUDA al soltar — la órbita jamás se resetea. */
@@ -467,6 +687,7 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
   const box = isBoxProduct(catalogProduct) ? catalogProduct : null;
   const board = isBoardProduct(catalogProduct) ? catalogProduct : null;
   const matebox = isMateBoxProduct(catalogProduct) ? catalogProduct : null;
+  const torpedo = isTorpedoProduct(catalogProduct) ? catalogProduct : null;
   const mateProduct = useMemo(
     () => (thermo || box || board || matebox ? null : resolveMateModel(view.mate.modelId)),
     [thermo, box, board, matebox, view.mate.modelId],
@@ -525,7 +746,11 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
       view.mate.intDiameter,
       view.mate.extDiameter,
     );
-    return { sphereRadiusMm: f.sphereRadiusMm, targetY: CAMERA_TARGET_Y_MM };
+    /* Torpedo: centro visual = mitad de su alto fijo (no el centro genérico). */
+    const targetY = mateProduct?.fixed
+      ? mateProduct.fixed.totalHeightMm / 2
+      : CAMERA_TARGET_Y_MM;
+    return { sphereRadiusMm: f.sphereRadiusMm, targetY };
   }, [board, box, thermo, matebox, mateProduct, view.mate.intDiameter, view.mate.extDiameter]);
 
   const orbitTarget = useMemo(
@@ -561,7 +786,7 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
       gl={{ antialias: true, alpha: false }}
       style={{ position: 'absolute', inset: 0 }}
     >
-      <color attach="background" args={['#0b0b0d']} />
+      <color attach="background" args={['#1C1A19']} />
       <StudioEnvironment />
       <hemisphereLight intensity={0.55} groundColor="#14100c" color="#fff4e0" />
       <directionalLight position={[200, 260, 220]} intensity={1.15} color="#ffe9c4" />
@@ -680,8 +905,14 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
           />
         ) : (
           <>
-            {mateProduct?.id === 'imperial' ? (
-              <ViewerImperial view={view} />
+            {torpedo ? (
+              <ViewerTorpedo view={view} bodyCanvas={torpedoBodyCanvas} />
+            ) : mateProduct?.id === 'imperial' ? (
+              <ViewerImperial
+                view={view}
+                bodyCanvas={imperialBodyCanvas}
+                bandCanvas={imperialBandCanvas}
+              />
             ) : (
               <>
                 <ViewerBody view={view} />
@@ -697,7 +928,7 @@ export default function ViewerScene({ view, layer, fadeLayer, onUserInteracted }
           una línea de horizonte detrás del producto. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
         <circleGeometry args={[1200, 64]} />
-        <meshBasicMaterial color="#0b0b0d" toneMapped={false} />
+        <meshBasicMaterial color="#1C1A19" toneMapped={false} />
       </mesh>
 
       {/* La tabla y la caja bolsa no giran solas: el visor queda quieto para

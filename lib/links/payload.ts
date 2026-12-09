@@ -52,6 +52,8 @@ import {
   normalizeMateBoxScaleFor,
   type MateBoxMode,
 } from '@/lib/matebox';
+import type { ImperialBandDesignConfig, ImperialBodyDesignConfig } from '@/lib/imperial-design';
+import type { TorpedoBodyDesignConfig } from '@/lib/torpedo-design';
 
 export type LinkProductFamily = 'mate' | 'thermo' | 'box' | 'board' | 'matebox';
 
@@ -85,6 +87,28 @@ export interface LinkMateBoxConfigBlock {
   posX: number;
   posY: number;
   burnIntensity: number;
+}
+
+/**
+ * Imperial: diseño congelado del CUERPO de cuero. La imagen fuente se sube al
+ * bucket público y el visor la recompone con los MISMOS ajustes que el editor.
+ * Ausente/null en payloads previos y en el resto de las familias.
+ */
+export interface LinkImperialBodyDesignBlock {
+  assetUrl: string;
+  config: ImperialBodyDesignConfig;
+}
+
+/** Imperial: diseño congelado de la BANDA metálica (misma semántica). */
+export interface LinkImperialBandDesignBlock {
+  assetUrl: string;
+  config: ImperialBandDesignConfig;
+}
+
+/** Torpedo: diseño congelado del CUERPO de cuero (misma semántica). */
+export interface LinkTorpedoBodyDesignBlock {
+  assetUrl: string;
+  config: TorpedoBodyDesignConfig;
 }
 
 /** Id canónico de variante (R4: 'A' | 'B' | 'C'). */
@@ -153,6 +177,12 @@ export interface LinkMateConfigBlock {
   board?: LinkBoardConfigBlock | null;
   /** Estado propio de la Caja Bolsa Mate (null/ausente en otras familias). */
   matebox?: LinkMateBoxConfigBlock | null;
+  /** Imperial: diseño del cuerpo de cuero (null/ausente en otras familias). */
+  imperialBody?: LinkImperialBodyDesignBlock | null;
+  /** Imperial: diseño de la banda metálica (null/ausente en otras familias). */
+  imperialBand?: LinkImperialBandDesignBlock | null;
+  /** Torpedo: diseño del cuerpo de cuero (null/ausente en otras familias). */
+  torpedoBody?: LinkTorpedoBodyDesignBlock | null;
 }
 
 /** Variante SERIALIZADA (R4): fracción y módulo 360. */

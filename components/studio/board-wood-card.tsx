@@ -28,20 +28,20 @@ export default function BoardWoodCard() {
   return (
     <div className="rounded-xl border border-line bg-panel p-4 space-y-4">
       <div className="flex items-center gap-2">
-        <TreePine className="h-4 w-4 text-gold-soft" aria-hidden />
-        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+        <TreePine className="h-4 w-4 text-accent" aria-hidden />
+        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-accent/80">
           Materiales
         </p>
       </div>
       <div>
-        <h2 className="text-base font-semibold text-cream">Madera y grabado</h2>
-        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+        <h2 className="text-base font-semibold text-foreground">Madera y grabado</h2>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
           Elegí la madera de la tabla. La intensidad regula la profundidad visual del grabado.
         </p>
       </div>
 
       <section className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">Madera</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">Madera</p>
         <div className="grid grid-cols-5 gap-1.5">
           {BOARD_WOODS.map((wood) => {
             const on = wood.id === board.wood;
@@ -56,8 +56,8 @@ export default function BoardWoodCard() {
                 className={[
                   'group flex flex-col items-center gap-1 rounded-lg border p-1.5 transition-all focus:outline-none',
                   on
-                    ? 'border-gold bg-gold/10 ring-2 ring-gold/60'
-                    : 'border-line hover:border-gold/50',
+                    ? 'border-accent bg-accent/10 ring-2 ring-accent/60'
+                    : 'border-line hover:border-accent/50',
                 ].join(' ')}
               >
                 <span
@@ -70,7 +70,7 @@ export default function BoardWoodCard() {
                 <span
                   className={[
                     'text-[11px] font-medium leading-tight',
-                    on ? 'text-cream' : 'text-stone-400 group-hover:text-stone-200',
+                    on ? 'text-foreground' : 'text-muted group-hover:text-foreground/90',
                   ].join(' ')}
                 >
                   {wood.name}
@@ -79,14 +79,14 @@ export default function BoardWoodCard() {
             );
           })}
         </div>
-        <p className="flex items-center gap-2 text-[11px] text-stone-500">
+        <p className="flex items-center gap-2 text-[11px] text-muted-soft">
           <span
-            className="inline-block h-3 w-3 rounded-full border border-white/20"
+            className="inline-block h-3 w-3 rounded-full border border-line-strong"
             style={{ backgroundColor: active.burnTint }}
             aria-hidden="true"
           />
-          Quemado: <span className="text-stone-300">{active.name}</span>
-          <span className="font-mono text-stone-500">{active.burnTint}</span>
+          Quemado: <span className="text-muted-strong">{active.name}</span>
+          <span className="font-mono text-muted-soft">{active.burnTint}</span>
         </p>
       </section>
 
@@ -94,11 +94,11 @@ export default function BoardWoodCard() {
 
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
-            <Flame className="h-3.5 w-3.5 text-gold" />
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
+            <Flame className="h-3.5 w-3.5 text-accent" />
             Intensidad de quemado
           </p>
-          <span className="font-mono text-xs text-cream">{board.burnIntensity}%</span>
+          <span className="font-mono text-xs text-foreground">{board.burnIntensity}%</span>
         </div>
         <input
           type="range"
@@ -108,9 +108,9 @@ export default function BoardWoodCard() {
           value={board.burnIntensity}
           aria-label="Intensidad de quemado"
           onChange={(e) => setBoardBurn(Number(e.target.value))}
-          className="w-full accent-gold"
+          className="w-full accent-accent"
         />
-        <div className="flex justify-between text-[11px] text-stone-500">
+        <div className="flex justify-between text-[11px] text-muted-soft">
           <span>{BOARD_BURN_RANGE.min}% · suave</span>
           <span>{BOARD_BURN_RANGE.max}% · profundo</span>
         </div>
@@ -120,19 +120,19 @@ export default function BoardWoodCard() {
 
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
-            <Crosshair className="h-3.5 w-3.5 text-gold" />
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
+            <Crosshair className="h-3.5 w-3.5 text-accent" />
             Posición del grabado
           </p>
           <button
             type="button"
             onClick={() => setBoardPosition({ x: 0, y: 0 })}
-            className="flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
+            className="flex items-center gap-1 text-[11px] text-muted-soft transition hover:text-muted-strong focus:outline-none"
           >
             Centrar
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-2 text-[11px] text-stone-500">
+        <div className="grid grid-cols-2 gap-2 text-[11px] text-muted-soft">
           <label className="flex items-center gap-2">
             <span className="w-3">X</span>
             <input
@@ -143,9 +143,9 @@ export default function BoardWoodCard() {
               value={board.posX}
               aria-label="Posición horizontal del grabado"
               onChange={(e) => setBoardPosition({ x: Number(e.target.value) })}
-              className="w-full accent-gold"
+              className="w-full accent-accent"
             />
-            <span className="w-8 text-right font-mono text-stone-300">{board.posX}</span>
+            <span className="w-8 text-right font-mono text-muted-strong">{board.posX}</span>
           </label>
           <label className="flex items-center gap-2">
             <span className="w-3">Y</span>
@@ -157,12 +157,12 @@ export default function BoardWoodCard() {
               value={board.posY}
               aria-label="Posición vertical del grabado"
               onChange={(e) => setBoardPosition({ y: Number(e.target.value) })}
-              className="w-full accent-gold"
+              className="w-full accent-accent"
             />
-            <span className="w-8 text-right font-mono text-stone-300">{board.posY}</span>
+            <span className="w-8 text-right font-mono text-muted-strong">{board.posY}</span>
           </label>
         </div>
-        <p className="text-[11px] leading-relaxed text-stone-500">
+        <p className="text-[11px] leading-relaxed text-muted-soft">
           Mové el grabado con estos sliders X/Y (o “Centrar”). La órbita de la vista queda libre:
           el diseño no se arrastra con el puntero y nunca invade la canaleta antiderrame.
         </p>

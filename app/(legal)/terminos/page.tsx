@@ -28,12 +28,12 @@ export default async function TermsPage() {
   return (
     <article className="legal-prose">
       <header>
-        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-gold-soft">Legal</p>
-        <h1 className="mt-1 text-2xl font-bold text-cream sm:text-3xl">
+        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-accent">Legal</p>
+        <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           Términos y Condiciones
         </h1>
         <LegalMeta document="terms" />
-        <p className="mt-4 text-xs leading-relaxed text-stone-400">
+        <p className="mt-4 text-xs leading-relaxed text-muted">
           Estos términos rigen el uso del simulador 3D de mates de {LEGAL_ENTITY.name}. Al crear
           una cuenta o contratar el Plan PRO, aceptás estas condiciones y la{' '}
           <Link href={LEGAL_LINKS.privacy}>Política de Privacidad</Link>. La norma de consumo

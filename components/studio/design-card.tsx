@@ -67,6 +67,7 @@ import {
   isBottleGeometry,
   isBoxProduct,
   isMateBoxProduct,
+  isMateProduct,
   isMateThermoGeometry,
   isQuencherGeometry,
   isThermoProduct,
@@ -135,6 +136,9 @@ import {
   measureInkEnvelopeMm,
   rasterizeDesignFile,
 } from '@/lib/design-raster';
+import { torpedoOverflowBannerText } from '@/lib/torpedo-design';
+import { evaluateTorpedoBandOverflow } from '@/lib/torpedo-band-engraving';
+import { torpedoDimensions } from '@/lib/torpedo-geometry';
 
 const FILE_ACCEPT = 'image/svg+xml,image/png,image/webp,.svg,.png,.webp'; // R8 + WebP de la caja bolsa
 
@@ -179,6 +183,14 @@ export default function DesignCard() {
   const boardSpec = boardProduct?.board ?? null;
   const mateboxProduct = isMateBoxProduct(product) ? product : null;
   const mateboxSpec = mateboxProduct?.matebox ?? null;
+  /* Torpedo: banda de grabado FIJA (ignora los sliders globales). */
+  const fixedSpec = isMateProduct(product) ? (product.fixed ?? null) : null;
+  /* Alto real del cono grabable: 100 % = la tira cubre toda la banda. */
+  const torpedoBandHeightMm = useMemo(() => {
+    if (!isMateProduct(product) || !product.fixed) return 0;
+    const dims = torpedoDimensions(product);
+    return dims.bandEngravingTopY - dims.bandEngravingBaseY;
+  }, [product]);
   const isBottle = thermoSpec ? isBottleGeometry(thermoSpec.geometry) : false;
   const isMateThermo = thermoSpec ? isMateThermoGeometry(thermoSpec.geometry) : false;
   const isQuencher = thermoSpec ? isQuencherGeometry(thermoSpec.geometry) : false;
@@ -284,6 +296,7 @@ export default function DesignCard() {
       boxSpec ||
       boardSpec ||
       mateboxSpec ||
+      fixedSpec ||
       !designAsset ||
       inkEnvelope ||
       inkScanDegraded
@@ -301,6 +314,7 @@ export default function DesignCard() {
     boxSpec,
     boardSpec,
     mateboxSpec,
+    fixedSpec,
     designAsset,
     inkEnvelope,
     inkScanDegraded,
@@ -405,14 +419,16 @@ export default function DesignCard() {
             ? boardSpec.innerWidthMm
             : boxSpec
               ? boxSpec.printWidthMm
-              : extDiameter,
+              : fixedSpec
+                ? fixedSpec.engravingOuterDiameterMm
+                : extDiameter,
       };
       loadDesignAsset(asset);
       // Prototipo: PNG/WebP entran directo en Sticker Color; SVG conserva el modo.
       if (mateboxSpec && designKindOf(file) !== 'svg') setMateBoxMode('sticker');
-      if (thermoSpec || boxSpec || boardSpec || mateboxSpec) {
-        /* Ni el termo, ni la caja, ni la tabla ni la caja bolsa usan la
-         * envolvente polar del anillo: cada una mide su propia zona plana. */
+      if (thermoSpec || boxSpec || boardSpec || mateboxSpec || fixedSpec) {
+        /* Ni el termo, la caja, la tabla, la caja bolsa ni el Torpedo usan la
+         * envolvente polar del anillo: cada uno mide su propia superficie. */
         setInkEnvelope(null);
         setInkScanDegraded(false);
       } else {
@@ -497,8 +513,8 @@ export default function DesignCard() {
           : SCALE_PRESETS.map((p) => p.pct);
 
   /* ─────── R4/R5/R7 — chequeo, banner y Auto del margen ─────── */
-  const rExtMm = extDiameter / 2;
-  const rIntMm = intDiameter / 2;
+  const rExtMm = (fixedSpec?.engravingOuterDiameterMm ?? extDiameter) / 2;
+  const rIntMm = (fixedSpec?.engravingInnerDiameterMm ?? intDiameter) / 2;
 
   const check = useMemo(() => {
     if (!designAsset) return null;
@@ -529,6 +545,9 @@ export default function DesignCard() {
         aspect,
       });
     }
+    /* Torpedo: la banda es una tira envolvente, no un anillo; el único riesgo
+     * es que la escala > 100 % recorte arriba/abajo el cono. */
+    if (fixedSpec) return evaluateTorpedoBandOverflow(torpedoBandHeightMm, scale);
     if (inkEnvelope) return evaluateOverflow(inkEnvelope, rExtMm, rIntMm, scale);
     if (inkScanDegraded) { // §6: modo envolvente (bbox) conservador
       return evaluateOverflowBBox(designAsset.baseSideMm, scale, rExtMm, rIntMm);
@@ -548,6 +567,8 @@ export default function DesignCard() {
     thermoSpec,
     thermoOffset,
     aspect,
+    fixedSpec,
+    torpedoBandHeightMm,
   ]);
 
   const overflowing = check?.status === 'overflow';
@@ -560,14 +581,14 @@ export default function DesignCard() {
     <div className="rounded-xl border border-line bg-panel p-4 space-y-4">
       {/* Header */}
       <div className="flex items-center gap-2">
-        <FileImage className="h-4 w-4 text-gold-soft" aria-hidden />
-        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+        <FileImage className="h-4 w-4 text-accent" aria-hidden />
+        <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-accent/80">
           Diseño
         </p>
       </div>
       <div>
-        <h2 className="text-base font-semibold text-cream">Tu arte en el producto</h2>
-        <p className="mt-1 text-xs leading-relaxed text-stone-400">
+        <h2 className="text-base font-semibold text-foreground">Tu arte en el producto</h2>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
           {mateboxSpec
             ? 'Subí el arte y ajustá su tamaño y posición. La caja bolsa no rota ni se espeja.'
             : boardSpec
@@ -580,7 +601,7 @@ export default function DesignCard() {
 
       {/* ─────────────── SECCIÓN A — ARCHIVO ─────────────── */}
       <section className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
           Archivo
         </p>
 
@@ -598,22 +619,22 @@ export default function DesignCard() {
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={fileBusy}
-            className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-stone-200 transition-all hover:border-gold/50 hover:text-cream disabled:opacity-40 focus:outline-none"
+            className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-foreground/90 transition-all hover:border-accent/50 hover:text-foreground disabled:opacity-40 focus:outline-none"
           >
             <ImagePlus className="h-4 w-4" aria-hidden />
             {fileBusy ? 'Procesando…' : 'Subir archivo'}
           </button>
           {designAsset && (
-            <span className="flex min-w-0 items-center gap-1.5 rounded-lg border border-white/10 bg-black/20 px-2.5 py-1.5 text-[11px] text-stone-300">
-              <span className="max-w-[9.5rem] truncate text-cream" title={designAsset.name}>
+            <span className="flex min-w-0 items-center gap-1.5 rounded-lg border border-line bg-surface-soft px-2.5 py-1.5 text-[11px] text-muted-strong">
+              <span className="max-w-[9.5rem] truncate text-foreground" title={designAsset.name}>
                 {designAsset.name}
               </span>
-              <span className="uppercase tracking-wider text-stone-500">{designAsset.kind}</span>
+              <span className="uppercase tracking-wider text-muted-soft">{designAsset.kind}</span>
               <button
                 type="button"
                 title="Quitar diseño"
                 onClick={removeDesign}
-                className="text-stone-500 transition hover:text-rose-300 focus:outline-none"
+                className="text-muted-soft transition hover:text-danger focus:outline-none"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -622,7 +643,7 @@ export default function DesignCard() {
         </div>
 
         {fileError && (
-          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+          <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[11px] leading-relaxed text-warning">
             {fileError} El último diseño válido sigue {boxSpec ? 'estampado' : 'grabado'}.
           </p>
         )}
@@ -632,7 +653,7 @@ export default function DesignCard() {
         {!thermoSpec && !boxSpec && !boardSpec && !mateboxSpec && <EngravingPreview />}
 
         {!designAsset && !fileError && (
-          <p className="text-[11px] leading-relaxed text-stone-500">
+          <p className="text-[11px] leading-relaxed text-muted-soft">
             {mateboxSpec
               ? `Sin diseño: la cara frontal sale lisa. SVG, PNG o WebP con trazado; al cargar se ajusta al área frontal de ${mateboxSpec.printWidthMm} × ${mateboxSpec.printHeightMm} mm. El modo, los colores y la posición se ajustan en Materiales.`
               : boardSpec
@@ -641,7 +662,9 @@ export default function DesignCard() {
                   ? 'Sin diseño: la tapa sale lisa. SVG o PNG con trazado; al cargar se ajusta al área imprimible de 264 × 164 mm y la vista previa es en vivo en el 3D.'
                   : thermoSpec
                     ? `Sin diseño: el cuerpo sale liso. SVG o PNG con trazado; al cargar se ajusta a la zona lateral y se puede mover con el dedo sobre ${thermoNoun}.`
-                    : 'Sin diseño: la corona sale lisa. SVG o PNG con trazado tocando el anillo; la vista previa es en vivo en el 3D y en el anillo de arriba.'}
+                    : fixedSpec
+                      ? 'Sin diseño: la banda metálica sale lisa. SVG o PNG con trazado; el grabado se proyecta sobre la pared cónica de la banda y la vista previa es en vivo en el 3D.'
+                      : 'Sin diseño: la corona sale lisa. SVG o PNG con trazado tocando el anillo; la vista previa es en vivo en el 3D y en el anillo de arriba.'}
           </p>
         )}
       </section>
@@ -654,7 +677,7 @@ export default function DesignCard() {
       {/* ─────── SECCIÓN B — ALINEACIÓN Y ROTACIÓN DEL GRABADO (360°) ─────── */}
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+          <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
             {boardSpec
               ? 'Rotación del Grabado (360°)'
               : boxSpec
@@ -665,7 +688,7 @@ export default function DesignCard() {
                     : 'Posición Angular del Grabado'
                   : 'Rotación del Grabado (360°)'}
           </p>
-          <span className="text-[11px] text-stone-500">
+          <span className="text-[11px] text-muted-soft">
             {boardSpec
               ? 'plano de la tabla · paso 0.5°'
               : boxSpec
@@ -700,7 +723,7 @@ export default function DesignCard() {
                       : 'Alineación y rotación del grabado'
             }
             onChange={(e) => handleSlider(Number(e.target.value))}
-            className="w-full accent-gold"
+            className="w-full accent-accent"
           />
         </div>
 
@@ -720,14 +743,14 @@ export default function DesignCard() {
             maxLength={8}
             spellCheck={false}
             className={[
-              'h-8 w-[4.5rem] rounded-md border bg-black/30 px-2 text-right text-xs font-semibold outline-none transition focus:outline-none focus:ring-1',
+              'h-8 w-[4.5rem] rounded-md border bg-surface px-2 text-right text-xs font-semibold outline-none transition focus:outline-none focus:ring-1',
               angleInvalid
-                ? 'border-amber-400/70 text-amber-100 focus:ring-amber-400/60'
-                : 'border-white/10 text-stone-100 focus:border-gold/50 focus:ring-gold/40',
+                ? 'border-warning/70 text-warning focus:ring-warning/60'
+                : 'border-line text-foreground focus:border-accent/50 focus:ring-accent/40',
             ].join(' ')}
           />
-          <span className="text-xs text-stone-500">°</span>
-          <span className="flex-1 text-right text-[11px] text-stone-500">
+          <span className="text-xs text-muted-soft">°</span>
+          <span className="flex-1 text-right text-[11px] text-muted-soft">
             {snapped !== null ? 'imán activo' : angleInvalid ? 'se ajusta al salir' : 'ajuste continuo'}
           </span>
         </div>
@@ -749,8 +772,8 @@ export default function DesignCard() {
                 className={[
                   'rounded-lg border px-2 py-1.5 text-[11px] transition-all focus:outline-none',
                   active
-                    ? 'border-gold ring-2 ring-gold bg-gold/10 text-cream'
-                    : 'border-line text-stone-400 hover:border-gold/50 hover:text-cream',
+                    ? 'border-accent ring-2 ring-accent bg-accent/10 text-foreground'
+                    : 'border-line text-muted hover:border-accent/50 hover:text-foreground',
                 ].join(' ')}
               >
                 {preset.label}
@@ -763,15 +786,15 @@ export default function DesignCard() {
             la caja rota en 2D y no usa imán). */}
         <div className="flex items-center justify-between gap-2">
           {boardSpec ? (
-            <span className="text-[11px] text-stone-500">
+            <span className="text-[11px] text-muted-soft">
               Rotación 2D sobre el área interior; la tabla no tiene imán ni espejo.
             </span>
           ) : boxSpec ? (
-            <span className="text-[11px] text-stone-500">
+            <span className="text-[11px] text-muted-soft">
               Rotación 2D sobre la tapa; la caja no tiene imán ni espejo.
             </span>
           ) : thermoSpec ? (
-            <span className="text-[11px] text-stone-500">
+            <span className="text-[11px] text-muted-soft">
               {isMateThermo
                 ? 'El frente fijo de 90° (±45°) limita el grabado; el dorso queda libre.'
                 : isBottle
@@ -783,14 +806,14 @@ export default function DesignCard() {
                       : 'La media manija bloquea el costado izquierdo; el diseño se mueve dentro del arco libre.'}
             </span>
           ) : (
-            <label className="flex cursor-pointer select-none items-center gap-2 text-[11px] text-stone-300">
+            <label className="flex cursor-pointer select-none items-center gap-2 text-[11px] text-muted-strong">
               <input
                 type="checkbox"
                 checked={snapMagnet}
                 onChange={toggleMagnet}
-                className="accent-gold"
+                className="accent-accent"
               />
-              <Magnet className={`h-3.5 w-3.5 ${snapMagnet ? 'text-gold-soft' : 'text-stone-500'}`} />
+              <Magnet className={`h-3.5 w-3.5 ${snapMagnet ? 'text-accent' : 'text-muted-soft'}`} />
               Imán en 0°/90°/180°/270°
             </label>
           )}
@@ -802,7 +825,7 @@ export default function DesignCard() {
                 ? 'Vuelve a 0° conservando la escala'
                 : 'Vuelve al centro conservando escala y espejo'
             }
-            className="flex items-center gap-1 text-[11px] text-stone-500 transition hover:text-stone-300 focus:outline-none"
+            className="flex items-center gap-1 text-[11px] text-muted-soft transition hover:text-muted-strong focus:outline-none"
           >
             <RotateCcw className="h-3 w-3" />
             Reset
@@ -812,16 +835,16 @@ export default function DesignCard() {
         {/* Espejo horizontal R2 (spec_rotacion): pipeline Escala→Espejo→Rotación.
             La caja no tiene espejo: su estampado se orienta solo con rotación 2D. */}
         {!boxSpec && !boardSpec && !mateboxSpec && (
-          <label className="flex cursor-pointer select-none items-center gap-2 text-[11px] text-stone-300">
+          <label className="flex cursor-pointer select-none items-center gap-2 text-[11px] text-muted-strong">
             <input
               type="checkbox"
               checked={mirror}
               onChange={() => setDesignMirror(!mirror)}
-              className="accent-gold"
+              className="accent-accent"
             />
-            <FlipHorizontal2 className={`h-3.5 w-3.5 ${mirror ? 'text-gold-soft' : 'text-stone-500'}`} />
+            <FlipHorizontal2 className={`h-3.5 w-3.5 ${mirror ? 'text-accent' : 'text-muted-soft'}`} />
             Espejo del grabado
-            <span className="ml-auto text-[11px] text-stone-500">
+            <span className="ml-auto text-[11px] text-muted-soft">
               {mirror ? 'invertido sobre eje vertical' : 'normal'}
             </span>
           </label>
@@ -830,15 +853,15 @@ export default function DesignCard() {
         {/* Termo: la zona de grabado es lateral, no la corona ⇒ posición
             vertical libre dentro del cuerpo y negativo (invertido). */}
         {thermoSpec && (
-          <div className="space-y-3 rounded-xl border border-line bg-black/20 p-3">
+          <div className="space-y-3 rounded-xl border border-line bg-surface-soft p-3">
             <div className="flex items-baseline justify-between">
-              <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+              <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
                 Posición vertical
               </p>
-              <span className="text-[11px] text-stone-500">-100 abajo · 100 arriba</span>
+              <span className="text-[11px] text-muted-soft">-100 abajo · 100 arriba</span>
             </div>
             <div className="flex items-center gap-3">
-              <MoveVertical className="h-3.5 w-3.5 shrink-0 text-stone-500" />
+              <MoveVertical className="h-3.5 w-3.5 shrink-0 text-muted-soft" />
               <input
                 type="range"
                 min={-100}
@@ -847,21 +870,21 @@ export default function DesignCard() {
                 value={thermoOffset}
                 aria-label="Posición vertical del grabado"
                 onChange={(e) => setThermoOffset(Number(e.target.value))}
-                className="w-full accent-gold"
+                className="w-full accent-accent"
               />
-              <span className="w-10 shrink-0 text-right font-mono text-[11px] text-stone-400">
+              <span className="w-10 shrink-0 text-right font-mono text-[11px] text-muted">
                 {thermoOffset > 0 ? `+${thermoOffset}` : thermoOffset}
               </span>
             </div>
-            <label className="flex cursor-pointer select-none items-center gap-2 text-[11px] text-stone-300">
+            <label className="flex cursor-pointer select-none items-center gap-2 text-[11px] text-muted-strong">
               <input
                 type="checkbox"
                 checked={thermoInvert}
                 onChange={() => setThermoInvert(!thermoInvert)}
-                className="accent-gold"
+                className="accent-accent"
               />
               Grabado invertido (negativo)
-              <span className="ml-auto text-[11px] text-stone-500">
+              <span className="ml-auto text-[11px] text-muted-soft">
                 {thermoInvert ? 'fondo quemado' : 'trazo quemado'}
               </span>
             </label>
@@ -876,14 +899,14 @@ export default function DesignCard() {
       {/* ─────── SECCIÓN C — TAMAÑO / ESCALA DEL GRABADO (pos 7) ─────── */}
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+          <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
             {mateboxSpec
               ? 'Tamaño / Escala del Diseño'
               : boxSpec
                 ? 'Tamaño / Escala del Estampado'
                 : 'Tamaño / Escala del Grabado'}
           </p>
-          <span className="text-[11px] text-stone-500">
+          <span className="text-[11px] text-muted-soft">
             {mateboxSpec ? 'paso 1%' : 'paso 0.5%'}
           </span>
         </div>
@@ -891,32 +914,36 @@ export default function DesignCard() {
         {/* Badge de estado de margen R5 (§4: junto al banner) */}
         <div className="flex items-center justify-between gap-2">
           {!check ? (
-            <span className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+            <span className="rounded-full border border-line bg-surface-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-soft">
               {designAsset ? 'midiendo trazado…' : 'sin diseño'}
             </span>
           ) : overflowing ? (
-            <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-300">
+            <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-warning">
               {mateboxSpec
                 ? '⚠ Fuera del área frontal'
                 : boardSpec
                   ? '⚠ Fuera del área interior'
                   : boxSpec
                     ? '⚠ Fuera del área de la tapa'
-                    : '⚠ Con riesgo de chorreo'}
+                    : fixedSpec
+                      ? '⚠ La tira se recorta'
+                      : '⚠ Con riesgo de chorreo'}
             </span>
           ) : (
-            <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-400">
+            <span className="rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-success">
               {mateboxSpec
                 ? 'Dentro del área frontal'
                 : boardSpec
                   ? 'Dentro del área interior'
                   : boxSpec
                     ? 'Dentro del área de la tapa'
-                    : 'Dentro de zona segura'}
+                    : fixedSpec
+                      ? 'Dentro de la banda'
+                      : 'Dentro de zona segura'}
             </span>
           )}
           {!thermoSpec && !boxSpec && !boardSpec && !mateboxSpec && inkScanDegraded && designAsset && (
-            <span className="text-[11px] text-amber-300/80">Detección aproximada</span>
+            <span className="text-[11px] text-warning/80">Detección aproximada</span>
           )}
         </div>
 
@@ -926,8 +953,8 @@ export default function DesignCard() {
             className={[
               'flex gap-2 rounded-lg px-3 py-2 text-[11px] leading-relaxed',
               severe
-                ? 'border border-rose-500/50 bg-rose-500/10 text-rose-200'
-                : 'border border-amber-500/40 bg-amber-500/10 text-amber-200',
+                ? 'border border-danger/50 bg-danger/10 text-danger'
+                : 'border border-warning/40 bg-warning/10 text-warning',
             ].join(' ')}
           >
             <span>⚠️</span>
@@ -940,15 +967,17 @@ export default function DesignCard() {
                     ? boxOverflowText(check)
                     : thermoSpec
                       ? thermoOverflowText(check, thermoSpec)
-                      : overflowBannerText(check)}
+                      : fixedSpec
+                        ? torpedoOverflowBannerText(check)
+                        : overflowBannerText(check)}
             </span>
           </p>
         )}
 
-        <p className="text-[11px] leading-relaxed text-stone-500">
+        <p className="text-[11px] leading-relaxed text-muted-soft">
           {mateboxSpec ? (
             <>
-              El <span className="text-stone-400">100%</span> es el área frontal completa de{' '}
+              El <span className="text-muted">100%</span> es el área frontal completa de{' '}
               {mateboxSpec.printWidthMm} × {mateboxSpec.printHeightMm} mm (
               {mateboxSpec.printMarginMm} mm de margen en los cuatro bordes). El diseño se mueve
               con los sliders X/Y de Materiales. La escala va de {mateboxSpec.minScalePct}% a{' '}
@@ -956,14 +985,14 @@ export default function DesignCard() {
             </>
           ) : boardSpec ? (
             <>
-              El <span className="text-stone-400">100%</span> es el área interior con 2.5 % de
+              El <span className="text-muted">100%</span> es el área interior con 2.5 % de
               margen (492 × 272 mm). La rotación se compensa para que el grabado siempre entre en
               el área y no invada la canaleta antiderrame. La escala va de {boardSpec.minScalePct}%
               a {boardSpec.maxScalePct}%.
             </>
           ) : boxSpec ? (
             <>
-              El <span className="text-stone-400">100%</span> es la tapa completa (264 × 164 mm).
+              El <span className="text-muted">100%</span> es la tapa completa (264 × 164 mm).
               La rotación se compensa para que el estampado siempre entre en el área imprimible.
               La escala va de {boxSpec.minScalePct}% a {boxSpec.maxScalePct}%.
             </>
@@ -973,9 +1002,15 @@ export default function DesignCard() {
               {thermoNoun}. La escala va de {thermoSpec.minScalePct}% a{' '}
               {thermoSpec.maxScalePct}% y el margen se recalcula al instante.
             </>
+          ) : fixedSpec ? (
+            <>
+              El <span className="text-muted-strong">100%</span> es la tira completa: cubre todo
+              el ancho y el alto de la banda metálica. La rotación la desplaza alrededor del cono
+              y la escala por encima del 100% recorta arriba/abajo el diseño.
+            </>
           ) : (
             <>
-              El <span className="text-stone-300">100%</span> queda fijado al cargar el archivo: la
+              El <span className="text-muted-strong">100%</span> queda fijado al cargar el archivo: la
               envolvente toca el anillo. Cambiar las medidas no re-escala el diseño, solo vuelve a
               revisar que entre.
             </>
@@ -1000,7 +1035,7 @@ export default function DesignCard() {
                     : 'Escala del grabado'
             }
             onChange={(e) => applyScale(Number(e.target.value))}
-            className="w-full accent-gold"
+            className="w-full accent-accent"
           />
         </div>
 
@@ -1030,14 +1065,14 @@ export default function DesignCard() {
             maxLength={7}
             spellCheck={false}
             className={[
-              'h-8 w-[4.5rem] rounded-md border bg-black/30 px-2 text-right text-xs font-semibold outline-none transition focus:outline-none focus:ring-1',
+              'h-8 w-[4.5rem] rounded-md border bg-surface px-2 text-right text-xs font-semibold outline-none transition focus:outline-none focus:ring-1',
               scaleInvalid
-                ? 'border-amber-400/70 text-amber-100 focus:ring-amber-400/60'
-                : 'border-white/10 text-stone-100 focus:border-gold/50 focus:ring-gold/40',
+                ? 'border-warning/70 text-warning focus:ring-warning/60'
+                : 'border-line text-foreground focus:border-accent/50 focus:ring-accent/40',
             ].join(' ')}
           />
-          <span className="text-xs text-stone-500">%</span>
-          <span className="flex-1 text-right text-[11px] text-stone-500">
+          <span className="text-xs text-muted-soft">%</span>
+          <span className="flex-1 text-right text-[11px] text-muted-soft">
             {scaleInvalid ? 'se ajusta al salir' : `${scaleLabel} aplicada`}
           </span>
         </div>
@@ -1053,8 +1088,8 @@ export default function DesignCard() {
               className={[
                 'rounded-lg border px-2 py-1.5 text-[11px] transition-all focus:outline-none',
                 scale === pct
-                  ? 'border-gold ring-2 ring-gold bg-gold/10 text-cream'
-                  : 'border-line text-stone-400 hover:border-gold/50 hover:text-cream',
+                  ? 'border-accent ring-2 ring-accent bg-accent/10 text-foreground'
+                  : 'border-line text-muted hover:border-accent/50 hover:text-foreground',
               ].join(' ')}
             >
               {pct}%

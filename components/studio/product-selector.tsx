@@ -38,10 +38,10 @@ export default function ProductSelector({
       {groups.map(({ category, products }) => (
         <section key={category.id} aria-label={category.label}>
           <div className="mb-2 flex items-baseline justify-between gap-2">
-            <h4 className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+            <h4 className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
               {category.label}
             </h4>
-            <span className="text-[11px] text-stone-500">{category.description}</span>
+            <span className="text-[11px] text-muted-soft">{category.description}</span>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             {products.map((product) => {
@@ -61,15 +61,15 @@ export default function ProductSelector({
                   className={cn(
                     'group flex flex-col items-center gap-1.5 rounded-xl border px-3 py-3 text-center transition-colors duration-150',
                     locked && 'cursor-not-allowed opacity-45',
-                    active && 'border-gold bg-gold/10',
-                    !active && !locked && 'border-white/10 bg-black/20 hover:border-white/20 hover:bg-white/5',
+                    active && 'border-accent bg-accent/10',
+                    !active && !locked && 'border-line bg-surface-soft hover:border-line-strong hover:bg-foreground/[.04]',
                   )}
                 >
                   <svg
                     viewBox={silhouette.viewBox}
                     className={cn(
                       'h-16 w-14 shrink-0 transition-colors duration-150',
-                      active ? 'text-gold-soft' : 'text-stone-500 group-hover:text-stone-400',
+                      active ? 'text-accent' : 'text-muted-soft group-hover:text-muted',
                     )}
                     aria-hidden="true"
                   >
@@ -84,13 +84,13 @@ export default function ProductSelector({
                   <span
                     className={cn(
                       'text-sm font-semibold transition-colors duration-150',
-                      active ? 'text-gold-soft' : 'text-stone-300',
+                      active ? 'text-accent' : 'text-muted-strong',
                     )}
                   >
                     {product.label}
                   </span>
-                  <span className="text-[11px] leading-tight text-stone-400">{product.description}</span>
-                  {locked && <Lock className="h-3.5 w-3.5 text-rose-400" aria-label="Requiere plan PRO" />}
+                  <span className="text-[11px] leading-tight text-muted">{product.description}</span>
+                  {locked && <Lock className="h-3.5 w-3.5 text-danger" aria-label="Requiere plan PRO" />}
                 </button>
               );
             })}

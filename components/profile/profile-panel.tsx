@@ -242,11 +242,13 @@ export default function ProfilePanel({
       />
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-8 pb-28 lg:pb-12">
       <header>
-        <p className="text-sm font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+        <p className="text-sm font-semibold uppercase tracking-[.18em] text-accent/80">
           Tu cuenta
         </p>
-        <h1 className="mt-1 text-3xl font-semibold text-cream">Perfil del taller</h1>
-        <p className="mt-2 max-w-xl text-base leading-relaxed text-stone-300">
+        <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">
+          Perfil del taller
+        </h1>
+        <p className="mt-2 max-w-xl text-base leading-relaxed text-muted-strong">
           Estos datos alimentan tus fichas, el visor y los enlaces que compartís.
         </p>
       </header>
@@ -256,18 +258,18 @@ export default function ProfilePanel({
       {/* ---------------------------------------------------------------- */}
       <section className="rounded-xl border border-line bg-panel p-4">
         <div className="flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
+          <h2 className="text-sm font-semibold uppercase tracking-[.14em] text-muted-strong">
             Perfil configurado
           </h2>
-          <span className="text-lg font-semibold text-gold-soft">{pct} %</span>
+          <span className="text-lg font-semibold text-accent">{pct} %</span>
         </div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/5">
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-foreground/[.04]">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-gold-strong to-gold-soft transition-all duration-300"
+            className="h-full rounded-full bg-gradient-to-r from-accent-strong to-accent-soft transition-all duration-300"
             style={{ width: `${pct}%` }}
           />
         </div>
-        <p className="mt-2 text-base leading-relaxed text-stone-200">{completionCopy(completeness)}</p>
+        <p className="mt-2 text-base leading-relaxed text-foreground/90">{completionCopy(completeness)}</p>
       </section>
 
       {/* ---------------------------------------------------------------- */}
@@ -276,25 +278,25 @@ export default function ProfilePanel({
       {legal.stale && (
         <section
           role="status"
-          className="rounded-xl border border-gold/35 bg-gold/10 px-4 py-4 text-base leading-relaxed text-gold-soft"
+          className="rounded-xl border border-accent/35 bg-accent/10 px-4 py-4 text-base leading-relaxed text-accent"
         >
           <p className="flex items-center gap-2 text-base font-semibold">
             <FileText className="h-4 w-4" aria-hidden /> Actualizamos los documentos legales
           </p>
-          <p className="mt-1 text-stone-200">
+          <p className="mt-1 text-foreground/90">
             Podés leer las versiones vigentes acá. Te vamos a pedir que las aceptes en tu próximo
             pago; no bloquea tu acceso actual.
           </p>
           <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
             <a
               href={LEGAL_LINKS.terms}
-              className="font-semibold underline decoration-gold/40 underline-offset-2 hover:text-cream"
+              className="font-semibold underline decoration-accent/40 underline-offset-2 hover:text-foreground"
             >
               Leer Términos
             </a>
             <a
               href={LEGAL_LINKS.privacy}
-              className="font-semibold underline decoration-gold/40 underline-offset-2 hover:text-cream"
+              className="font-semibold underline decoration-accent/40 underline-offset-2 hover:text-foreground"
             >
               Leer Privacidad
             </a>
@@ -321,10 +323,10 @@ export default function ProfilePanel({
       <section className="rounded-xl border border-line bg-panel p-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
+            <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-muted-strong">
               <Camera className="h-4 w-4" /> Logo del taller
             </h3>
-            <p className="mt-2 text-base leading-relaxed text-stone-200">
+            <p className="mt-2 text-base leading-relaxed text-foreground/90">
               PNG, JPG o SVG hasta 2 MB. En el editor lo ves siempre; en fichas y enlaces se muestra
               con el Plan PRO.
             </p>
@@ -341,11 +343,11 @@ export default function ProfilePanel({
               void saveLogo(e.dataTransfer.files?.[0]);
             }}
             className={`flex h-24 w-24 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition ${
-              dragOver ? 'border-gold/60 bg-gold/10' : 'border-white/10 bg-black/30'
+              dragOver ? 'border-accent/60 bg-accent/10' : 'border-line bg-surface'
             }`}
           >
             {logoBusy ? (
-              <RefreshCw className="h-5 w-5 animate-spin text-gold-soft" />
+              <RefreshCw className="h-5 w-5 animate-spin text-accent" />
             ) : logo.thumbViewUrl ? (
               <img
                 src={logo.thumbViewUrl}
@@ -354,10 +356,10 @@ export default function ProfilePanel({
               />
             ) : (
               <div className="flex flex-col items-center gap-1 px-2 text-center">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-gold/30 bg-white/5 text-sm font-bold text-gold-soft">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-accent/30 bg-foreground/[.04] text-sm font-bold text-accent">
                   {initialsPreview}
                 </div>
-                <span className="text-sm leading-tight text-stone-300">
+                <span className="text-sm leading-tight text-muted-strong">
                   Se mostrarán tus iniciales
                 </span>
               </div>
@@ -387,7 +389,7 @@ export default function ProfilePanel({
             </Button>
           )}
           {flash.logo && (
-            <span className="inline-flex items-center gap-1.5 text-base text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 text-base text-success">
               <Check className="h-4 w-4" /> Actualizado
             </span>
           )}
@@ -397,10 +399,10 @@ export default function ProfilePanel({
 
       {/* Nombre comercial (R3: prefilled con el derivado) ------------------ */}
       <section className="rounded-xl border border-line bg-panel p-4">
-        <h3 className="text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
+        <h3 className="text-sm font-semibold uppercase tracking-[.14em] text-muted-strong">
           Nombre comercial
         </h3>
-        <p className="mt-2 text-base text-stone-200">
+        <p className="mt-2 text-base text-foreground/90">
           Se imprime en fichas y enlaces. Si lo dejás vacío, usamos el nombre de tu cuenta.
         </p>
         <div className="mt-3 flex items-center gap-2">
@@ -426,17 +428,17 @@ export default function ProfilePanel({
 
       {/* WhatsApp (E.164, prefijo +54 default) ----------------------------- */}
       <section className="rounded-xl border border-line bg-panel p-4">
-        <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
+        <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-muted-strong">
           <Phone className="h-4 w-4" /> WhatsApp
         </h3>
-        <p className="mt-2 text-base text-stone-200">
+        <p className="mt-2 text-base text-foreground/90">
           Tus clientes te contactan desde la ficha con este número.
         </p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <select
             value={waPrefix}
             onChange={(e) => setWaPrefix(e.target.value)}
-            className="h-11 rounded-lg border border-white/10 bg-black/30 px-3 text-base text-cream outline-none focus:border-gold/60 sm:w-52"
+            className="h-11 rounded-lg border border-line bg-surface px-3 text-base text-foreground outline-none focus:border-accent/60 sm:w-52"
           >
             {prefixOptions.map(({ code, label }) => (
               <option key={code} value={code}>
@@ -465,7 +467,7 @@ export default function ProfilePanel({
           </Button>
         </div>
         {whatsappInvalid && (
-          <p className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-base text-amber-100">
+          <p className="mt-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-base text-warning">
             Revisá el prefijo y la cantidad de dígitos. No guardamos un número inválido.
           </p>
         )}
@@ -474,10 +476,10 @@ export default function ProfilePanel({
 
       {/* Instagram (normaliza a minúsculas sin @) -------------------------- */}
       <section className="rounded-xl border border-line bg-panel p-4">
-        <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
+        <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-muted-strong">
           <AtSign className="h-4 w-4" /> Instagram
         </h3>
-        <p className="mt-2 text-base text-stone-200">
+        <p className="mt-2 text-base text-foreground/90">
           Aparece en la ficha cuando lo completás.
         </p>
         <div className="mt-3 flex items-center gap-2">
@@ -499,7 +501,7 @@ export default function ProfilePanel({
           </Button>
         </div>
         {instagramInvalid && (
-          <p className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-base text-amber-100">
+          <p className="mt-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-base text-warning">
             Usá letras, números, puntos y guion bajo.
           </p>
         )}
@@ -508,10 +510,10 @@ export default function ProfilePanel({
 
       {/* Ubicación (R2: SOLO perfil interno) -------------------------------- */}
       <section className="rounded-xl border border-line bg-panel p-4">
-        <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-stone-300">
+        <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-muted-strong">
           <MapPin className="h-4 w-4" /> Ubicación
         </h3>
-        <p className="mt-2 text-base text-stone-200">
+        <p className="mt-2 text-base text-foreground/90">
           Solo visible para vos. No se muestra en fichas ni enlaces.
         </p>
         <div className="mt-3 flex items-center gap-2">
@@ -534,10 +536,10 @@ export default function ProfilePanel({
       </section>
 
       {/* Email verificado (R7): derivado de auth, info de pago en 8–10 ----- */}
-      <section className="flex items-center gap-2.5 rounded-xl border border-line bg-panel px-4 py-3.5 text-base text-stone-200">
-        <Mail className="h-5 w-5 text-stone-400" />
+      <section className="flex items-center gap-2.5 rounded-xl border border-line bg-panel px-4 py-3.5 text-base text-foreground/90">
+        <Mail className="h-5 w-5 text-muted" />
         {emailVerified ? (
-          <span className="inline-flex items-center gap-1.5 text-emerald-300">
+          <span className="inline-flex items-center gap-1.5 text-success">
             <BadgeCheck className="h-5 w-5" /> Email verificado.
           </span>
         ) : (
@@ -550,81 +552,81 @@ export default function ProfilePanel({
       {/* ---------------------------------------------------------------- */}
       <section
         aria-labelledby="derechos-consumidor"
-        className="rounded-xl border border-gold/25 bg-panel p-4"
+        className="rounded-xl border border-accent/25 bg-panel p-4"
       >
         <h3
           id="derechos-consumidor"
-          className="flex items-center gap-2 text-base font-bold uppercase tracking-wider text-gold-soft"
+          className="flex items-center gap-2 text-base font-bold uppercase tracking-wider text-accent"
         >
           <Scale className="h-4 w-4" aria-hidden /> Tus derechos
         </h3>
-        <p className="mt-2 text-base leading-relaxed text-stone-200">
+        <p className="mt-2 text-base leading-relaxed text-foreground/90">
           Sin login, sin justificar el motivo y sin llamadas obligatorias. Atención electrónica:{' '}
           {legal.hours}.
         </p>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <a
             href={LEGAL_LINKS.withdrawal}
-            className="rounded-lg border border-line bg-black/20 px-3 py-2.5 transition hover:border-gold/50 hover:bg-gold/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+            className="rounded-lg border border-line bg-surface-soft px-3 py-2.5 transition hover:border-accent/50 hover:bg-accent/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            <span className="flex items-center gap-1.5 text-base font-semibold text-stone-100">
-              <RefreshCw className="h-4 w-4 text-gold-soft" aria-hidden /> Arrepentimiento
+            <span className="flex items-center gap-1.5 text-base font-semibold text-foreground">
+              <RefreshCw className="h-4 w-4 text-accent" aria-hidden /> Arrepentimiento
             </span>
-            <span className="mt-1 block text-base leading-relaxed text-stone-200">
+            <span className="mt-1 block text-base leading-relaxed text-foreground/90">
               10 días corridos, reembolso del ciclo completo.
             </span>
           </a>
           <a
             href={LEGAL_LINKS.cancellation}
-            className="rounded-lg border border-line bg-black/20 px-3 py-2.5 transition hover:border-gold/50 hover:bg-gold/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+            className="rounded-lg border border-line bg-surface-soft px-3 py-2.5 transition hover:border-accent/50 hover:bg-accent/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            <span className="flex items-center gap-1.5 text-base font-semibold text-stone-100">
-              <UserMinus className="h-4 w-4 text-gold-soft" aria-hidden /> Baja de servicio
+            <span className="flex items-center gap-1.5 text-base font-semibold text-foreground">
+              <UserMinus className="h-4 w-4 text-accent" aria-hidden /> Baja de servicio
             </span>
-            <span className="mt-1 block text-base leading-relaxed text-stone-200">
+            <span className="mt-1 block text-base leading-relaxed text-foreground/90">
               Cancela el débito; el acceso sigue hasta el fin del ciclo pago.
             </span>
           </a>
           <a
             href={LEGAL_LINKS.privacyRights}
-            className="rounded-lg border border-line bg-black/20 px-3 py-2.5 transition hover:border-gold/50 hover:bg-gold/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+            className="rounded-lg border border-line bg-surface-soft px-3 py-2.5 transition hover:border-accent/50 hover:bg-accent/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            <span className="flex items-center gap-1.5 text-base font-semibold text-stone-100">
-              <ShieldCheck className="h-4 w-4 text-gold-soft" aria-hidden /> Datos personales
+            <span className="flex items-center gap-1.5 text-base font-semibold text-foreground">
+              <ShieldCheck className="h-4 w-4 text-accent" aria-hidden /> Datos personales
             </span>
-            <span className="mt-1 block text-base leading-relaxed text-stone-200">
+            <span className="mt-1 block text-base leading-relaxed text-foreground/90">
               Acceso, rectificación, supresión u oposición en 5 días hábiles.
             </span>
           </a>
         </div>
-        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-base leading-relaxed text-stone-200">
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-base leading-relaxed text-foreground/90">
           <a
             href={LEGAL_LINKS.terms}
-            className="underline decoration-gold/40 underline-offset-2 hover:text-gold-soft"
+            className="underline decoration-accent/40 underline-offset-2 hover:text-accent"
           >
             Términos y Condiciones
           </a>
           <a
             href={LEGAL_LINKS.privacy}
-            className="underline decoration-gold/40 underline-offset-2 hover:text-gold-soft"
+            className="underline decoration-accent/40 underline-offset-2 hover:text-accent"
           >
             Política de Privacidad
           </a>
           <button
             type="button"
             onClick={() => setDangerOpen(true)}
-            className="underline decoration-gold/40 underline-offset-2 hover:text-rose-200"
+            className="underline decoration-accent/40 underline-offset-2 hover:text-danger"
           >
             Eliminar mi cuenta
           </button>
         </p>
-        <p className="mt-2 text-base leading-relaxed text-stone-300">
+        <p className="mt-2 text-base leading-relaxed text-muted-strong">
           También podés reclamar ante la{' '}
           <a
             href={LEGAL_LINKS.consumerDefense}
             target="_blank"
             rel="noopener noreferrer"
-            className="underline decoration-gold/40 underline-offset-2 hover:text-gold-soft"
+            className="underline decoration-accent/40 underline-offset-2 hover:text-accent"
           >
             Defensa del Consumidor
           </a>{' '}
@@ -633,7 +635,7 @@ export default function ProfilePanel({
             href={LEGAL_LINKS.aaip}
             target="_blank"
             rel="noopener noreferrer"
-            className="underline decoration-gold/40 underline-offset-2 hover:text-gold-soft"
+            className="underline decoration-accent/40 underline-offset-2 hover:text-accent"
           >
             AAIP
           </a>
@@ -644,13 +646,13 @@ export default function ProfilePanel({
       {/* ---------------------------------------------------------------- */}
       {/* Zona de peligro (R8)                                              */}
       {/* ---------------------------------------------------------------- */}
-      <section className="rounded-xl border border-rose-500/20 bg-panel p-4">
+      <section className="rounded-xl border border-danger/20 bg-panel p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="leading-tight">
-            <h3 className="text-sm font-semibold uppercase tracking-[.14em] text-rose-200">
+            <h3 className="text-sm font-semibold uppercase tracking-[.14em] text-danger">
               Zona de peligro
             </h3>
-            <p className="mt-2 text-base leading-relaxed text-stone-200">
+            <p className="mt-2 text-base leading-relaxed text-foreground/90">
               Eliminar la cuenta borra tus proyectos y diseños. Podés pedir la restauración por
               soporte durante los próximos 30 días.
             </p>
@@ -659,13 +661,13 @@ export default function ProfilePanel({
             variant="ghost"
             size="md"
             onClick={() => setDangerOpen(true)}
-            className="shrink-0 text-rose-300 hover:bg-rose-500/10"
+            className="shrink-0 text-danger hover:bg-danger/10"
           >
             <Trash2 className="h-4 w-4" /> Eliminar cuenta
           </Button>
         </div>
         {fieldError.delete && (
-          <p className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-base text-amber-100">
+          <p className="mt-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-base text-warning">
             {fieldError.delete}
           </p>
         )}
@@ -690,7 +692,7 @@ function FieldFooter({ flash, error }: { flash?: boolean; error?: string | null 
     return (
       <p
         role="alert"
-        className="mt-2 inline-flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-base text-amber-100"
+        className="mt-2 inline-flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-base text-warning"
       >
         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden /> {error}
       </p>
@@ -699,7 +701,7 @@ function FieldFooter({ flash, error }: { flash?: boolean; error?: string | null 
     return (
       <p
         role="status"
-        className="mt-2 inline-flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-base text-emerald-200"
+        className="mt-2 inline-flex items-center gap-2 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-base text-success"
       >
         <Check className="h-5 w-5" aria-hidden /> Guardado
       </p>

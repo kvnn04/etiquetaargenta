@@ -10,15 +10,25 @@
  * colores, el quemado adaptativo, el grabado y las guías no cambian.
  * ============================================================================ */
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { MateProduct } from '@/lib/catalog';
+import type {
+  ImperialBandDesignRenderInput,
+  ImperialBodyDesignRenderInput,
+} from '@/lib/imperial-design';
 import {
   buildImperialGeometries,
   createImperialGourdMaterial,
   createImperialLeatherMaterial,
   createImperialMetalMaterial,
   createImperialStitchMaterial,
+  imperialBandMetrics,
 } from '@/three/imperial-builder';
+import {
+  createImperialBandDesignMaterial,
+  createImperialBodyDesignMaterial,
+  disposeImperialDesignMaterial,
+} from '@/three/imperial-design-material';
 
 export interface ImperialProductViewProps {
   product: MateProduct;
@@ -30,6 +40,10 @@ export interface ImperialProductViewProps {
   metalColor: string;
   metalRoughness: number;
   metalMetalness: number;
+  /** Diseño de sesión del cuerpo de cuero (null ⇒ cuero liso). */
+  bodyDesign?: ImperialBodyDesignRenderInput | null;
+  /** Diseño de sesión de la banda metálica (null ⇒ banda lisa). */
+  bandDesign?: ImperialBandDesignRenderInput | null;
 }
 
 export default function ImperialProductView({
@@ -42,6 +56,8 @@ export default function ImperialProductView({
   metalColor,
   metalRoughness,
   metalMetalness,
+  bodyDesign = null,
+  bandDesign = null,
 }: ImperialProductViewProps) {
   /* Una sola reconstrucción por par D_ext/D_int (el auto-giro y la órbita no
    * tocan la geometría); los materiales se re-crean solo si cambia el color. */
@@ -49,6 +65,7 @@ export default function ImperialProductView({
     () => buildImperialGeometries(product, intDiameterMm, extDiameterMm),
     [product, intDiameterMm, extDiameterMm],
   );
+  const bandMetrics = useMemo(() => imperialBandMetrics(geometry.dims), [geometry]);
 
   const leather = useMemo(
     () =>
@@ -68,18 +85,70 @@ export default function ImperialProductView({
       }),
     [metalColor, metalRoughness, metalMetalness],
   );
+  /* Los diseños se hornean en materiales dedicados: el cuerpo no tiñe la base
+   * y la banda no tiñe la virola. Cada cambio de ajuste re-compone el mapa. */
+  const bodyDesignMaterial = useMemo(
+    () =>
+      bodyDesign
+        ? createImperialBodyDesignMaterial(
+            { color: bodyColor, roughness: bodyRoughness, metalness: bodyMetalness },
+            bodyDesign,
+          )
+        : null,
+    [bodyDesign, bodyColor, bodyRoughness, bodyMetalness],
+  );
+  const bandDesignMaterial = useMemo(
+    () =>
+      bandDesign
+        ? createImperialBandDesignMaterial(
+            { color: metalColor, roughness: metalRoughness, metalness: metalMetalness },
+            bandDesign,
+            bandMetrics,
+          )
+        : null,
+    [bandDesign, metalColor, metalRoughness, metalMetalness, bandMetrics],
+  );
+
+  /* Al cambiar un slider el material anterior deja de usarse. El efecto
+   * conserva SOLO el vigente y libera sus texturas; el patrón "anterior ≠
+   * actual" evita que el doble montaje de StrictMode dispare el material vivo.
+   * El compositor se ejecuta una vez por cambio de ajuste. */
+  const previousBodyMaterial = useRef<ReturnType<typeof createImperialBodyDesignMaterial> | null>(null);
+  useEffect(() => {
+    const previous = previousBodyMaterial.current;
+    if (previous && previous !== bodyDesignMaterial) disposeImperialDesignMaterial(previous);
+    previousBodyMaterial.current = bodyDesignMaterial;
+  }, [bodyDesignMaterial]);
+
+  const previousBandMaterial = useRef<ReturnType<typeof createImperialBandDesignMaterial> | null>(null);
+  useEffect(() => {
+    const previous = previousBandMaterial.current;
+    if (previous && previous !== bandDesignMaterial) disposeImperialDesignMaterial(previous);
+    previousBandMaterial.current = bandDesignMaterial;
+  }, [bandDesignMaterial]);
+
   const gourd = useMemo(() => createImperialGourdMaterial(), []);
   const stitches = useMemo(() => createImperialStitchMaterial(), []);
 
   return (
     <group>
       {/* 1. Cuerpo de cuero + 2. interior de calabaza */}
-      <mesh geometry={geometry.body} material={leather} castShadow receiveShadow />
+      <mesh
+        geometry={geometry.body}
+        material={bodyDesignMaterial ?? leather}
+        castShadow
+        receiveShadow
+      />
       <mesh geometry={geometry.gourd} material={gourd} receiveShadow />
 
-      {/* 3. Banda metálica lisa + 4. virola con corona plana de grabado */}
+      {/* 3. Banda metálica + 4. virola con corona plana de grabado */}
       <mesh geometry={geometry.virola} material={metal} castShadow receiveShadow />
-      <mesh geometry={geometry.band} material={metal} castShadow receiveShadow />
+      <mesh
+        geometry={geometry.band}
+        material={bandDesignMaterial ?? metal}
+        castShadow
+        receiveShadow
+      />
 
       {/* 5. Base en cruz + disco central + costuras (una sola malla) */}
       <mesh geometry={geometry.base} material={leather} castShadow receiveShadow />

@@ -24,6 +24,7 @@ describe('catálogo R1 (registro central)', () => {
     expect(CATALOG.map((p) => p.id)).toEqual([
       'camionero',
       'imperial',
+      'torpedo',
       'mate-recto-termico',
       'mate-acero-inoxidable',
       'termo-media-manija-1l',
@@ -122,6 +123,27 @@ describe('R8 — fallback a camionero', () => {
       },
       recentColors: { body: [], virola: [] },
       design: { rotation: 0, scale: 100, mirror: false }, // pos 6+7 (R8: sin design ⇒ defaults)
+      imperialBody: {
+        mode: 'wrap360',
+        blendPct: 0,
+        offsetXDeg: 0,
+        offsetYPct: 0,
+        scalePct: 100,
+        rotationDeg: 0,
+        mirror: false,
+        finish: 'bajorrelieve',
+      },
+      imperialBand: { mirror: false, repeat: 1, depth: 0.02, finish: 'cincelado' },
+      torpedoBody: {
+        mode: 'wrap360',
+        blendPct: 0,
+        offsetXDeg: 0,
+        offsetYPct: 0,
+        scalePct: 100,
+        rotationDeg: 0,
+        mirror: false,
+        finish: 'bajorrelieve',
+      },
       linkDraft: [], // pos 10A (R8: sin borrador ⇒ sin variantes)
       thermo: { offsetYPct: 0, invert: false, finish: 'matte' },
     });

@@ -2,42 +2,71 @@
 
 :root {
   color-scheme: dark;
-  /* Paleta derivada del prototipo premium (Mate Studio) */
-  --background: #090a0d;
-  --panel: #131316;
-  --panel-soft: #0b0b0d;
-  --panel-raised: #1a191c;
-  --line: rgba(201, 170, 118, 0.18);
-  --line-strong: rgba(201, 170, 118, 0.34);
-  --gold: #c49a60;
-  --gold-strong: #b88a4e;
-  --gold-soft: #e7c58e;
-  --cream: #f3eee5;
-  --muted: #a8a29a;
-  --muted-strong: #c7c2ba;
+
+  /* ------------------------------------------------------------------------
+   * Grafito Cálido & Cobre — sistema visual oscuro
+   * Grafito cálido para el fondo, superficies elevadas, tinta marfil y un
+   * único acento cobre. Los nombres `panel`, `cream` y `gold` se conservan
+   * como alias de compatibilidad para no romper las pantallas existentes.
+   * ---------------------------------------------------------------------- */
+  --background: #2b2927;
+  --surface: #383532;
+  --surface-soft: #322f2c;
+  --foreground: #f4f1ea;
+  --muted: #b5afa6;
+  --muted-soft: #a39c93;
+  --muted-strong: #d8d2c9;
+  --line: rgba(244, 241, 234, 0.1);
+  --line-strong: rgba(244, 241, 234, 0.18);
+  --accent: #c97a4a;
+  --accent-strong: #b36638;
+  --accent-soft: #d99a72;
+  --accent-wash: #3a2b23;
   --success: #34d399;
   --warning: #fbbf24;
-  --danger: #fb7185;
+  --danger: #f87171;
+  --info: #93c5fd;
+
+  /* Alias heredados de la paleta nocturna. */
+  --panel: var(--surface);
+  --panel-soft: #232120;
+  --panel-raised: #433f3c;
+  --cream: var(--foreground);
+  --gold: var(--accent);
+  --gold-strong: var(--accent-strong);
+  --gold-soft: var(--accent-soft);
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-soft: var(--surface-soft);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-soft: var(--muted-soft);
+  --color-muted-strong: var(--muted-strong);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-wash: var(--accent-wash);
+  --color-primary: var(--accent);
   --color-panel: var(--panel);
   --color-panel-soft: var(--panel-soft);
   --color-panel-raised: var(--panel-raised);
-  --color-line: var(--line);
-  --color-line-strong: var(--line-strong);
+  --color-cream: var(--cream);
   --color-gold: var(--gold);
   --color-gold-strong: var(--gold-strong);
   --color-gold-soft: var(--gold-soft);
-  --color-cream: var(--cream);
-  --color-muted: var(--muted);
-  --color-muted-strong: var(--muted-strong);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --color-info: var(--info);
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
+  --font-display: var(--font-fraunces), 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia,
+    serif;
 }
 
 html {
@@ -46,61 +75,56 @@ html {
 
 body {
   background-color: var(--background);
-  background-image:
-    radial-gradient(1100px 560px at 12% -8%, rgba(196, 154, 96, 0.09), transparent 62%),
-    radial-gradient(900px 520px at 100% 0%, rgba(196, 154, 96, 0.045), transparent 58%);
-  background-attachment: fixed;
-  color: var(--cream);
+  color: var(--foreground);
   font-family: var(--font-sans);
-  letter-spacing: 0.005em;
+  letter-spacing: -0.005em;
   text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background: rgba(196, 154, 96, 0.32);
-  color: #fffaf2;
+  background: rgba(201, 122, 74, 0.35);
+  color: var(--foreground);
 }
 
 /* Un solo foco visible para toda la app. Los componentes pueden reforzarlo. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
 input[type='checkbox'] {
-  accent-color: var(--gold-strong);
+  accent-color: var(--accent);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(201, 170, 118, 0.28) transparent;
+  scrollbar-color: rgba(244, 241, 234, 0.22) transparent;
 }
 
-/* Scroll fino alineado al prototipo */
+/* Scroll fino alineado al sistema. */
 .thin-scroll::-webkit-scrollbar { width: 6px; }
 .thin-scroll::-webkit-scrollbar-track { background: transparent; }
 .thin-scroll::-webkit-scrollbar-thumb {
-  background: rgba(201, 170, 118, 0.28);
+  background: rgba(244, 241, 234, 0.2);
   border-radius: 9999px;
 }
 .thin-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(201, 170, 118, 0.45);
+  background: rgba(244, 241, 234, 0.34);
 }
 
 /* Superficie base reutilizable: una sola receta para todas las tarjetas. */
 .surface {
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: var(--panel);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .surface-raised {
   border: 1px solid var(--line);
   border-radius: 14px;
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(196, 154, 96, 0.07), transparent 60%),
-    var(--panel);
+  background: var(--surface);
+  box-shadow: 0 24px 50px -32px rgba(0, 0, 0, 0.65);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -114,75 +138,84 @@ input[type='checkbox'] {
 }
 
 /* --------------------------------------------------------------------------
- * Páginas legales (posición 12): lectura larga, foco visible y contraste.
- * Sin dependencia de @tailwindcss/typography: el proyecto no lo instala.
+ * Páginas legales: lectura larga, foco visible y contraste.
+ * Todo vive en `components` para que las utilidades de Tailwind (capa
+ * `utilities`) sigan ganando dentro de formularios, errores y tarjetas de
+ * éxito. Además se excluye explícitamente `.not-prose` y sus descendientes.
  * ------------------------------------------------------------------------ */
-.legal-prose {
-  max-width: 75ch;
-  margin-inline: auto;
-  color: var(--cream);
-}
-.legal-prose > header + * {
-  margin-top: 1.5rem;
-}
-.legal-prose h2 {
-  margin-top: 2rem;
-  margin-bottom: 0.5rem;
-  font-size: 1rem;
-  line-height: 1.35;
-  font-weight: 700;
-  color: var(--cream);
-}
-.legal-prose h3 {
-  margin-top: 1.25rem;
-  margin-bottom: 0.35rem;
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: var(--cream);
-}
-.legal-prose p {
-  margin-top: 0.6rem;
-  font-size: 0.8125rem;
-  line-height: 1.75;
-  color: #c7c2ba;
-}
-.legal-prose ul,
-.legal-prose ol {
-  margin-top: 0.65rem;
-  padding-left: 1.3rem;
-  font-size: 0.8125rem;
-  line-height: 1.75;
-  color: #c7c2ba;
-}
-.legal-prose ul { list-style: disc; }
-.legal-prose ol { list-style: decimal; }
-.legal-prose li { margin-top: 0.35rem; }
-.legal-prose li::marker { color: rgba(201, 170, 118, 0.8); }
-.legal-prose strong { color: var(--cream); font-weight: 650; }
-.legal-prose a {
-  color: var(--gold-soft);
-  text-decoration: underline;
-  text-decoration-color: rgba(231, 197, 142, 0.35);
-  text-underline-offset: 3px;
-}
-.legal-prose a:hover { color: var(--gold); }
-.legal-prose a:focus-visible,
-.legal-prose button:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-.legal-prose code,
-.legal-prose .font-mono {
-  font-variant-numeric: tabular-nums;
-}
-.legal-note {
-  margin-top: 2.25rem !important;
-  border-top: 1px solid var(--line);
-  padding-top: 1rem;
-  font-size: 0.6875rem !important;
-  line-height: 1.7 !important;
-  color: #8a857c !important;
+@layer components {
+  .legal-prose {
+    max-width: 75ch;
+    margin-inline: auto;
+    color: var(--foreground);
+  }
+  .legal-prose > header + * {
+    margin-top: 1.5rem;
+  }
+  .legal-prose h2 {
+    margin-top: 2rem;
+    margin-bottom: 0.5rem;
+    font-size: 1rem;
+    line-height: 1.35;
+    font-weight: 700;
+    color: var(--foreground);
+  }
+  .legal-prose h3 {
+    margin-top: 1.25rem;
+    margin-bottom: 0.35rem;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--foreground);
+  }
+  .legal-prose :where(p):not(.not-prose):not(.not-prose *) {
+    margin-top: 0.6rem;
+    font-size: 0.8125rem;
+    line-height: 1.75;
+    color: var(--muted);
+  }
+  .legal-prose :where(ul, ol):not(.not-prose):not(.not-prose *) {
+    margin-top: 0.65rem;
+    padding-left: 1.3rem;
+    font-size: 0.8125rem;
+    line-height: 1.75;
+    color: var(--muted);
+  }
+  .legal-prose ul { list-style: disc; }
+  .legal-prose ol { list-style: decimal; }
+  .legal-prose :where(li):not(.not-prose):not(.not-prose *) {
+    margin-top: 0.35rem;
+  }
+  .legal-prose :where(li)::marker { color: var(--accent-soft); }
+  .legal-prose :where(strong):not(.not-prose):not(.not-prose *) {
+    color: var(--foreground);
+    font-weight: 650;
+  }
+  .legal-prose :where(a):not(.not-prose):not(.not-prose *) {
+    color: var(--accent-soft);
+    text-decoration: underline;
+    text-decoration-color: rgba(201, 122, 74, 0.45);
+    text-underline-offset: 3px;
+  }
+  .legal-prose :where(a):not(.not-prose):not(.not-prose *):hover {
+    color: var(--accent-strong);
+  }
+  .legal-prose :where(a, button):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  .legal-prose code,
+  .legal-prose .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+  .legal-note {
+    margin-top: 2.25rem;
+    border-top: 1px solid var(--line);
+    padding-top: 1rem;
+    font-size: 0.6875rem;
+    line-height: 1.7;
+    color: var(--muted-soft);
+  }
 }
 
 /* Impresión: la página legal sale en claro y sin navegación. */
@@ -190,12 +223,22 @@ input[type='checkbox'] {
   :root {
     color-scheme: light;
     --background: #ffffff;
-    --panel: #ffffff;
-    --panel-soft: #ffffff;
+    --surface: #ffffff;
+    --surface-soft: #ffffff;
     --line: #d6d3d1;
-    --cream: #1c1917;
+    --line-strong: #b8b2a8;
+    --foreground: #18181b;
+    --muted: #44403c;
+    --muted-soft: #57534e;
+    --muted-strong: #292524;
+    --accent: #8a4b26;
+    --accent-strong: #6f3a1c;
+    --accent-soft: #8a4b26;
+    --cream: #18181b;
+    --panel-soft: #ffffff;
+    --panel-raised: #ffffff;
   }
-  body { background: #fff !important; color: #1c1917 !important; }
+  body { background: #fff !important; color: #18181b !important; }
   header nav,
   footer,
   .no-print { display: none !important; }
@@ -207,8 +250,8 @@ input[type='checkbox'] {
   .legal-prose h1,
   .legal-prose h2,
   .legal-prose h3,
-  .legal-prose strong { color: #1c1917 !important; }
-  .legal-prose a { color: #1c1917 !important; text-decoration: underline; }
+  .legal-prose strong { color: #18181b !important; }
+  .legal-prose a { color: #18181b !important; text-decoration: underline; }
   .legal-prose { max-width: none; }
   a[href]::after { content: " (" attr(href) ")"; font-size: 0.65em; color: #57534e; }
 }

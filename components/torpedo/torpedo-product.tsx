@@ -1,0 +1,127 @@
+'use client';
+
+/* ============================================================================
+ * PRODUCTO TORPEDO — mallas compartidas por editor, Ficha HD y visor
+ * ----------------------------------------------------------------------------
+ * Cuerpo de cuero (panza hasta el hombro), calabaza, banda metálica cónica,
+ * base en cruz y costuras. La banda es la pieza de metal del prototipo y su
+ * pared exterior recibe el grabado principal; no hay corona plana. El diseño
+ * del cuerpo usa un material dedicado y nunca tiñe la banda, la base ni las
+ * costuras.
+ * ============================================================================ */
+
+import { useEffect, useMemo, useRef } from 'react';
+import type { MateProduct } from '@/lib/catalog';
+import type { TorpedoBodyDesignRenderInput } from '@/lib/torpedo-design';
+import {
+  buildTorpedoGeometries,
+  createTorpedoBandMaterial,
+  createTorpedoBandOuterMaterial,
+  createTorpedoGourdMaterial,
+  createTorpedoLeatherMaterial,
+  createTorpedoStitchMaterial,
+} from '@/three/torpedo-builder';
+import {
+  createTorpedoBodyDesignMaterial,
+  disposeTorpedoDesignMaterial,
+} from '@/three/torpedo-design-material';
+
+export interface TorpedoProductViewProps {
+  product: MateProduct;
+  bodyColor: string;
+  bodyRoughness: number;
+  bodyMetalness: number;
+  metalColor: string;
+  metalRoughness: number;
+  metalMetalness: number;
+  bodyDesign?: TorpedoBodyDesignRenderInput | null;
+}
+
+export default function TorpedoProductView({
+  product,
+  bodyColor,
+  bodyRoughness,
+  bodyMetalness,
+  metalColor,
+  metalRoughness,
+  metalMetalness,
+  bodyDesign = null,
+}: TorpedoProductViewProps) {
+  /* Medidas fijas: no depende de D_ext/D_int. */
+  const geometry = useMemo(() => buildTorpedoGeometries(product), [product]);
+
+  const leather = useMemo(
+    () =>
+      createTorpedoLeatherMaterial({
+        color: bodyColor,
+        roughness: bodyRoughness,
+        metalness: bodyMetalness,
+      }),
+    [bodyColor, bodyRoughness, bodyMetalness],
+  );
+  const bodyDesignMaterial = useMemo(
+    () =>
+      bodyDesign
+        ? createTorpedoBodyDesignMaterial(
+            { color: bodyColor, roughness: bodyRoughness, metalness: bodyMetalness },
+            bodyDesign,
+          )
+        : null,
+    [bodyDesign, bodyColor, bodyRoughness, bodyMetalness],
+  );
+
+  const previousBodyMaterial = useRef<ReturnType<typeof createTorpedoBodyDesignMaterial> | null>(null);
+  useEffect(() => {
+    const previous = previousBodyMaterial.current;
+    if (previous && previous !== bodyDesignMaterial) disposeTorpedoDesignMaterial(previous);
+    previousBodyMaterial.current = bodyDesignMaterial;
+  }, [bodyDesignMaterial]);
+
+  const gourd = useMemo(() => createTorpedoGourdMaterial(), []);
+  const stitches = useMemo(() => createTorpedoStitchMaterial(), []);
+  const bandMetal = useMemo(
+    () =>
+      createTorpedoBandMaterial({
+        color: metalColor,
+        roughness: metalRoughness,
+        metalness: metalMetalness,
+      }),
+    [metalColor, metalRoughness, metalMetalness],
+  );
+  const bandOuter = useMemo(
+    () =>
+      createTorpedoBandOuterMaterial({
+        color: metalColor,
+        roughness: metalRoughness,
+        metalness: metalMetalness,
+      }),
+    [metalColor, metalRoughness, metalMetalness],
+  );
+
+  return (
+    <group>
+      {/* 1. Cuerpo de cuero + calabaza */}
+      <mesh
+        geometry={geometry.body}
+        material={bodyDesignMaterial ?? leather}
+        castShadow
+        receiveShadow
+      />
+      <mesh geometry={geometry.gourd} material={gourd} receiveShadow />
+
+      {/* 2. Banda metálica cónica: perfil interior + cono exterior de grabado */}
+      <mesh geometry={geometry.band} material={bandMetal} castShadow receiveShadow />
+      <mesh
+        geometry={geometry.bandEngraving}
+        material={bandOuter}
+        castShadow
+        receiveShadow
+      />
+
+      {/* 3. Base en cruz + disco + costuras */}
+      <mesh geometry={geometry.base} material={leather} castShadow receiveShadow />
+      <mesh geometry={geometry.hub} material={leather} castShadow receiveShadow />
+      <mesh geometry={geometry.stitches} material={stitches} castShadow />
+    </group>
+  );
+}

@@ -30,6 +30,7 @@ import {
   isMateBoxProduct,
   isMateThermoGeometry,
   isThermoProduct,
+  isTorpedoProduct,
   resolveProduct,
   type BoxSpec,
   type BoardSpec,
@@ -45,6 +46,7 @@ import {
   marginSheetLine,
   type OverflowCheck,
 } from '@/lib/overflow';
+import { evaluateTorpedoBandOverflow } from '@/lib/torpedo-band-engraving';
 import {
   boxBodyColor,
   boxColorName,
@@ -338,6 +340,7 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
   const isBox = isBoxProduct(product);
   const isBoard = isBoardProduct(product);
   const isMateBox = isMateBoxProduct(product);
+  const fixed = isTorpedoProduct(product) ? product.fixed : null;
   const thermoConfig = normalizeThermoConfig(state.thermo);
   const boxConfig = normalizeBoxConfig(state.box);
   const boardConfig = normalizeBoardConfig(state.board);
@@ -347,13 +350,18 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
   // El termo no tiene virola: sus tarjetas son capacidad / alto / diámetro.
   // La caja, la tabla y la caja bolsa tampoco: sus tarjetas son medidas y
   // superficie.
-  const extMm = isThermo
-    ? Number((product.thermo.radiusMm * 2).toFixed(2))
-    : isBox || isBoard || isMateBox
+  const extMm = fixed
+    ? Number(fixed.extDiameterMm.toFixed(2))
+    : isThermo
+      ? Number((product.thermo.radiusMm * 2).toFixed(2))
+      : isBox || isBoard || isMateBox
+        ? null
+        : vigente(state.extDiameter, 'D_ext');
+  const intMm = fixed
+    ? Number(fixed.intDiameterMm.toFixed(2))
+    : isThermo || isBox || isBoard || isMateBox
       ? null
-      : vigente(state.extDiameter, 'D_ext');
-  const intMm =
-    isThermo || isBox || isBoard || isMateBox ? null : vigente(state.intDiameter, 'D_int');
+      : vigente(state.intDiameter, 'D_int');
   const bandaMm =
     extMm !== null && intMm !== null && intMm < extMm
       ? Number(((extMm - intMm) / 2).toFixed(2))
@@ -516,7 +524,9 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
           ? mateboxColorEtiqueta
           : isThermo
             ? thermoFinishLabel(thermoConfig.finish)
-            : formatVirolaCard(state.metalPreset ?? 'alpaca', state.virolaColor),
+            : isTorpedoProduct(product) && input.designAssetPresent
+              ? `${formatVirolaCard(state.metalPreset ?? 'alpaca', state.virolaColor)} · Grabado en relieve`
+              : formatVirolaCard(state.metalPreset ?? 'alpaca', state.virolaColor),
     cuerpoEtiqueta: isBoard
       ? formatBoardBurnLabel(boardConfig.burnIntensity)
       : isBox
@@ -632,6 +642,11 @@ export interface OverflowCheckInput {
    * con la escala del diseño; no hay rotación 2D.
    */
   matebox?: { spec: MateBoxSpec; aspect: number } | null;
+  /**
+   * Torpedo: la banda recibe una tira envolvente, no un anillo polar. Con el
+   * alto grabable del cono, solo la escala > 100 % recorta la tira.
+   */
+  torpedo?: { bandHeightMm: number } | null;
 }
 
 /**
@@ -643,6 +658,9 @@ export interface OverflowCheckInput {
  */
 export function currentOverflowCheck(input: OverflowCheckInput): OverflowCheck | null {
   if (!input.hasDesignAsset) return null;
+  if (input.torpedo) {
+    return evaluateTorpedoBandOverflow(input.torpedo.bandHeightMm, input.scalePct);
+  }
   if (input.box) {
     return evaluateBoxOverflow(input.box.spec, {
       scalePct: input.scalePct,

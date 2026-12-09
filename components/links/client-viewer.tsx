@@ -42,6 +42,7 @@ import {
   isMateThermoGeometry,
   isQuencherGeometry,
   isThermoProduct,
+  isTorpedoProduct,
   resolveProduct,
 } from '@/lib/catalog';
 import { normalizeThermoConfig, thermoColorName, thermoFinishLabel } from '@/lib/thermo';
@@ -85,7 +86,7 @@ const ViewerScene = dynamic(() => import('@/components/links/viewer-scene'), {
   ssr: false,
   loading: () => (
     <div className="absolute inset-0 flex items-center justify-center">
-      <p className="text-xs text-stone-500">Cargando escena…</p>
+      <p className="text-xs text-white/60">Cargando escena…</p>
     </div>
   ),
 });
@@ -123,6 +124,47 @@ async function rasterizeAsset(url: string): Promise<HTMLCanvasElement | null> {
     return canvas;
   } catch {
     return null; // variante "no disponible" (§6): las demás siguen operando
+  }
+}
+
+/**
+ * Imagen FUENTE del diseño Imperial: a diferencia del grabado de la corona
+ * (contain-fit cuadrado), conserva el aspecto real porque los modos Logo y
+ * Mosaico lo usan. El cuerpo usa fondo blanco (asset de sesión del editor); la
+ * banda conserva el alfa para que el compositor de relieve lo trate como metal
+ * liso. Fallo ⇒ null y la pieza sale lisa (degradación honesta).
+ */
+async function rasterizeDesignSource(
+  url: string,
+  background: 'white' | 'transparent' = 'white',
+): Promise<HTMLCanvasElement | null> {
+  try {
+    const img = new Image();
+    img.decoding = 'async';
+    img.crossOrigin = 'anonymous';
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('asset caído'));
+      img.src = url;
+    });
+    const srcW = img.naturalWidth || 1024;
+    const srcH = img.naturalHeight || 1024;
+    const s = Math.min(1, 1024 / Math.max(srcW, srcH));
+    const w = Math.max(1, Math.round(srcW * s));
+    const h = Math.max(1, Math.round(srcH * s));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    if (background === 'white') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvas;
+  } catch {
+    return null;
   }
 }
 
@@ -261,7 +303,7 @@ function InlineError({ children }: { children: ReactNode }) {
   return (
     <p
       aria-live="polite"
-      className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200"
+      className="rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-2 text-[11px] leading-relaxed text-warning"
     >
       <Repeat className="mr-1 inline size-3" />
       {children}
@@ -363,6 +405,51 @@ export default function ClientViewer({
       variant && variant.assetUrl ? (assets.get(variant.assetUrl) ?? null) : null,
     [assets],
   );
+
+  /* Imperial: las fuentes del cuerpo/banda se cargan aparte del grabado de la
+   * corona (aspecto propio). Si una falla, el visor muestra esa pieza lisa. */
+  const imperialBodyUrl = view.mate.imperialBody?.assetUrl ?? null;
+  const imperialBandUrl = view.mate.imperialBand?.assetUrl ?? null;
+  const [imperialAssets, setImperialAssets] = useState<{
+    body: HTMLCanvasElement | null;
+    band: HTMLCanvasElement | null;
+  }>({ body: null, band: null });
+
+  useEffect(() => {
+    let alive = true;
+    setImperialAssets({ body: null, band: null });
+    if (!imperialBodyUrl && !imperialBandUrl) return;
+    void (async () => {
+      const [body, band] = await Promise.all([
+        imperialBodyUrl ? rasterizeDesignSource(imperialBodyUrl) : Promise.resolve(null),
+        imperialBandUrl
+          ? rasterizeDesignSource(imperialBandUrl, 'transparent')
+          : Promise.resolve(null),
+      ]);
+      if (alive) setImperialAssets({ body, band });
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [imperialBodyUrl, imperialBandUrl]);
+
+  /* Torpedo: fuente de sesión del cuerpo de cuero, con carga aparte para no
+   * bloquear el grabado de la banda metálica. */
+  const torpedoBodyUrl = view.mate.torpedoBody?.assetUrl ?? null;
+  const [torpedoBodyCanvas, setTorpedoBodyCanvas] = useState<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setTorpedoBodyCanvas(null);
+    if (!torpedoBodyUrl) return;
+    void (async () => {
+      const body = await rasterizeDesignSource(torpedoBodyUrl);
+      if (alive) setTorpedoBodyCanvas(body);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [torpedoBodyUrl]);
 
   const [activeId, setActiveId] = useState<LinkVariantId | null>(null);
   const [fade, setFade] = useState<{ id: LinkVariantId; alpha: number } | null>(null);
@@ -716,12 +803,12 @@ export default function ClientViewer({
   /* Payload dañado O (assets cargados y NINGUNO sano) ⇒ página amable (§6). */
   if (view.variants.length === 0 || (!loading && !anyAvailable)) {
     return (
-      <main className="flex min-h-screen flex-col bg-[#0b0b0d]">
+      <main className="flex min-h-screen flex-col bg-background">
         <div className="flex flex-1 items-center justify-center px-6 py-12 text-center">
           <div className="max-w-sm space-y-3">
-            <Info className="mx-auto size-8 text-gold-soft" />
-            <h1 className="text-sm font-bold text-stone-100">Esta propuesta no está disponible</h1>
-            <p className="text-xs leading-relaxed text-stone-400">
+            <Info className="mx-auto size-8 text-accent" />
+            <h1 className="text-sm font-bold text-foreground">Esta propuesta no está disponible</h1>
+            <p className="text-xs leading-relaxed text-muted">
               El taller puede enviarte un enlace nuevo con las opciones vigentes.
             </p>
             {view.workshop.whatsapp && view.workshop.whatsapp.length >= 6 && (
@@ -828,7 +915,8 @@ export default function ClientViewer({
     : [
         { title: 'Modelo', body: modelo.etiqueta },
         {
-          title: 'Virola (mm)',
+          /* Torpedo: la pieza metálica es una banda cónica, no una virola. */
+          title: isTorpedoProduct(product) ? 'Banda (mm)' : 'Virola (mm)',
           body: `${virola} · Ø ${view.mate.extDiameter} mm ext. / Ø ${view.mate.intDiameter} mm int.`,
         },
         { title: 'Cuerpo', body: cuerpo },
@@ -837,34 +925,34 @@ export default function ClientViewer({
   const sendingObservation = observationStatus === 'sending';
 
   return (
-    <main className="flex h-screen flex-col overflow-hidden bg-[#0b0b0d]">
+    <main className="flex h-screen flex-col overflow-hidden bg-background">
       {/* ── Top bar glassmorphism (§4): logo + nombre + "Vista Previa Oficial" ── */}
-      <header className="flex items-center gap-2.5 border-b border-white/10 bg-black/40 px-4 py-2.5 backdrop-blur">
+      <header className="flex items-center gap-2.5 border-b border-line bg-[#232120]/85 px-4 py-2.5 backdrop-blur">
         {view.workshop.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={view.workshop.logoUrl} alt="" className="size-9 rounded-lg object-cover" />
         ) : (
-          <span className="flex size-9 items-center justify-center rounded-lg bg-gold/20 text-[11px] font-bold text-gold-soft">
+          <span className="flex size-9 items-center justify-center rounded-lg bg-accent/20 text-[11px] font-bold text-accent">
             {initialsOf(view.workshop.name)}
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-bold text-stone-100">{view.workshop.name}</p>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-gold-soft/80">
+          <p className="truncate text-xs font-bold text-foreground">{view.workshop.name}</p>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-accent/80">
             Vista previa oficial
           </p>
         </div>
       </header>
 
       {expiresLabel && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-gold/20 bg-gold/[0.06] px-4 py-1.5 text-[11px] leading-relaxed text-stone-300">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-accent/20 bg-accent/[0.06] px-4 py-1.5 text-[11px] leading-relaxed text-muted-strong">
           <span>Vigencia de la propuesta: hasta el {expiresLabel}.</span>
           {hoursLeft !== null && hoursLeft <= LINK_WARN_HOURS ? (
-            <span className="font-bold text-amber-300">
+            <span className="font-bold text-warning">
               {hoursLeft <= 0 ? 'Vence en menos de 1 h' : `Vence en ${hoursLeft} h`}
             </span>
           ) : (
-            <span className="text-stone-500">
+            <span className="text-muted-soft">
               Los enlaces nuevos duran {LINK_TTL_HOURS} horas y una observación no renueva la
               vigencia.
             </span>
@@ -873,7 +961,7 @@ export default function ClientViewer({
       )}
 
       {/* ── Escena 3D (sin guías/medidas/marca; giro tenue pausable) ────────── */}
-      <section className="relative min-h-0 flex-1">
+      <section className="relative min-h-0 flex-1 bg-[#1C1A19]">
         <ViewerScene
           view={view}
           layer={{ variant: activeVariant, asset: canvasOf(activeVariant), alpha: 1 }}
@@ -882,10 +970,13 @@ export default function ClientViewer({
               ? { variant: fadeVariant, asset: canvasOf(fadeVariant), alpha: fade.alpha }
               : null
           }
+          imperialBodyCanvas={imperialAssets.body}
+          imperialBandCanvas={imperialAssets.band}
+          torpedoBodyCanvas={torpedoBodyCanvas}
           onUserInteracted={() => setHint(false)}
         />
         {hint && (
-          <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-stone-300 backdrop-blur">
+          <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-line-strong bg-surface/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-muted-strong backdrop-blur">
             {isMateBox
               ? 'Arrastrá para explorar la caja'
               : isBoard
@@ -894,14 +985,14 @@ export default function ClientViewer({
           </div>
         )}
         {!canvasOf(activeVariant) && (
-          <div className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/10 bg-black/50 px-3 py-1.5 text-[11px] text-stone-300 backdrop-blur">
+          <div className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-line bg-surface/90 px-3 py-1.5 text-[11px] text-muted-strong backdrop-blur">
             <Loader2 className="size-3 animate-spin" /> Cargando diseño…
           </div>
         )}
       </section>
 
       {/* ── Barra inferior: selector + acordeón + decisión/observación ─────── */}
-      <section className="max-h-[38vh] space-y-2.5 overflow-y-auto border-t border-white/10 bg-black/40 px-4 pb-4 pt-3 backdrop-blur">
+      <section className="max-h-[38vh] space-y-2.5 overflow-y-auto border-t border-line bg-surface px-4 pb-4 pt-3 backdrop-blur">
         {/* Selector plano de opciones: los links nuevos publican UNA sola. */}
         {view.variants.length > 1 && (
           <div className="flex flex-wrap gap-1.5">
@@ -919,10 +1010,10 @@ export default function ClientViewer({
                   aria-pressed={selected}
                   className={`flex min-w-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors ${
                     selected
-                      ? 'border-gold bg-gold/15 text-gold-soft'
+                      ? 'border-accent bg-accent/15 text-accent'
                       : disabled
-                        ? 'cursor-not-allowed border-white/10 text-stone-600'
-                        : 'border-white/20 text-stone-300 hover:border-white/40'
+                        ? 'cursor-not-allowed border-line text-muted-soft/75'
+                        : 'border-line-strong text-muted-strong hover:border-accent/40'
                   }`}
                 >
                   <span className="rounded-full border border-current px-1 text-[11px]">{v.id}</span>
@@ -938,34 +1029,34 @@ export default function ClientViewer({
         {/* Acordeón de resumen: Modelo / Virola (mm) / Cuerpo — SOLO eso (R7) */}
         <div className="text-[11px]">
           {summaryRows.map((row) => (
-            <details key={row.title} className="group rounded-lg border border-white/10 bg-white/[0.04]">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 font-bold text-stone-200 [&::-webkit-details-marker]:hidden">
+            <details key={row.title} className="group rounded-lg border border-line bg-foreground/[.03]">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 font-bold text-foreground/90 [&::-webkit-details-marker]:hidden">
                 {row.title}
-                <ChevronDown className="size-3.5 text-stone-500 transition-transform group-open:rotate-180" />
+                <ChevronDown className="size-3.5 text-muted-soft transition-transform group-open:rotate-180" />
               </summary>
-              <p className="border-t border-white/10 px-3 py-2 text-stone-400">{row.body}</p>
+              <p className="border-t border-line px-3 py-2 text-muted">{row.body}</p>
             </details>
           ))}
         </div>
 
         {/* ── Decisión (R14.1/R14.8) ─────────────────────────────────────── */}
         {decisionStatus === 'novigente' ? (
-          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200">
+          <p className="rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-2 text-[11px] leading-relaxed text-warning">
             Esta propuesta ya no está vigente — pedile al taller un enlace nuevo.
           </p>
         ) : decided ? (
           <>
           {isRejected ? (
             /* Tarjeta de RECHAZO: el motivo ES la observación (R14.3). */
-            <div className="space-y-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2">
-              <p className="text-[11px] font-bold text-rose-300">RECHAZADO</p>
-              <p className="text-[11px] text-rose-200/80">{formatLinkDate(decisionAt)}</p>
+            <div className="space-y-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2">
+              <p className="text-[11px] font-bold text-danger">RECHAZADO</p>
+              <p className="text-[11px] text-danger/80">{formatLinkDate(decisionAt)}</p>
               {observation && (
-                <p className="whitespace-pre-wrap break-words rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] leading-relaxed text-stone-200">
+                <p className="whitespace-pre-wrap break-words rounded-md border border-line bg-surface px-2 py-1.5 text-[11px] leading-relaxed text-foreground/90">
                   {observation}
                 </p>
               )}
-              <p className="text-[11px] text-stone-500">
+              <p className="text-[11px] text-muted-soft">
                 Observación: {channelLabel(observationChannel)}
                 <EmailStatus
                   channel={observationChannel}
@@ -974,7 +1065,7 @@ export default function ClientViewer({
                 />
               </p>
               {decisionChannel && decisionChannel !== observationChannel && (
-                <p className="text-[11px] text-stone-500">
+                <p className="text-[11px] text-muted-soft">
                   Aviso de rechazo: {channelLabel(decisionChannel)}
                   <EmailStatus
                     channel={decisionChannel}
@@ -996,12 +1087,12 @@ export default function ClientViewer({
             </div>
           ) : (
             /* Tarjeta de APROBACIÓN (nueva o legacy R14.13). */
-            <div className="space-y-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
-              <p className="text-[11px] font-bold text-emerald-300">
+            <div className="space-y-1.5 rounded-lg border border-success/30 bg-success/10 px-3 py-2">
+              <p className="text-[11px] font-bold text-success">
                 <Check className="mr-1 inline size-3.5" />
                 APROBADO{decisionCardLabel ? ` · ${decisionCardLabel}` : ''}
               </p>
-              <p className="text-[11px] text-emerald-200/80">
+              <p className="text-[11px] text-success/80">
                 {formatLinkDate(decisionAt)}
                 {isLegacyOnly ? ' · Aprobación registrada previamente' : ''}
               </p>
@@ -1016,7 +1107,7 @@ export default function ClientViewer({
                 </Button>
               ) : (
                 <div className="space-y-1.5">
-                  <code className="block rounded-md border border-white/10 bg-black/40 px-2.5 py-1.5 text-center font-mono text-[12px] tracking-wide text-stone-100">
+                  <code className="block rounded-md border border-line bg-surface px-2.5 py-1.5 text-center font-mono text-[12px] tracking-wide text-foreground">
                     {approvalCode(view.linkId, decisionVariantId ?? 'A')}
                   </code>
                   <Button
@@ -1026,13 +1117,13 @@ export default function ClientViewer({
                     onClick={() => void copyCode()}
                   >
                     {copied ? (
-                      <Check className="size-3.5 text-emerald-400" />
+                      <Check className="size-3.5 text-success" />
                     ) : (
                       <Copy className="size-3.5" />
                     )}
                     Copiar código de aprobación
                   </Button>
-                  <p className="text-[11px] leading-relaxed text-stone-500">
+                  <p className="text-[11px] leading-relaxed text-muted-soft">
                     {view.variants.length === 1
                       ? 'Ponete en contacto con el taller indicando que aprobaste este diseño.'
                       : `Ponete en contacto con el taller indicando que aprobaste la opción ${decisionVariantId ?? 'A'}.`}
@@ -1069,7 +1160,7 @@ export default function ClientViewer({
               <Button
                 variant="outline"
                 size="md"
-                className="min-h-11 w-full justify-center border-rose-500/30 text-rose-200 hover:border-rose-400/50 hover:text-rose-100"
+                className="min-h-11 w-full justify-center border-danger/30 text-danger hover:border-danger/50 hover:text-danger"
                 disabled={sendingDecision || !targetVariantId}
                 onClick={() => {
                   setRejectOpen((open) => !open);
@@ -1083,10 +1174,10 @@ export default function ClientViewer({
 
             {/* Formulario de rechazo: motivo obligatorio si no hay observación. */}
             {rejectOpen && (
-              <div className="space-y-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2">
-                <p className="text-[11px] font-bold text-rose-200">Rechazar el diseño</p>
+              <div className="space-y-1.5 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2">
+                <p className="text-[11px] font-bold text-danger">Rechazar el diseño</p>
                 {observation ? (
-                  <p className="whitespace-pre-wrap break-words rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] leading-relaxed text-stone-200">
+                  <p className="whitespace-pre-wrap break-words rounded-md border border-line bg-surface px-2 py-1.5 text-[11px] leading-relaxed text-foreground/90">
                     {observation}
                   </p>
                 ) : (
@@ -1100,11 +1191,11 @@ export default function ClientViewer({
                       onChange={(e) => setRejectText(e.target.value)}
                       rows={3}
                       placeholder="Contale al taller por qué rechazás el diseño…"
-                      className="w-full resize-none rounded-md border border-white/10 bg-black/40 px-2.5 py-2 text-[11px] text-stone-100 placeholder:text-stone-600 focus:border-gold/50 focus:outline-none"
+                      className="w-full resize-none rounded-md border border-line bg-surface px-2.5 py-2 text-[11px] text-foreground placeholder:text-muted-soft focus:border-accent/50 focus:outline-none"
                     />
                     <p
                       aria-live="polite"
-                      className={`text-right text-[11px] ${rejectTooLong ? 'text-rose-300' : 'text-stone-500'}`}
+                      className={`text-right text-[11px] ${rejectTooLong ? 'text-danger' : 'text-muted-soft'}`}
                     >
                       {rejectLength}/{OBSERVATION_MAX}
                     </p>
@@ -1172,12 +1263,12 @@ export default function ClientViewer({
 
         {/* ── Observación sola (R14.4): antes o después de aprobar ────────── */}
         {!isRejected && observation && (
-          <div className="space-y-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2">
-            <p className="text-[11px] font-bold text-sky-300">TU OBSERVACIÓN</p>
-            <p className="whitespace-pre-wrap break-words rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-[11px] leading-relaxed text-stone-200">
+          <div className="space-y-1.5 rounded-lg border border-info/30 bg-info/10 px-3 py-2">
+            <p className="text-[11px] font-bold text-info">TU OBSERVACIÓN</p>
+            <p className="whitespace-pre-wrap break-words rounded-md border border-line bg-surface px-2 py-1.5 text-[11px] leading-relaxed text-foreground/90">
               {observation}
             </p>
-            <p className="text-[11px] text-stone-500">
+            <p className="text-[11px] text-muted-soft">
               {formatLinkDate(observationAt)} · {channelLabel(observationChannel)}
               <EmailStatus
                 channel={observationChannel}
@@ -1207,18 +1298,18 @@ export default function ClientViewer({
                 setObservationError(null);
               }}
               aria-expanded={observationOpen}
-              className="flex w-full items-center justify-between rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-[11px] font-bold text-stone-200"
+              className="flex w-full items-center justify-between rounded-lg border border-line bg-foreground/[.03] px-3 py-2 text-[11px] font-bold text-foreground/90"
             >
               <span className="flex items-center gap-1.5">
                 <MessageSquare className="size-3.5" /> ¿Querés dejar una observación?
               </span>
               <ChevronDown
-                className={`size-3.5 text-stone-500 transition-transform ${observationOpen ? 'rotate-180' : ''}`}
+                className={`size-3.5 text-muted-soft transition-transform ${observationOpen ? 'rotate-180' : ''}`}
               />
             </button>
 
             {observationOpen && (
-              <div className="space-y-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2">
+              <div className="space-y-1.5 rounded-lg border border-line bg-foreground/[.03] px-3 py-2">
                 <label htmlFor="link-observation" className="sr-only">
                   Observación para el taller
                 </label>
@@ -1228,11 +1319,11 @@ export default function ClientViewer({
                   onChange={(e) => setObservationText(e.target.value)}
                   rows={3}
                   placeholder="Contale al taller qué te gustaría cambiar…"
-                  className="w-full resize-none rounded-md border border-white/10 bg-black/40 px-2.5 py-2 text-[11px] text-stone-100 placeholder:text-stone-600 focus:border-gold/50 focus:outline-none"
+                  className="w-full resize-none rounded-md border border-line bg-surface px-2.5 py-2 text-[11px] text-foreground placeholder:text-muted-soft focus:border-accent/50 focus:outline-none"
                 />
                 <p
                   aria-live="polite"
-                  className={`text-right text-[11px] ${observationTooLong ? 'text-rose-300' : 'text-stone-500'}`}
+                  className={`text-right text-[11px] ${observationTooLong ? 'text-danger' : 'text-muted-soft'}`}
                 >
                   {observationLengthNow}/{OBSERVATION_MAX}
                 </p>

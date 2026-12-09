@@ -9,23 +9,23 @@ const TONE_STYLES: Record<
   { container: string; icon: string; Icon: typeof Info }
 > = {
   info: {
-    container: 'border-sky-500/35 bg-sky-500/10 text-sky-100',
-    icon: 'text-sky-300',
+    container: 'border-info/35 bg-info/10 text-info',
+    icon: 'text-info',
     Icon: Info,
   },
   success: {
-    container: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-100',
-    icon: 'text-emerald-300',
+    container: 'border-success/35 bg-success/10 text-success',
+    icon: 'text-success',
     Icon: CheckCircle2,
   },
   warning: {
-    container: 'border-amber-500/40 bg-amber-500/10 text-amber-100',
-    icon: 'text-amber-300',
+    container: 'border-warning/40 bg-warning/10 text-warning',
+    icon: 'text-warning',
     Icon: AlertTriangle,
   },
   danger: {
-    container: 'border-rose-500/40 bg-rose-500/10 text-rose-100',
-    icon: 'text-rose-300',
+    container: 'border-danger/40 bg-danger/10 text-danger',
+    icon: 'text-danger',
     Icon: ShieldAlert,
   },
 };
@@ -53,7 +53,7 @@ export default function Notice({
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
       className={cn(
-        'flex items-start gap-3 rounded-xl border px-4 py-3.5 text-base leading-relaxed shadow-sm shadow-black/10',
+        'flex items-start gap-3 rounded-xl border px-4 py-3.5 text-base leading-relaxed shadow-sm shadow-black/30',
         container,
         className,
       )}

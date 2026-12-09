@@ -33,7 +33,8 @@ import { canonicalSiteOrigin } from '@/lib/http/origin';
 import { gate, type Plan } from '@/lib/permissions';
 import { resolveBranding } from '@/lib/branding';
 import { useEditorStore } from '@/lib/store/editor';
-import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, isTorpedoProduct, resolveProduct } from '@/lib/catalog';
+import { torpedoDimensions } from '@/lib/torpedo-geometry';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { boxAssetAspect } from '@/lib/compose-box-print';
 import { boardAssetAspect } from '@/lib/compose-board-print';
@@ -49,6 +50,7 @@ import { OBSERVACIONES_MAX } from '@/lib/quote/texts';
 import { canonicalLinkUrl, whatsappShareHref } from '@/lib/links/states';
 import { useDialogFocus } from '@/lib/ui/use-dialog-focus';
 import { overflowBannerText } from '@/lib/overflow';
+import { torpedoOverflowBannerText } from '@/lib/torpedo-design';
 import {
   downloadBlob,
   ensureVerifiedTicket,
@@ -92,27 +94,27 @@ function FichaCard({
   caption?: string | null;
 }) {
   const styleByState: Record<string, string> = {
-    safe: 'border-emerald-500/40 bg-emerald-500/10',
-    risk: 'border-amber-500/45 bg-amber-500/10',
-    plain: 'border-gold/20 bg-black/20',
+    safe: 'border-success/40 bg-success/10',
+    risk: 'border-warning/45 bg-warning/10',
+    plain: 'border-accent/20 bg-surface-soft',
   };
   const inkByState: Record<string, string> = {
-    safe: 'text-emerald-300',
-    risk: 'text-amber-300',
-    plain: 'text-stone-100',
+    safe: 'text-success',
+    risk: 'text-warning',
+    plain: 'text-foreground',
   };
   return (
     <div
       className={`rounded-xl border px-3 py-2.5 ${styleByState[state] ?? styleByState.plain}`}
       data-card={title}
     >
-      <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-stone-400">{title}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-muted">{title}</p>
       <p
         className={`mt-1 text-sm font-semibold leading-tight ${inkByState[state] ?? inkByState.plain}`}
       >
         {value}
       </p>
-      {caption ? <p className="mt-0.5 text-[11px] text-stone-500">{caption}</p> : null}
+      {caption ? <p className="mt-0.5 text-[11px] text-muted-soft">{caption}</p> : null}
     </div>
   );
 }
@@ -120,7 +122,7 @@ function FichaCard({
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft">
+      <span className="text-[11px] font-semibold uppercase tracking-[.18em] text-accent">
         {children}
       </span>
       <span className="h-px flex-1 bg-line" />
@@ -181,6 +183,14 @@ export default function QuoteModal({
   const captureNow = useCallback((): FichaSnapshot | null => {
     const s = useEditorStore.getState();
     const product = resolveProduct(s.mateModel);
+    const fixed = isTorpedoProduct(product) ? product.fixed : null;
+    const torpedoProduct = isTorpedoProduct(product) ? product : null;
+    const torpedoBandHeightMm = torpedoProduct
+      ? (() => {
+          const dims = torpedoDimensions(torpedoProduct);
+          return dims.bandEngravingTopY - dims.bandEngravingBaseY;
+        })()
+      : 0;
     const brand = resolveBranding(
       {
         brandName: profile.brandName,
@@ -218,9 +228,12 @@ export default function QuoteModal({
         hasDesignAsset: s.designAsset != null,
         inkEnvelope: s.inkEnvelope,
         inkScanDegraded: s.inkScanDegraded,
-        baseSideMm: s.designAsset?.baseSideMm ?? s.extDiameter,
-        extDiameterMm: s.extDiameter,
-        intDiameterMm: s.intDiameter,
+        baseSideMm:
+          s.designAsset?.baseSideMm ??
+          fixed?.engravingOuterDiameterMm ??
+          s.extDiameter,
+        extDiameterMm: fixed?.engravingOuterDiameterMm ?? s.extDiameter,
+        intDiameterMm: fixed?.engravingInnerDiameterMm ?? s.intDiameter,
         scalePct: s.design.scale,
         thermo: isThermoProduct(product)
           ? {
@@ -249,6 +262,7 @@ export default function QuoteModal({
               aspect: mateBoxAssetAspect(s.designAsset?.canvas ?? null),
             }
           : null,
+        torpedo: torpedoProduct ? { bandHeightMm: torpedoBandHeightMm } : null,
       }),
       inkDegraded: s.inkScanDegraded,
       brand,
@@ -293,6 +307,15 @@ export default function QuoteModal({
         board: s.board,
         matebox: s.matebox,
         boxTintApplies: Boolean(s.designAsset),
+        imperialBodyDesign: s.imperialBodyAsset
+          ? { canvas: s.imperialBodyAsset.canvas, config: s.imperialBody }
+          : null,
+        imperialBandDesign: s.imperialBandAsset
+          ? { canvas: s.imperialBandAsset.canvas, config: s.imperialBand }
+          : null,
+        torpedoBodyDesign: s.torpedoBodyAsset
+          ? { canvas: s.torpedoBodyAsset.canvas, config: s.torpedoBody }
+          : null,
         widthCss: 430,
         heightCss: 470,
       });
@@ -482,36 +505,36 @@ export default function QuoteModal({
       role="dialog"
       aria-modal="true"
       aria-label="Ficha técnica del producto"
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4 backdrop-blur-sm outline-none"
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/60 p-4 backdrop-blur-sm outline-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div className="mx-auto my-6 w-full max-w-4xl overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl">
         {/* ── Header: marca R4 + badge R1 + Actualizar ────────────────────── */}
-        <div className="flex items-center gap-3 border-b border-line bg-black/30 px-5 py-4">
+        <div className="flex items-center gap-3 border-b border-line bg-surface px-5 py-4">
           {profile.logoThumbUrl && snapshot?.brand.logoThumbUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={snapshot.brand.logoThumbUrl}
               alt={snapshot.brand.title}
-              className="h-11 w-11 rounded-xl border border-gold/30 object-cover"
+              className="h-11 w-11 rounded-xl border border-accent/30 object-cover"
             />
           ) : (
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-gold/30 bg-white font-black text-gold">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-accent/30 bg-accent/15 font-black text-accent">
               {(snapshot?.brand.initials ?? 'MT').slice(0, 2)}
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-stone-100">
+            <p className="truncate text-sm font-semibold text-foreground">
               {snapshot?.brand.title ?? 'Ficha técnica'}
             </p>
-            <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-gold-soft">
+            <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-accent">
               Ficha del producto
             </p>
           </div>
           {snapshot && (
-            <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-300">
+            <span className="shrink-0 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-success">
               Actualizado a las{' '}
               {new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit' }).format(
                 new Date(snapshot.capturedAt),
@@ -526,7 +549,7 @@ export default function QuoteModal({
             type="button"
             aria-label="Cerrar ficha"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-stone-500 transition hover:bg-white/5 hover:text-stone-200"
+            className="rounded-lg p-1.5 text-muted-soft transition hover:bg-foreground/[.04] hover:text-foreground/90"
           >
             <X className="h-4 w-4" />
           </button>
@@ -536,28 +559,28 @@ export default function QuoteModal({
           {/* ── R1/R2: vista HD del render (sin guías, sin watermark) + R5 ──── */}
           <div className="grid gap-5 lg:grid-cols-[minmax(0,430px)_1fr]">
             <div>
-              <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#12100C]">
+              <div className="overflow-hidden rounded-2xl border border-line bg-surface-soft">
                 {renderUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={renderUrl} alt="Vista HD del mate para la ficha" className="block w-full" />
                 ) : (
                   <div className="flex h-[380px] items-center justify-center">
-                    <Camera className="h-6 w-6 animate-pulse text-gold-soft/70" />
+                    <Camera className="h-6 w-6 animate-pulse text-accent/70" />
                   </div>
                 )}
               </div>
-              <p className="mt-2 text-center text-[11px] text-stone-500">
+              <p className="mt-2 text-center text-[11px] text-muted-soft">
                 Vista del render en alta calidad, sin guías ni marca de agua.
               </p>
             </div>
 
             {/* Observaciones (R5): session-scoped + chip "sin capturar" */}
-            <div className="rounded-xl border border-gold/20 bg-black/20 p-4">
+            <div className="rounded-xl border border-accent/20 bg-surface-soft p-4">
               <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-400">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">
                   Observaciones
                 </h3>
-                <span className="text-[11px] tabular-nums text-stone-500">
+                <span className="text-[11px] tabular-nums text-muted-soft">
                   {observaciones.length}/{OBSERVACIONES_MAX}
                 </span>
               </div>
@@ -567,14 +590,14 @@ export default function QuoteModal({
                 onChange={(e) => onObservacionesChange(e.target.value)}
                 placeholder="Nombre, frase o pedido especial del cliente"
                 rows={4}
-                className="mt-2 w-full resize-none rounded-lg border border-line bg-black/30 px-3 py-2 text-xs leading-relaxed text-stone-100 placeholder:text-stone-600 focus:border-gold/50 focus:outline-none"
+                className="mt-2 w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 text-xs leading-relaxed text-foreground placeholder:text-muted-soft focus:border-accent/50 focus:outline-none"
               />
               {obsSinCapturar && snapshot && (
-                <p className="mt-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+                <p className="mt-1.5 rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
                   Observaciones sin capturar. Pulsá <b>Actualizar</b> para imprimirlas en la ficha.
                 </p>
               )}
-              <p className="mt-2 text-[11px] leading-relaxed text-stone-500">
+              <p className="mt-2 text-[11px] leading-relaxed text-muted-soft">
                 La ficha se actualiza cuando pulsás <b>Actualizar</b>. Los cambios en la escena no
                 la modifican.
               </p>
@@ -609,7 +632,10 @@ export default function QuoteModal({
                       title="Diámetro Interior"
                       value={dash(formatMmCard(snapshot.intDiameterMm))}
                     />
-                    <FichaCard title="Ancho de Banda" value={dash(formatMmCard(snapshot.bandaMm))} />
+                    <FichaCard
+                      title="Ancho de Banda"
+                      value={dash(formatMmCard(snapshot.bandaMm))}
+                    />
                   </>
                 ) : null}
               </div>
@@ -682,7 +708,13 @@ export default function QuoteModal({
                 ) : (
                   <>
                     <FichaCard
-                      title={snapshot.family === 'thermo' ? 'Acabado' : 'Virola'}
+                      title={
+                        snapshot.productId === 'torpedo'
+                          ? 'Banda'
+                          : snapshot.family === 'thermo'
+                            ? 'Acabado'
+                            : 'Virola'
+                      }
                       value={
                         snapshot.family === 'thermo'
                           ? (snapshot.thermo?.acabadoEtiqueta ?? '—')
@@ -698,11 +730,13 @@ export default function QuoteModal({
 
           {/* ── R5 spec_escala: confirmación de desborde EXACTA ─────────────── */}
           {showConfirm && snapshot?.overflow && (
-            <div className="mt-5 rounded-xl border border-amber-500/45 bg-amber-500/10 p-4">
+            <div className="mt-5 rounded-xl border border-warning/45 bg-warning/10 p-4">
               <div className="flex items-start gap-2.5">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-                <p className="text-xs leading-relaxed text-amber-200">
-                  {overflowBannerText(snapshot.overflow)}
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                <p className="text-xs leading-relaxed text-warning">
+                  {snapshot.productId === 'torpedo'
+                    ? torpedoOverflowBannerText(snapshot.overflow)
+                    : overflowBannerText(snapshot.overflow)}
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -719,17 +753,17 @@ export default function QuoteModal({
           {/* ── Pie del modal: export R6/R7 + links pos 10 + QA ─────────────── */}
           <div className="mt-6 space-y-3 border-t border-line pt-4">
             {error && (
-              <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+              <p className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
                 {error}
               </p>
             )}
             {flash && (
-              <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300">
+              <p className="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-xs font-semibold text-success">
                 {flash}
               </p>
             )}
             {posHint && (
-              <p className="rounded-lg border border-gold/30 bg-gold/10 px-3 py-2 text-xs text-gold-soft">
+              <p className="rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-xs text-accent">
                 {posHint}
               </p>
             )}
@@ -747,7 +781,7 @@ export default function QuoteModal({
                   <FileImage className="h-4 w-4" />
                 )}
                 {busyKind === 'png' ? 'Generando PNG…' : 'Descargar ficha (PNG)'}
-                {freeLocked && <Lock className="h-3.5 w-3.5 text-rose-300" />}
+                {freeLocked && <Lock className="h-3.5 w-3.5 text-danger" />}
               </Button>
               <Button
                 variant="outline"
@@ -761,7 +795,7 @@ export default function QuoteModal({
                   <FileDown className="h-4 w-4" />
                 )}
                 {busyKind === 'pdf' ? 'Generando PDF…' : 'Descargar PDF (A4)'}
-                {freeLocked && <Lock className="h-3.5 w-3.5 text-rose-300" />}
+                {freeLocked && <Lock className="h-3.5 w-3.5 text-danger" />}
               </Button>
               <Button variant="ghost" size="md" onClick={() => handleLinkAction('enlace')}>
                 <Link2 className="h-4 w-4" />
@@ -771,11 +805,11 @@ export default function QuoteModal({
                 Enviar por WhatsApp
               </Button>
               {!renderReady && (
-                <span className="text-[11px] text-stone-500">Preparando la vista HD…</span>
+                <span className="text-[11px] text-muted-soft">Preparando la vista HD…</span>
               )}
             </div>
 
-            <p className="text-[11px] leading-relaxed text-stone-500">
+            <p className="text-[11px] leading-relaxed text-muted-soft">
               {freeLocked
                 ? 'La descarga de la ficha está disponible en Plan PRO.'
                 : 'La ficha queda guardada en Mis enlaces, lista para descargar o compartir.'}

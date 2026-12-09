@@ -7,13 +7,15 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, Box, Camera, FileDown, Link2, Lock } from 'lucide-react';
 import { gate, type Capability, type Plan } from '@/lib/permissions';
 import { resolveBranding } from '@/lib/branding';
-import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, isTorpedoProduct, resolveProduct } from '@/lib/catalog';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { boxAssetAspect } from '@/lib/compose-box-print';
 import { boardAssetAspect } from '@/lib/compose-board-print';
 import { mateBoxAssetAspect } from '@/lib/compose-matebox-print';
 import { overflowBannerText, type OverflowCheck } from '@/lib/overflow';
+import { torpedoOverflowBannerText } from '@/lib/torpedo-design';
 import { captureFichaSnapshot, currentOverflowCheck } from '@/lib/quote/snapshot';
+import { torpedoDimensions } from '@/lib/torpedo-geometry';
 import { useDialogFocus } from '@/lib/ui/use-dialog-focus';
 import TopBar from '@/components/editor/top-bar';
 import PaywallModal, { type PriceInfo } from '@/components/paywall/paywall-modal';
@@ -22,12 +24,15 @@ import { runFotoHdExport } from '@/components/quote/foto-hd';
 import PlanWatcher from '@/components/session/plan-watcher';
 import ProductSelector from '@/components/studio/product-selector';
 import DimensionsCard from '@/components/studio/dimensions-card';
+import TorpedoDimensionsCard from '@/components/studio/torpedo-dimensions-card';
 import ColorPickerCard from '@/components/studio/color-picker-card';
 import ThermoColorCard from '@/components/studio/thermo-color-card';
 import BoxColorCard from '@/components/studio/box-color-card';
 import BoardWoodCard from '@/components/studio/board-wood-card';
 import MateBoxCard from '@/components/studio/matebox-card';
 import DesignCard from '@/components/studio/design-card';
+import ImperialDesignCard from '@/components/studio/imperial-design-card';
+import TorpedoDesignCard from '@/components/studio/torpedo-design-card';
 import LinkModal from '@/components/links/link-modal';
 import AutoGiroBar from '@/components/studio/auto-giro-bar';
 import PanelNav from '@/components/editor/panel-nav';
@@ -60,8 +65,8 @@ const StudioScene = dynamic(() => import('@/components/studio/studio-scene'), {
   loading: () => (
     <div className="absolute inset-0 flex items-center justify-center">
       <div className="text-center">
-        <Box className="mx-auto h-8 w-8 animate-pulse text-gold-soft/70" />
-        <p className="mt-3 text-xs text-stone-500">Cargando escena 3D…</p>
+        <Box className="mx-auto h-8 w-8 animate-pulse text-accent" />
+        <p className="mt-3 text-xs text-white/60">Cargando escena 3D…</p>
       </div>
     </div>
   ),
@@ -124,8 +129,8 @@ function SaveChip({ dirty, lastSavedAt }: { dirty: boolean; lastSavedAt: string 
     <span
       className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
         dirty
-          ? 'border-gold/40 bg-gold/[.06] text-gold-soft'
-          : 'border-emerald-500/30 bg-emerald-500/[.06] text-emerald-400'
+          ? 'border-accent/40 bg-accent/[.06] text-accent'
+          : 'border-success/30 bg-success/[.06] text-success'
       }`}
     >
       {label}
@@ -175,7 +180,8 @@ export default function EditorShell({
   const [spinning, setSpinning] = useState(false);
   const pauseSpin = useCallback(() => setSpinning(false), []);
   /* Atajo de cámara "Ver grabado": estado de DISPOSITIVO (como el giro), no
-   * viaja al proyecto. Encuadra la corona para leer el trazado de canto. */
+   * viaja al proyecto. Encuadra la corona (o la banda del Torpedo) para leer
+   * el trazado de canto. */
   const [engravingView, setEngravingView] = useState(false);
 
   /* ── Pos 9: Ficha Técnica (modal #quoteModal) + Foto HD ───────────────────
@@ -230,6 +236,7 @@ export default function EditorShell({
   const box = isBoxProduct(product);
   const board = isBoardProduct(product);
   const matebox = isMateBoxProduct(product);
+  const torpedo = isTorpedoProduct(product);
   const dirty = useEditorStore((s) => s.dirty);
   const lastSavedAt = useEditorStore((s) => s.lastSavedAt);
   const offlineDraft = useEditorStore((s) => s.offlineDraft);
@@ -546,6 +553,16 @@ export default function EditorShell({
     const activeBox = isBoxProduct(activeProduct) ? activeProduct : null;
     const activeBoard = isBoardProduct(activeProduct) ? activeProduct : null;
     const activeMateBox = isMateBoxProduct(activeProduct) ? activeProduct : null;
+    /* Torpedo: el chequeo de la Foto HD usa la tira de la banda metálica fija,
+     * no la envolvente polar de la virola ni los sliders globales. */
+    const activeFixed = isTorpedoProduct(activeProduct) ? activeProduct.fixed : null;
+    const activeTorpedo = isTorpedoProduct(activeProduct) ? activeProduct : null;
+    const torpedoBandHeightMm = activeTorpedo
+      ? (() => {
+          const dims = torpedoDimensions(activeTorpedo);
+          return dims.bandEngravingTopY - dims.bandEngravingBaseY;
+        })()
+      : 0;
     const brand = resolveBranding(
       {
         brandName: profile.brandName,
@@ -559,9 +576,12 @@ export default function EditorShell({
       hasDesignAsset: s.designAsset != null,
       inkEnvelope: s.inkEnvelope,
       inkScanDegraded: s.inkScanDegraded,
-      baseSideMm: s.designAsset?.baseSideMm ?? s.extDiameter,
-      extDiameterMm: s.extDiameter,
-      intDiameterMm: s.intDiameter,
+      baseSideMm:
+        s.designAsset?.baseSideMm ??
+        activeFixed?.engravingOuterDiameterMm ??
+        s.extDiameter,
+      extDiameterMm: activeFixed?.engravingOuterDiameterMm ?? s.extDiameter,
+      intDiameterMm: activeFixed?.engravingInnerDiameterMm ?? s.intDiameter,
       scalePct: s.design.scale,
       thermo: activeThermo
         ? {
@@ -590,6 +610,7 @@ export default function EditorShell({
             aspect: mateBoxAssetAspect(s.designAsset?.canvas ?? null),
           }
         : null,
+      torpedo: activeTorpedo ? { bandHeightMm: torpedoBandHeightMm } : null,
     });
     /* Hash ligado al contenido VIGENTE (R7): el mismo contrato de captura de
      * la ficha, sin observaciones (la foto no imprime texto). */
@@ -643,6 +664,15 @@ export default function EditorShell({
           board: s.board,
           matebox: s.matebox,
           boxTintApplies: Boolean(s.designAsset),
+          imperialBodyDesign: s.imperialBodyAsset
+            ? { canvas: s.imperialBodyAsset.canvas, config: s.imperialBody }
+            : null,
+          imperialBandDesign: s.imperialBandAsset
+            ? { canvas: s.imperialBandAsset.canvas, config: s.imperialBand }
+            : null,
+          torpedoBodyDesign: s.torpedoBodyAsset
+            ? { canvas: s.torpedoBodyAsset.canvas, config: s.torpedoBody }
+            : null,
         },
         check,
         snapshotHash: snap.hash,
@@ -681,7 +711,7 @@ export default function EditorShell({
         <div className="mx-auto mt-4 w-full max-w-6xl px-4">
           <p
             role="status"
-            className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-200"
+            className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-warning"
           >
             Ese proyecto no está disponible. Abrimos tu último proyecto guardado.
           </p>
@@ -692,7 +722,7 @@ export default function EditorShell({
         <div className="mx-auto mt-4 w-full max-w-6xl px-4">
           <div
             role="status"
-            className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-2.5 text-xs leading-relaxed text-sky-200"
+            className="rounded-xl border border-info/40 bg-info/10 px-3 py-2.5 text-xs leading-relaxed text-info"
           >
             <p>
               <span className="font-semibold">
@@ -702,7 +732,7 @@ export default function EditorShell({
             </p>
             <Link
               href="/enlaces"
-              className="mt-1.5 inline-block font-semibold text-sky-100 underline underline-offset-2"
+              className="mt-1.5 inline-block font-semibold text-info underline underline-offset-2"
             >
               Ver el historial
             </Link>
@@ -714,7 +744,7 @@ export default function EditorShell({
         <div className="mx-auto mt-2 w-full max-w-6xl px-4">
           <p
             role="status"
-            className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-200"
+            className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-warning"
           >
             No pudimos recuperar el diseño guardado. Volvé a cargar el archivo en la sección
             «Diseño» para seguir editando.
@@ -728,7 +758,7 @@ export default function EditorShell({
             DOM del lienzo (contextmenu/arrastre) + watermark cocida (prop watermark). */}
         <section
           className={[
-            'relative min-h-[420px] overflow-hidden rounded-2xl border border-line lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)] lg:min-h-0 lg:self-start',
+            'relative min-h-[420px] overflow-hidden rounded-2xl border border-line bg-[#1C1A19] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)] lg:min-h-0 lg:self-start',
             freeDemo ? 'select-none' : '',
           ].join(' ')}
           onContextMenu={freeDemo ? blockFreeDownload : undefined}
@@ -740,7 +770,7 @@ export default function EditorShell({
             watermark={freeDemo}
             engravingView={engravingView}
           />
-          <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-lg border border-white/10 bg-black/45 px-2.5 py-1.5 text-[11px] font-semibold text-stone-300 backdrop-blur">
+          <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-lg border border-line bg-surface/90 px-2.5 py-1.5 text-[11px] font-semibold text-muted-strong backdrop-blur">
             Estudio 3D
           </div>
           {/* R7: barra flotante de la pestaña Estudio 3D — "Girar 360°"/"Pausar"
@@ -771,7 +801,7 @@ export default function EditorShell({
           <PanelNav sections={panelSections} />
 
           {!profile.exists && (
-            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-200">
+            <div className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-warning">
               Completá tu perfil para que tus fichas lleven tu marca.{' '}
               <Link href="/perfil" className="font-semibold underline underline-offset-2">
                 Ir a Perfil
@@ -785,11 +815,11 @@ export default function EditorShell({
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+                <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-accent/80">
                   Producto
                 </p>
-                <h2 className="mt-1 text-base font-semibold text-cream">Elegí el modelo</h2>
-                <p className="mt-1 text-xs leading-relaxed text-stone-400">
+                <h2 className="mt-1 text-base font-semibold text-foreground">Elegí el modelo</h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted">
                   El color, el grabado y la escala se conservan al cambiar de producto.
                 </p>
               </div>
@@ -798,7 +828,7 @@ export default function EditorShell({
             <div className="mt-4">
               <label
                 htmlFor="project-title"
-                className="text-[11px] font-semibold uppercase tracking-[.14em] text-stone-500"
+                className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted-soft"
               >
                 Nombre del proyecto
               </label>
@@ -816,13 +846,13 @@ export default function EditorShell({
                   if (event.key === 'Enter') event.currentTarget.blur();
                 }}
                 placeholder="Producto · dd/mm"
-                className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-cream outline-none transition placeholder:text-stone-500 hover:border-white/20 focus:border-gold/60 focus:ring-2 focus:ring-gold/15"
+                className="mt-1.5 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-foreground outline-none transition placeholder:text-muted-soft hover:border-line-strong focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
               />
-              <p className="mt-1.5 text-[11px] text-stone-500">
+              <p className="mt-1.5 text-[11px] text-muted-soft">
                 Se usa para ordenar tus proyectos en Mis enlaces.
               </p>
               {titleError && (
-                <p className="mt-1 text-xs text-rose-300">
+                <p className="mt-1 text-xs text-danger">
                   No pudimos guardar el nombre. Reintentá.
                 </p>
               )}
@@ -837,7 +867,7 @@ export default function EditorShell({
               />
             </div>
             {offlineDraft && (
-              <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+              <p className="mt-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[11px] leading-relaxed text-warning">
                 Sin conexión. Tus cambios quedaron guardados en este dispositivo y se sincronizan
                 al reconectar.
               </p>
@@ -846,7 +876,7 @@ export default function EditorShell({
 
           {!thermo && !box && !board && !matebox && (
             <section id="panel-medidas" className="scroll-mt-32">
-              <DimensionsCard />
+              {torpedo ? <TorpedoDimensionsCard /> : <DimensionsCard />}
             </section>
           )}
 
@@ -866,12 +896,22 @@ export default function EditorShell({
 
           <section id="panel-diseno" className="scroll-mt-32">
             <DesignCard />
+            {product.id === 'imperial' && (
+              <div className="mt-4">
+                <ImperialDesignCard />
+              </div>
+            )}
+            {torpedo && (
+              <div className="mt-4">
+                <TorpedoDesignCard />
+              </div>
+            )}
           </section>
 
           {actionHint && (
             <div
               role="status"
-              className="rounded-xl border border-gold/30 bg-gold/10 px-3 py-2.5 text-xs text-gold-soft"
+              className="rounded-xl border border-accent/30 bg-accent/10 px-3 py-2.5 text-xs text-accent"
             >
               {actionHint}
             </div>
@@ -879,13 +919,13 @@ export default function EditorShell({
 
           <section
             id="panel-exportar"
-            className="scroll-mt-32 rounded-xl border border-gold/25 bg-panel p-4"
+            className="scroll-mt-32 rounded-xl border border-accent/25 bg-panel p-4"
           >
-            <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft/80">
+            <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-accent/80">
               Exportar
             </p>
-            <h2 className="mt-1 text-base font-semibold text-cream">Llevá tu diseño al cliente</h2>
-            <p className="mt-1 text-xs leading-relaxed text-stone-400">
+            <h2 className="mt-1 text-base font-semibold text-foreground">Llevá tu diseño al cliente</h2>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
               Descargá una foto en alta calidad, generá la ficha técnica o compartí una propuesta
               interactiva.
             </p>
@@ -907,7 +947,7 @@ export default function EditorShell({
                     <span className="flex-1 text-left">{entry.label}</span>
                     {!unlocked && (
                       <>
-                        <Lock className="h-4 w-4 text-stone-500" aria-hidden />
+                        <Lock className="h-4 w-4 text-muted-soft" aria-hidden />
                         <span className="sr-only">Disponible en Plan PRO</span>
                       </>
                     )}
@@ -916,7 +956,7 @@ export default function EditorShell({
               })}
             </div>
 
-            <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
+            <p className="mt-3 text-[11px] leading-relaxed text-muted-soft">
               {profile.plan === 'free'
                 ? 'Las descargas y los enlaces para clientes están disponibles en Plan PRO.'
                 : 'La ficha y el enlace quedan guardados en Mis enlaces.'}
@@ -928,7 +968,7 @@ export default function EditorShell({
       <footer className="border-t border-line px-4 py-5">
         <div className="mx-auto max-w-3xl">
           <LegalFooter variant="compact" />
-          <p className="mt-4 text-center text-[11px] text-stone-500">
+          <p className="mt-4 text-center text-[11px] text-muted-soft">
             MOCAP 3D · Simulador de mates
           </p>
         </div>
@@ -982,7 +1022,7 @@ export default function EditorShell({
         <div
           ref={overflowDialogRef}
           tabIndex={-1}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm outline-none"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm outline-none"
           role="dialog"
           aria-modal="true"
           aria-label="Confirmar export con desborde"
@@ -990,11 +1030,13 @@ export default function EditorShell({
             if (e.target === e.currentTarget) answerOverflowConfirm(false);
           }}
         >
-          <div className="w-full max-w-md rounded-2xl border border-amber-500/45 bg-panel p-5 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl border border-warning/45 bg-panel p-5 shadow-2xl">
             <div className="flex items-start gap-2.5">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
-              <p className="text-xs leading-relaxed text-amber-200">
-                {overflowBannerText(overflowConfirm.check)}
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
+              <p className="text-xs leading-relaxed text-warning">
+                {isTorpedoProduct(product)
+                  ? torpedoOverflowBannerText(overflowConfirm.check)
+                  : overflowBannerText(overflowConfirm.check)}
               </p>
             </div>
             <div className="mt-4 flex justify-end gap-2">

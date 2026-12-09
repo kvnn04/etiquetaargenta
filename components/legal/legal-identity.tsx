@@ -27,65 +27,65 @@ export default function LegalIdentity({ compact = false }: { compact?: boolean }
     >
       <h2
         id="identidad-proveedor"
-        className="text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft"
+        className="text-[11px] font-semibold uppercase tracking-[.18em] text-accent"
       >
         Identidad del proveedor
       </h2>
 
       <dl className="mt-3 grid gap-x-6 gap-y-2.5 text-xs sm:grid-cols-2">
         <div>
-          <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">Nombre comercial</dt>
-          <dd className="mt-0.5 text-stone-200">{LEGAL_ENTITY.name}</dd>
+          <dt className="text-[11px] uppercase tracking-[.1em] text-muted-soft">Nombre comercial</dt>
+          <dd className="mt-0.5 text-foreground/90">{LEGAL_ENTITY.name}</dd>
         </div>
         {LEGAL_ENTITY.legalName && (
           <div>
-            <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">Razón social</dt>
-            <dd className="mt-0.5 text-stone-200">{LEGAL_ENTITY.legalName}</dd>
+            <dt className="text-[11px] uppercase tracking-[.1em] text-muted-soft">Razón social</dt>
+            <dd className="mt-0.5 text-foreground/90">{LEGAL_ENTITY.legalName}</dd>
           </div>
         )}
         {LEGAL_ENTITY.cuit && (
           <div>
-            <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">CUIT</dt>
-            <dd className="mt-0.5 font-mono text-stone-200">{LEGAL_ENTITY.cuit}</dd>
+            <dt className="text-[11px] uppercase tracking-[.1em] text-muted-soft">CUIT</dt>
+            <dd className="mt-0.5 font-mono text-foreground/90">{LEGAL_ENTITY.cuit}</dd>
           </div>
         )}
         {LEGAL_ENTITY.taxCondition && (
           <div>
-            <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">
+            <dt className="text-[11px] uppercase tracking-[.1em] text-muted-soft">
               Condición fiscal
             </dt>
-            <dd className="mt-0.5 text-stone-200">{LEGAL_ENTITY.taxCondition}</dd>
+            <dd className="mt-0.5 text-foreground/90">{LEGAL_ENTITY.taxCondition}</dd>
           </div>
         )}
         {LEGAL_ENTITY.address && (
           <div className="sm:col-span-2">
-            <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">Domicilio legal</dt>
-            <dd className="mt-0.5 text-stone-200">{LEGAL_ENTITY.address}</dd>
+            <dt className="text-[11px] uppercase tracking-[.1em] text-muted-soft">Domicilio legal</dt>
+            <dd className="mt-0.5 text-foreground/90">{LEGAL_ENTITY.address}</dd>
           </div>
         )}
         <div>
-          <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">Atención</dt>
-          <dd className="mt-0.5 text-stone-200">
+          <dt className="text-[11px] uppercase tracking-[.1em] text-muted-soft">Atención</dt>
+          <dd className="mt-0.5 text-foreground/90">
             {LEGAL_ATTENTION_AREA}
             <br />
             {LEGAL_ENTITY.hours}
           </dd>
         </div>
         <div>
-          <dt className="text-[11px] uppercase tracking-[.1em] text-stone-500">Canal</dt>
-          <dd className="mt-0.5 space-y-1 text-stone-200">
+          <dt className="text-[11px] uppercase tracking-[.1em] text-muted-soft">Canal</dt>
+          <dd className="mt-0.5 space-y-1 text-foreground/90">
             {LEGAL_ENTITY.email ? (
-              <a className="underline decoration-gold/40 underline-offset-2 hover:text-gold-soft" href={`mailto:${LEGAL_ENTITY.email}`}>
+              <a className="underline decoration-accent/40 underline-offset-2 hover:text-accent" href={`mailto:${LEGAL_ENTITY.email}`}>
                 {LEGAL_ENTITY.email}
               </a>
             ) : (
               <span>
                 Formularios de{' '}
-                <Link className="underline decoration-gold/40 underline-offset-2 hover:text-gold-soft" href={LEGAL_LINKS.withdrawal}>
+                <Link className="underline decoration-accent/40 underline-offset-2 hover:text-accent" href={LEGAL_LINKS.withdrawal}>
                   arrepentimiento
                 </Link>{' '}
                 y{' '}
-                <Link className="underline decoration-gold/40 underline-offset-2 hover:text-gold-soft" href={LEGAL_LINKS.privacyRights}>
+                <Link className="underline decoration-accent/40 underline-offset-2 hover:text-accent" href={LEGAL_LINKS.privacyRights}>
                   derechos de datos
                 </Link>
                 .
@@ -102,7 +102,7 @@ export default function LegalIdentity({ compact = false }: { compact?: boolean }
               </span>
             )}
             {!hasPhone && (
-              <span className="block text-[11px] text-stone-500">
+              <span className="block text-[11px] text-muted-soft">
                 Atención electrónica por email y formularios.
               </span>
             )}
@@ -113,7 +113,7 @@ export default function LegalIdentity({ compact = false }: { compact?: boolean }
       {missing.length > 0 && (
         <p
           role="status"
-          className="mt-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200"
+          className="mt-3 rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-[11px] leading-relaxed text-warning"
         >
           Estamos completando los datos del proveedor. Mientras tanto, podés contactarnos desde
           los formularios de arrepentimiento o de derechos de datos.

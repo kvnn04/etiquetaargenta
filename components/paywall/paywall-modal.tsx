@@ -186,7 +186,7 @@ export default function PaywallModal({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm outline-none"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm outline-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -194,56 +194,56 @@ export default function PaywallModal({
       aria-modal="true"
       aria-labelledby="paywall-title"
     >
-      <div className="thin-scroll relative w-full max-w-md rounded-2xl border border-gold/30 bg-panel-soft p-6 shadow-2xl shadow-black/60">
+      <div className="thin-scroll relative w-full max-w-md rounded-2xl border border-accent/30 bg-panel p-6 shadow-2xl shadow-black/50">
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="absolute right-3 top-3 rounded-lg p-1.5 text-stone-500 transition hover:bg-white/5 hover:text-white"
+          className="absolute right-3 top-3 rounded-lg p-1.5 text-muted-soft transition hover:bg-foreground/[.04] hover:text-foreground"
         >
           <X className="h-4 w-4" />
         </button>
 
-        <p className="text-[11px] font-semibold uppercase tracking-[.22em] text-gold-soft">
+        <p className="text-[11px] font-semibold uppercase tracking-[.22em] text-accent">
           Plan PRO
         </p>
-        <h2 id="paywall-title" className="mt-1.5 font-display text-3xl leading-tight text-cream">
+        <h2 id="paywall-title" className="mt-1.5 font-display text-3xl leading-tight text-foreground">
           Llevá las ventas de tu taller al siguiente nivel
         </h2>
 
         <ul className="mt-4 space-y-2.5">
           {BENEFITS.map(({ icon: Icon, text }) => (
-            <li key={text} className="flex items-center gap-2.5 text-sm text-stone-300">
-              <Icon className="h-4 w-4 shrink-0 text-gold-soft" />
+            <li key={text} className="flex items-center gap-2.5 text-sm text-muted-strong">
+              <Icon className="h-4 w-4 shrink-0 text-accent" />
               {text}
             </li>
           ))}
         </ul>
 
-        <div className="mt-5 rounded-xl border border-gold/25 bg-black/30 p-4 text-center">
+        <div className="mt-5 rounded-xl border border-accent/25 bg-surface p-4 text-center">
           {priceError ? (
-            <p className="text-xs leading-relaxed text-amber-300">
+            <p className="text-xs leading-relaxed text-warning">
               No pudimos cargar el precio. Cerrá y volvé a intentar en unos minutos.
             </p>
           ) : priceText ? (
             <>
-              <div className="text-3xl font-semibold text-cream">{priceText}</div>
-              <div className="mt-1 text-xs text-stone-400">por mes · ARS</div>
+              <div className="text-3xl font-semibold text-foreground">{priceText}</div>
+              <div className="mt-1 text-xs text-muted">por mes · ARS</div>
             </>
           ) : (
-            <div className="flex items-center justify-center gap-2 text-xs text-stone-500">
+            <div className="flex items-center justify-center gap-2 text-xs text-muted-soft">
               <Loader2 className="h-3.5 w-3.5 animate-spin" /> Buscando precio…
             </div>
           )}
         </div>
 
         {phase === 'email' ? (
-          <div className="mt-4 rounded-xl border border-gold/25 bg-black/30 p-4">
+          <div className="mt-4 rounded-xl border border-accent/25 bg-surface p-4">
             <div className="flex items-start gap-3">
-              <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-gold-soft" />
+              <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
               <div>
-                <p className="text-sm font-semibold text-cream">Confirmá tu email para continuar</p>
-                <p className="mt-1 text-xs text-stone-400">
+                <p className="text-sm font-semibold text-foreground">Confirmá tu email para continuar</p>
+                <p className="mt-1 text-xs text-muted">
                   Te enviamos un enlace de confirmación al email de tu taller, válido por 24 horas.
                   Confirmalo y volvé acá: el flujo sigue donde quedó.
                 </p>
@@ -260,7 +260,7 @@ export default function PaywallModal({
               {resendState === 'sent' ? 'Email enviado ✓' : <><Send className="h-4 w-4" /> Reenviar email de verificación</>}
             </Button>
             {resendState === 'failed' && (
-              <p className="mt-2 text-center text-[11px] text-red-400">
+              <p className="mt-2 text-center text-[11px] text-danger">
                 No se pudo reenviar — esperá un par de minutos y tocá de nuevo.
               </p>
             )}
@@ -269,9 +269,9 @@ export default function PaywallModal({
             </Button>
           </div>
         ) : phase === 'already_active' ? (
-          <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-950/20 p-4">
-            <p className="text-sm font-semibold text-cream">Ya tenés una suscripción en curso</p>
-            <p className="mt-1 text-xs text-stone-400">
+          <div className="mt-4 rounded-xl border border-success/25 bg-success/20 p-4">
+            <p className="text-sm font-semibold text-foreground">Ya tenés una suscripción en curso</p>
+            <p className="mt-1 text-xs text-muted">
               Si recién la activaste, esta vista puede estar desactualizada — refrescá el
               estado sin recargar todo.
             </p>
@@ -290,7 +290,7 @@ export default function PaywallModal({
           <>
             {/* R13.7/R13.12: aceptación EXPLÍCITA, sin premarcar. La evidencia
                 versionada se guarda server-side antes de crear el cobro. */}
-            <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-black/20 px-3.5 py-3 text-xs leading-relaxed text-stone-300">
+            <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface-soft px-3.5 py-3 text-xs leading-relaxed text-muted-strong">
               <input
                 type="checkbox"
                 checked={legalAccepted}
@@ -302,7 +302,7 @@ export default function PaywallModal({
                   }
                 }}
                 aria-describedby="paywall-legal-detail"
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[#b88a4e]"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
               />
               <span>
                 Leí y acepto los{' '}
@@ -310,7 +310,7 @@ export default function PaywallModal({
                   href={LEGAL_LINKS.terms}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold text-gold-soft underline underline-offset-2 hover:text-gold"
+                  className="font-semibold text-accent underline underline-offset-2 hover:text-accent"
                 >
                   Términos y Condiciones
                 </Link>{' '}
@@ -319,14 +319,14 @@ export default function PaywallModal({
                   href={LEGAL_LINKS.privacy}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold text-gold-soft underline underline-offset-2 hover:text-gold"
+                  className="font-semibold text-accent underline underline-offset-2 hover:text-accent"
                 >
                   Política de Privacidad
                 </Link>{' '}
                 del Plan PRO.
               </span>
             </label>
-            <p id="paywall-legal-detail" className="mt-2.5 text-center text-[11px] leading-relaxed text-stone-500">
+            <p id="paywall-legal-detail" className="mt-2.5 text-center text-[11px] leading-relaxed text-muted-soft">
               Suscripción mensual de renovación automática hasta que pidas la baja. Precio final en
               ARS con impuestos incluidos. Podés arrepentirte dentro de los 10 días corridos y dar de
               baja desde el{' '}
@@ -334,13 +334,13 @@ export default function PaywallModal({
                 href={LEGAL_LINKS.cancellation}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline underline-offset-2 hover:text-gold-soft"
+                className="underline underline-offset-2 hover:text-accent"
               >
                 Botón de Baja
               </Link>
               , sin login.
             </p>
-            <p className="mt-1.5 text-center text-[11px] leading-relaxed text-stone-500">
+            <p className="mt-1.5 text-center text-[11px] leading-relaxed text-muted-soft">
               Podés pagar con cualquier cuenta de Mercado Pago, aunque su email sea distinto al
               de tu taller.
             </p>
@@ -367,12 +367,12 @@ export default function PaywallModal({
             {phase === 'error' && (
               <p
                 role="alert"
-                className="mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-red-400"
+                className="mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-danger"
               >
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {errorMsg}
               </p>
             )}
-            <p className="mt-3 text-center text-[11px] leading-relaxed text-stone-500">
+            <p className="mt-3 text-center text-[11px] leading-relaxed text-muted-soft">
               Cobro automático por tarjeta. Cancelable cuando quieras desde el Portal de Mercado
               Pago o desde el Botón de Baja de Servicio.
             </p>

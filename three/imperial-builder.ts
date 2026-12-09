@@ -289,6 +289,11 @@ export function buildImperialVirolaGeometry(dims: ImperialDimensions): LatheGeom
   return new LatheGeometry(profile, LATHE_SEGMENTS, Math.PI);
 }
 
+/* Radios de la cara exterior de la banda: los comparten la malla y el
+ * desarrollo físico que consume el Normal Map del relieve. */
+const IMPERIAL_BAND_OUTER_BOTTOM_EXTRA = 0.15;
+const IMPERIAL_BAND_OUTER_TOP_FACTOR = 0.97;
+
 /**
  * Banda metálica lisa entre la virola y el cuero. Es un anillo macizo que se
  * superpone al hombro del cuerpo: no hay ranura visible entre metal y cuero.
@@ -297,9 +302,9 @@ export function buildImperialBandGeometry(dims: ImperialDimensions): LatheGeomet
   /* Espesor de pared y radios del prototipo: 1.18→1.241 abajo, 1.20→1.256
    * arriba. El borde inferior queda enrasado con el hombro del cuero. */
   const innerBottom = dims.rBodyTop - 2.8;
-  const outerBottom = dims.rBodyTop + 0.15;
+  const outerBottom = dims.rBodyTop + IMPERIAL_BAND_OUTER_BOTTOM_EXTRA;
   const innerTop = dims.rOut * 0.9266;
-  const outerTop = dims.rOut * 0.97;
+  const outerTop = dims.rOut * IMPERIAL_BAND_OUTER_TOP_FACTOR;
   const profile = [
     new Vector2(innerBottom, dims.bandBottomY),
     new Vector2(outerBottom, dims.bandBottomY),
@@ -308,6 +313,31 @@ export function buildImperialBandGeometry(dims: ImperialDimensions): LatheGeomet
     new Vector2(innerBottom, dims.bandBottomY),
   ];
   return new LatheGeometry(profile, LATHE_SEGMENTS, Math.PI);
+}
+
+/** Medidas reales de la cara exterior de la banda (desarrollo del relieve). */
+export interface ImperialBandMetrics {
+  /** Perímetro medio de la cara exterior, en mm. */
+  circumferenceMm: number;
+  /** Alto sobre la generatriz exterior (incluye la inclinación del cono), mm. */
+  slantMm: number;
+}
+
+/**
+ * Desarrollo de la cara exterior de la banda: el Normal Map del relieve usa
+ * estas medidas para que el bisel tenga una pendiente física y no dependa de
+ * la resolución de la textura.
+ */
+export function imperialBandMetrics(dims: ImperialDimensions): ImperialBandMetrics {
+  const outerBottom = dims.rBodyTop + IMPERIAL_BAND_OUTER_BOTTOM_EXTRA;
+  const outerTop = dims.rOut * IMPERIAL_BAND_OUTER_TOP_FACTOR;
+  return {
+    circumferenceMm: 2 * Math.PI * ((outerBottom + outerTop) / 2),
+    slantMm: Math.hypot(
+      outerTop - outerBottom,
+      dims.bandTopY - dims.bandBottomY,
+    ),
+  };
 }
 
 /* -------------------------------------------------------------------------- */

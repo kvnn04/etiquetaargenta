@@ -5,19 +5,19 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
 
 const buttonVariants = cva(
-  'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[.98] disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[.98] disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
         primary:
-          'bg-gradient-to-b from-[#c9a26a] to-[#b88a4e] text-[#1a1208] shadow-lg shadow-amber-950/30 hover:brightness-105 hover:shadow-amber-950/40',
+          'bg-accent text-[#FFF9F5] shadow-sm shadow-accent/20 hover:bg-accent-strong hover:shadow-md hover:shadow-accent/25',
         secondary:
-          'border border-white/10 bg-white/[.04] text-stone-100 hover:border-white/20 hover:bg-white/[.07]',
+          'border border-line bg-surface text-foreground shadow-sm shadow-black/20 hover:border-line-strong hover:bg-panel-raised',
         outline:
-          'border border-white/15 bg-transparent text-stone-200 hover:border-gold/50 hover:bg-gold/[.06] hover:text-gold-soft',
-        ghost: 'text-stone-300 hover:bg-white/[.06] hover:text-cream',
+          'border border-line-strong bg-transparent text-foreground hover:border-accent/40 hover:bg-accent/[.06] hover:text-accent',
+        ghost: 'text-muted hover:bg-foreground/[.05] hover:text-foreground',
         subtleGold:
-          'border border-gold/30 bg-gold/10 text-gold-soft hover:border-gold/50 hover:bg-gold/15',
+          'border border-accent/20 bg-accent/[.08] text-accent hover:border-accent/35 hover:bg-accent/[.12]',
       },
       size: {
         sm: 'h-9 rounded-lg px-3.5 text-sm',

@@ -45,8 +45,8 @@ export default function AutoGiroBar({
           size="sm"
           className={
             spinning
-              ? 'pointer-events-auto border-white/20 bg-panel/85 text-stone-100 shadow-lg shadow-black/40 backdrop-blur'
-              : 'pointer-events-auto shadow-lg shadow-amber-950/40'
+              ? 'pointer-events-auto border-line-strong bg-panel/85 text-foreground shadow-lg shadow-black/40 backdrop-blur'
+              : 'pointer-events-auto shadow-lg shadow-primary/25'
           }
           onClick={onToggle}
           aria-pressed={spinning}
@@ -61,8 +61,8 @@ export default function AutoGiroBar({
           size="sm"
           className={
             engravingView
-              ? 'pointer-events-auto shadow-lg shadow-amber-950/40'
-              : 'pointer-events-auto border-white/20 bg-panel/85 text-stone-100 shadow-lg shadow-black/40 backdrop-blur'
+              ? 'pointer-events-auto shadow-lg shadow-primary/25'
+              : 'pointer-events-auto border-line-strong bg-panel/85 text-foreground shadow-lg shadow-black/40 backdrop-blur'
           }
           onClick={onToggleEngravingView}
           aria-pressed={engravingView}

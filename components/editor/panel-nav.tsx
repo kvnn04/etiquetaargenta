@@ -43,7 +43,7 @@ export default function PanelNav({ sections }: { sections: PanelSection[] }) {
       aria-label="Secciones del editor"
       className="sticky top-16 z-20 -mx-1 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
-      <div className="flex min-w-max items-center gap-1 rounded-xl border border-line bg-panel-soft/90 p-1 shadow-lg shadow-black/20 backdrop-blur">
+      <div className="flex min-w-max items-center gap-1 rounded-xl border border-line bg-panel-soft/90 p-1 shadow-lg shadow-black/40 backdrop-blur">
         {sections.map((section) => {
           const isActive = active === section.id;
           return (
@@ -55,8 +55,8 @@ export default function PanelNav({ sections }: { sections: PanelSection[] }) {
               className={cn(
                 'rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
                 isActive
-                  ? 'bg-gold/[.12] text-gold-soft'
-                  : 'text-stone-500 hover:bg-white/[.05] hover:text-stone-200',
+                  ? 'bg-accent/[.12] text-accent'
+                  : 'text-muted-soft hover:bg-foreground/[.04] hover:text-foreground/90',
               )}
             >
               {section.label}
