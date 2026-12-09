@@ -6,9 +6,9 @@
  *   · `aprobacion_cliente`: el cliente aprobó el diseño (producto/versión);
  *   · `decision_cliente`: rechazo legacy, con el motivo;
  *   · `observacion_cliente`: comentario del cliente (siempre antes de aprobar).
- * El cliente NO deja datos de contacto: el cuerpo lo aclara y el Reply-To no
- * se setea. Todo valor del cliente se escapa (HTML/XSS). `sendMail` es
- * fail-soft: la fila ya quedó guardada antes de intentar el envío.
+ * El cliente NO deja datos de contacto y el Reply-To no se setea. Todo valor
+ * del cliente se escapa (HTML/XSS). `sendMail` es fail-soft: la fila ya quedó
+ * guardada antes de intentar el envío.
  * ============================================================================ */
 
 import { formatDateAR } from '@/lib/payments/core';
@@ -93,7 +93,6 @@ export function mailApprovalCliente(input: LinkApprovalMailInput): MailContent {
       ${variant ? `<p><strong>Opción aprobada:</strong> ${variant}</p>` : ''}
       <p><strong>Fecha:</strong> ${approvedAt || '—'}</p>
       <p>La aprobación quedó registrada y el proyecto figura como <strong>aprobado</strong>.</p>
-      <p style="${MUTED_STYLE}">Este aviso no incluye datos de contacto del cliente; respondé por el WhatsApp con el que le compartiste el enlace.</p>
       <p><a href="${linkUrl}">Abrir la propuesta</a></p>
     </div>`,
     idempotencyKey: `link-approval:${input.linkId}`,
@@ -174,7 +173,6 @@ export function mailObservationCliente(input: LinkObservationMailInput): MailCon
   const linkPath = linkPathLabel(input.linkUrl, input.linkId);
   const observation = escapeHtmlMultiline(input.observation);
   const observedAt = formatDateTimeAR(input.observedAtMs);
-  const channel = channelOrDash(input.observationChannel);
   const variant = input.variantLabel ? escapeHtml(input.variantLabel) : null;
   const title = input.linkTitle ? escapeHtml(input.linkTitle) : null;
   const product = input.productLabel ? escapeHtml(input.productLabel) : null;
@@ -197,8 +195,7 @@ export function mailObservationCliente(input: LinkObservationMailInput): MailCon
       ${product ? `<p><strong>Producto:</strong> ${product}</p>` : ''}
       <p>${decisionLine}</p>
       <blockquote style="${QUOTE_STYLE}">${observation}</blockquote>
-      <p><strong>Fecha:</strong> ${observedAt || '—'}<br/><strong>Enviado por:</strong> ${channel}</p>
-      <p style="${MUTED_STYLE}">Este aviso no incluye datos de contacto del cliente; respondé por el WhatsApp con el que le compartiste el enlace.</p>
+      <p><strong>Fecha:</strong> ${observedAt || '—'}</p>
       <p><a href="${linkUrl}">Abrir la propuesta</a></p>
     </div>`,
     idempotencyKey: `link-observation:${input.linkId}`,

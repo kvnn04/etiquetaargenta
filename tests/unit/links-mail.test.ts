@@ -36,7 +36,7 @@ describe('APROBACIÓN — email al taller', () => {
     expect(mail.html).toContain('Mate camionero');
     expect(mail.html).toContain('Opción A: Iniciales');
     expect(mail.html).toContain('aprobado');
-    expect(mail.html).toContain('no incluye datos de contacto del cliente');
+    expect(mail.html).not.toContain('WhatsApp con el que le compartiste');
   });
 
   it('escapa HTML del taller, la propuesta y el producto', () => {
@@ -152,6 +152,8 @@ describe('COMENTARIO — email al taller', () => {
     expect(mail.idempotencyKey).toBe('link-observation:3a8f9b');
     expect(mail.html).toContain('todavía no tiene una decisión registrada');
     expect(mail.html).toContain('¿Puedo cambiar el color?');
+    expect(mail.html).not.toContain('Enviado por');
+    expect(mail.html).not.toContain('WhatsApp con el que le compartiste');
   });
 
   it('aprobada: nombra la opción; rechazada: lo dice sin pedir motivo', () => {
