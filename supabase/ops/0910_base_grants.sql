@@ -50,7 +50,7 @@ grant select, insert, update, delete on public.projects
 -- `projects` (id + state) con service-role. La fila es SUYA (eq user_id),
 -- pero sin el grant ni siquiera llega a evaluarse: permission denied antes
 -- de la policy.
-grant select on public.projects
+grant select, update on public.projects
   to service_role;
 
 grant select, insert, update, delete on public.links

@@ -26,3 +26,9 @@ comment on column public.projects.backup_until is
 -- La limpieza perezosa busca links vencidos por dueño.
 create index if not exists links_expiry_cleanup_idx
   on public.links (user_id, expires_at);
+
+-- La limpieza actualiza `backup_until` con service-role. BYPASSRLS no salta el
+-- GRANT de tabla: sin esto, el update muere con "permission denied for table
+-- projects". También lo cubre 0018 para instalaciones que ya aplicaron 0017.
+grant select, update on public.projects
+  to service_role;

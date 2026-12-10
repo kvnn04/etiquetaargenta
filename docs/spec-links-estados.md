@@ -6,7 +6,7 @@
 
 **Tipo:** spec técnica + operativa. Describe lo que el código hace hoy; no propone cambios.
 
-**Fuentes de verdad:** `lib/links/*` (incl. `lib/links/cleanup.ts`), `lib/projects/cleanup.ts`, `app/api/links/*`, `app/enlaces/page.tsx`, `components/links/*`, `components/editor/editor-shell.tsx`, migraciones `0004`, `0010`, `0013`, `0014`, `0016` y `0017`.
+**Fuentes de verdad:** `lib/links/*` (incl. `lib/links/cleanup.ts`), `lib/projects/cleanup.ts`, `app/api/links/*`, `app/enlaces/page.tsx`, `components/links/*`, `components/editor/editor-shell.tsx`, migraciones `0004`, `0010`, `0013`, `0014`, `0016`, `0017` y `0018`.
 
 > **Actualización 09-dic-2026 — flujo simplificado.** El cliente solo puede
 > **aprobar** o **comentar**; rechazar quedó como compatibilidad legacy y no se

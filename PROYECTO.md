@@ -58,7 +58,7 @@ estado del email.
 `0009_refunds_chargebacks.sql` y `0010_link_responses.sql` quedaron **aplicadas**
 en Supabase (23-nov); las posiciones 13 y 14 pasaron su **QA de integración
 12/12** contra Supabase TEST (`docs/qa-posicion-13.md` y
-`docs/qa-posicion-14.md`). La migración **`0016_aprobacion_y_comentarios.sql`** y la **`0017_link_expiry_cleanup.sql`** quedan **pendientes de aplicar** en TEST y producción. Antes de abrir cobros
+`docs/qa-posicion-14.md`). Las migraciones **`0016_aprobacion_y_comentarios.sql`**, **`0017_link_expiry_cleanup.sql`** y **`0018_service_role_projects_update.sql`** quedan **pendientes de aplicar** en TEST y producción. Antes de abrir cobros
 reales faltan la identidad `LEGAL_ENTITY_*`, la revisión legal firmada y un
 end-to-end con un pago nuevo `live_mode:false` (los pagos semilla del QA son
 `live_mode:true`, así que no se reembolsaron).
@@ -108,7 +108,7 @@ El orden de construcción (`orden_de_implementacion.md`) manda **perchas primero
     (23-nov; actualizado 09-dic: “Aprobar diseño” + “Comentar diseño”, comentario
     1–300, estado del proyecto `aprobado`/`con_observaciones`, email automático;
     rechazo solo como compatibilidad legacy; migración `0010` **aplicada** y
-    `0016`/`0017` pendientes; 30 tests unitarios)
+    `0016`/`0017`/`0018` pendientes; 30 tests unitarios)
 ```
 
 **Segunda ola:** 11 (sync) + 12 (legal) + 13 (reembolsos/contracargos) + 14 (aprobación/comentarios).
@@ -821,7 +821,7 @@ taller.
 | R14.12 | Emails legítimos + escape | `aprobacion_cliente`/`observacion_cliente`/`decision_cliente` en `MailKind` y en la lista cerrada R10; HTML escapado; asunto sin saltos | ✅ |
 | R14.13 | Legacy `link_approvals` | La última aprobación vieja cuenta como decisión aprobada y bloquea una nueva; el comentario sigue disponible una vez; `/approvals` queda como alias sobre la RPC | ✅ |
 | R14.14 | Límite real de 300 code points | `[...text].length` en el cliente/route + `char_length` en PostgreSQL; normaliza `\r\n`, controles y 3+ saltos; emojis/acentos cuentan como code points | ✅ |
-| §5 | Migraciones | `0010_link_responses.sql` (tabla + constraints + RLS + 2 RPCs) aplicada 23-nov · `0016_aprobacion_y_comentarios.sql` (estado del proyecto + límite 300 + RPCs) pendiente de aplicar | ✅ / ⏳ |
+| §5 | Migraciones | `0010_link_responses.sql` (tabla + constraints + RLS + 2 RPCs) aplicada 23-nov · `0016_aprobacion_y_comentarios.sql` (estado del proyecto + límite 300 + RPCs), `0017_link_expiry_cleanup.sql` (`backup_until`) y `0018_service_role_projects_update.sql` (grant de update) pendientes de aplicar | ✅ / ⏳ |
 | §9 | QA | `links-responses.test.ts` + `links-mail.test.ts` + `tests/qa/link-responses.qa.test.ts`; typecheck y build verdes | ✅ unitario; QA actualizado al flujo nuevo |
 
 **Decisiones Q1–Q8 (v0.2) aplicadas:** una sola vez global/server-side; el visor
