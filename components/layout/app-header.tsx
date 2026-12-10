@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -43,6 +43,10 @@ export interface AppHeaderProps {
   demoUsed?: boolean;
   graceDaysLeft?: number | null;
   onUnlockRequest?: () => void;
+  /** Contenido contextual junto a la marca (ej. título del proyecto en /editor). */
+  contextSlot?: ReactNode;
+  /** Contenedor más ancho para el editor (1440 px en vez de 1280 px). */
+  wide?: boolean;
 }
 
 export default function AppHeader({
@@ -53,6 +57,8 @@ export default function AppHeader({
   demoUsed = false,
   graceDaysLeft,
   onUnlockRequest,
+  contextSlot,
+  wide = false,
 }: AppHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -101,7 +107,12 @@ export default function AppHeader({
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-line bg-panel-soft/95 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4">
+        <div
+          className={cn(
+            'mx-auto flex h-16 w-full items-center gap-3',
+            wide ? 'max-w-[1440px] px-3 sm:px-5' : 'max-w-7xl px-4',
+          )}
+        >
           <Link
             href="/editor"
             className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-panel-soft"
@@ -125,6 +136,8 @@ export default function AppHeader({
               </span>
             </span>
           </Link>
+
+          {contextSlot}
 
           <nav
             aria-label="Navegación principal"

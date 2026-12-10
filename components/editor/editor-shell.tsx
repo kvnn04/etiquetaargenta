@@ -4,10 +4,29 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Box, Camera, FileDown, Link2, Lock } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Box,
+  Camera,
+  CheckCircle2,
+  FileDown,
+  FileEdit,
+  Link2,
+  Lock,
+  Move3d,
+} from 'lucide-react';
 import { gate, type Capability, type Plan } from '@/lib/permissions';
 import { resolveBranding } from '@/lib/branding';
-import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, isTorpedoProduct, resolveProduct } from '@/lib/catalog';
+import {
+  CATALOG,
+  isBoardProduct,
+  isBoxProduct,
+  isMateBoxProduct,
+  isThermoProduct,
+  isTorpedoProduct,
+  resolveProduct,
+} from '@/lib/catalog';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { boxAssetAspect } from '@/lib/compose-box-print';
 import { boardAssetAspect } from '@/lib/compose-board-print';
@@ -35,9 +54,9 @@ import ImperialDesignCard from '@/components/studio/imperial-design-card';
 import TorpedoDesignCard from '@/components/studio/torpedo-design-card';
 import LinkModal from '@/components/links/link-modal';
 import AutoGiroBar from '@/components/studio/auto-giro-bar';
-import PanelNav from '@/components/editor/panel-nav';
 import LegalFooter from '@/components/legal/legal-footer';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { cn } from '@/lib/cn';
 import {
   DEV_DRAFT_KEY,
   defaultSnapshot,
@@ -129,12 +148,17 @@ function SaveChip({ dirty, lastSavedAt }: { dirty: boolean; lastSavedAt: string 
       : 'Sincronizado';
   return (
     <span
-      className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium tabular-nums ${
         dirty
-          ? 'border-accent/40 bg-accent/[.06] text-accent'
-          : 'border-success/30 bg-success/[.06] text-success'
+          ? 'border-accent/30 bg-accent/10 text-accent'
+          : 'border-success/25 bg-success/10 text-success'
       }`}
     >
+      <span
+        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+          dirty ? 'animate-pulse bg-accent' : 'bg-success'
+        }`}
+      />
       {label}
     </span>
   );
@@ -186,6 +210,13 @@ export default function EditorShell({
    * el trazado de canto. */
   const [engravingView, setEngravingView] = useState(false);
 
+  /* Estructura del panel derecho: 3 pasos (modelo → materiales/medidas → arte)
+   * y, en Imperial/Torpedo, dos zonas de diseño. Es estado de VISTA: no viaja
+   * al proyecto ni cambia ningún contrato del editor. */
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [designZone, setDesignZone] = useState<'main' | 'extra'>('main');
+  const stepScrollRef = useRef<HTMLDivElement | null>(null);
+
   /* ── Pos 9: Ficha Técnica (modal #quoteModal) + Foto HD ───────────────────
    * obsText: R5/§5 — el texto libre es de SESIÓN (memoria de la shell): si el
    * modal se cierra y re-abre, las observaciones sobreviven; JAMÁS viaja al
@@ -233,6 +264,15 @@ export default function EditorShell({
   const router = useRouter();
   const mateModel = useEditorStore((s) => s.mateModel);
   const setMateModel = useEditorStore((s) => s.setMateModel);
+
+  useEffect(() => {
+    setDesignZone('main');
+  }, [mateModel]);
+
+  useEffect(() => {
+    stepScrollRef.current?.scrollTo({ top: 0 });
+  }, [step]);
+
   const product = useMemo(() => resolveProduct(mateModel), [mateModel]);
   const thermo = isThermoProduct(product);
   const box = isBoxProduct(product);
@@ -249,20 +289,14 @@ export default function EditorShell({
   /* Pos 10A: projectId del store — el modal publica el diseño vigente. */
   const projectId = useEditorStore((s) => s.projectId);
   const freeDemo = profile.plan === 'free';
+  const imperial = product.id === 'imperial';
+  const needsDimensions = !thermo && !box && !board && !matebox;
 
-  /* Índice del panel: solo las secciones que existen para el producto activo. */
-  const panelSections = useMemo(() => {
-    const sections = [{ id: 'panel-producto', label: 'Producto' }];
-    if (!thermo && !box && !board && !matebox) {
-      sections.push({ id: 'panel-medidas', label: 'Medidas' });
-    }
-    sections.push(
-      { id: 'panel-materiales', label: 'Materiales' },
-      { id: 'panel-diseno', label: 'Diseño' },
-      { id: 'panel-exportar', label: 'Exportar' },
-    );
-    return sections;
-  }, [thermo, box, board, matebox]);
+  /* Acciones pay-gated del dock inferior (mismos contratos y permisos que la
+   * tarjeta Exportar anterior; el orden visual sigue al mockup). */
+  const fotoEntry = GATED_ACTIONS.find((entry) => entry.action === 'foto')!;
+  const fichaEntry = GATED_ACTIONS.find((entry) => entry.action === 'ficha')!;
+  const shareEntry = GATED_ACTIONS.find((entry) => entry.action === 'link')!;
 
   /* ── Título del proyecto (editable; default «Producto · DD/MM») ───────────
    * El input es la única fuente de verdad en la shell. El server asigna el
@@ -338,6 +372,80 @@ export default function EditorShell({
     }
     titleTouchedRef.current = true;
     setProjectTitle(defaultProjectTitle(mateModel));
+  }
+
+  /* El mismo input en dos lugares según breakpoint: header (xl+) y Paso 1
+   * (mobile/tablet). Es el MISMO estado y los MISMOS handlers. */
+  function renderTitleField(variant: 'header' | 'panel') {
+    if (variant === 'header') {
+      return (
+        <div className="relative hidden min-w-0 items-center gap-2 rounded-lg border border-line bg-foreground/[.03] px-2.5 py-1.5 transition-colors focus-within:border-accent/50 focus-within:bg-foreground/[.05] xl:flex">
+          <FileEdit className="h-3.5 w-3.5 shrink-0 text-muted-soft" aria-hidden />
+          <input
+            id="project-title"
+            type="text"
+            value={projectTitle}
+            maxLength={PROJECT_TITLE_MAX}
+            onChange={(event) => {
+              titleTouchedRef.current = true;
+              setProjectTitle(event.target.value);
+            }}
+            onBlur={handleTitleBlur}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+            }}
+            placeholder="Producto · dd/mm"
+            aria-label="Nombre del proyecto"
+            className="w-40 min-w-0 bg-transparent text-[13px] font-medium text-foreground outline-none placeholder:text-muted-soft 2xl:w-56"
+          />
+          <SaveChip dirty={dirty || titleSaving} lastSavedAt={lastSavedAt} />
+          {titleError && (
+            <span
+              role="alert"
+              className="absolute left-0 top-full z-50 mt-1 whitespace-nowrap rounded-md border border-danger/30 bg-panel px-2 py-1 text-[10px] text-danger shadow-lg"
+            >
+              No pudimos guardar el nombre. Reintentá.
+            </span>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div className="xl:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="project-title-panel"
+            className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted-soft"
+          >
+            Nombre del proyecto
+          </label>
+          <SaveChip dirty={dirty || titleSaving} lastSavedAt={lastSavedAt} />
+        </div>
+        <input
+          id="project-title-panel"
+          type="text"
+          value={projectTitle}
+          maxLength={PROJECT_TITLE_MAX}
+          onChange={(event) => {
+            titleTouchedRef.current = true;
+            setProjectTitle(event.target.value);
+          }}
+          onBlur={handleTitleBlur}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+          }}
+          placeholder="Producto · dd/mm"
+          className="mt-1.5 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-foreground outline-none transition placeholder:text-muted-soft hover:border-line-strong focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
+        />
+        <p className="mt-1.5 text-[11px] text-muted-soft">
+          Se usa para ordenar tus proyectos en Mis enlaces.
+        </p>
+        {titleError && (
+          <p className="mt-1 text-xs text-danger">No pudimos guardar el nombre. Reintentá.</p>
+        )}
+      </div>
+    );
   }
 
   /* Restore del proyecto (R1 Happy Path: "restaura su último proyecto
@@ -707,10 +815,12 @@ export default function EditorShell({
         priceText={priceText}
         demoUsed={designAsset != null}
         onUnlockRequest={() => setPaywallOpen(true)}
+        contextSlot={renderTitleField('header')}
+        wide
       />
 
       {projectUnavailable && (
-        <div className="mx-auto mt-4 w-full max-w-7xl px-4">
+        <div className="mx-auto mt-4 w-full max-w-[1440px] px-3 sm:px-5">
           <p
             role="status"
             className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-warning"
@@ -721,7 +831,7 @@ export default function EditorShell({
       )}
 
       {projectArchived && !projectId && (
-        <div className="mx-auto mt-4 w-full max-w-7xl px-4">
+        <div className="mx-auto mt-4 w-full max-w-[1440px] px-3 sm:px-5">
           <div
             role="status"
             className="rounded-xl border border-info/40 bg-info/10 px-3 py-2.5 text-xs leading-relaxed text-info"
@@ -743,7 +853,7 @@ export default function EditorShell({
       )}
 
       {designRestoreError && !designAsset && (
-        <div className="mx-auto mt-2 w-full max-w-7xl px-4">
+        <div className="mx-auto mt-2 w-full max-w-[1440px] px-3 sm:px-5">
           <p
             role="status"
             className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-warning"
@@ -754,13 +864,13 @@ export default function EditorShell({
         </div>
       )}
 
-      <main className="mx-auto grid w-full max-w-7xl flex-1 gap-5 px-4 py-6 pb-28 lg:grid-cols-[1fr_320px] lg:pb-8">
+      <main className="mx-auto grid w-full max-w-[1440px] flex-1 grid-cols-1 items-start gap-4 px-3 py-3 pb-28 sm:px-5 sm:py-4 lg:grid-cols-[1fr_390px] lg:gap-5 lg:pb-5">
         {/* Estudio 3D (posiciones 4–7: catálogo + medidas + color + grabado con rotación/
             escala + guías + auto-giro + pulso de desborde) · pos 8 R4: en demo, bloqueo
             DOM del lienzo (contextmenu/arrastre) + watermark cocida (prop watermark). */}
         <section
           className={[
-            'relative min-h-[420px] overflow-hidden rounded-2xl border border-line bg-[#1C1A19] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)] lg:min-h-0 lg:self-start',
+            'relative h-[420px] overflow-hidden rounded-2xl border border-line bg-[#1C1A19] sm:h-[480px] lg:sticky lg:top-20 lg:h-[calc(100vh-6.25rem)] lg:min-h-0 lg:self-start',
             freeDemo ? 'select-none' : '',
           ].join(' ')}
           onContextMenu={freeDemo ? blockFreeDownload : undefined}
@@ -772,9 +882,26 @@ export default function EditorShell({
             watermark={freeDemo}
             engravingView={engravingView}
           />
-          <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-lg border border-line bg-surface/90 px-2.5 py-1.5 text-[11px] font-semibold text-muted-strong backdrop-blur">
-            Estudio 3D
+
+          {/* HUD superior: identidad del estudio + producto activo. No captura
+              el puntero para no bloquear la órbita. */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-3.5 sm:p-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-panel/80 px-3 py-1.5 backdrop-blur">
+                <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-accent" />
+                <span className="text-xs font-semibold tracking-wide text-foreground">Estudio 3D</span>
+                <span className="max-w-[52vw] truncate border-l border-line pl-2 text-[11px] text-muted sm:max-w-none">
+                  {product.label}
+                </span>
+              </div>
+            </div>
           </div>
+
+          <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden items-center gap-1.5 rounded-lg border border-line bg-black/40 px-2.5 py-1 text-[11px] text-muted-soft backdrop-blur xl:flex">
+            <Move3d className="h-3.5 w-3.5 text-accent" aria-hidden />
+            Arrastrá para orbitar · Rueda para zoom
+          </div>
+
           {/* R7: barra flotante de la pestaña Estudio 3D — "Girar 360°"/"Pausar"
               + atajo de cámara "Ver grabado"/"Vista general". */}
           <AutoGiroBar
@@ -798,167 +925,405 @@ export default function EditorShell({
           />
         </section>
 
-        {/* Panel derecho */}
-        <aside className="min-w-0 space-y-4">
-          <PanelNav sections={panelSections} />
-
-          {!profile.exists && (
-            <div className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-warning">
-              Completá tu perfil para que tus fichas lleven tu marca.{' '}
-              <Link href="/perfil" className="font-semibold underline underline-offset-2">
-                Ir a Perfil
-              </Link>
-            </div>
-          )}
-
-          <section
-            id="panel-producto"
-            className="scroll-mt-32 rounded-xl border border-line bg-panel p-4"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-accent/80">
-                  Producto
-                </p>
-                <h2 className="mt-1 text-base font-semibold text-foreground">Elegí el modelo</h2>
-                <p className="mt-1 text-xs leading-relaxed text-muted">
-                  El color, el grabado y la escala se conservan al cambiar de producto.
-                </p>
-              </div>
-              <SaveChip dirty={dirty || titleSaving} lastSavedAt={lastSavedAt} />
-            </div>
-            <div className="mt-4">
-              <label
-                htmlFor="project-title"
-                className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted-soft"
+        {/* Panel derecho: 3 pasos + dock de acciones fijo. */}
+        <aside className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-panel-soft shadow-xl shadow-black/20 lg:sticky lg:top-20 lg:h-[calc(100vh-6.25rem)]">
+          {/* Stepper de 3 pasos: reemplaza el índice sticky anterior. */}
+          <div className="shrink-0 border-b border-line bg-background/40 p-2.5">
+            <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Pasos de configuración">
+              <button
+                type="button"
+                role="tab"
+                id="step-tab-1"
+                aria-selected={step === 1}
+                aria-controls="step-panel-1"
+                onClick={() => setStep(1)}
+                className={cn(
+                  'group flex flex-col items-start rounded-xl border px-3 py-2 text-left transition-all',
+                  step === 1
+                    ? 'border-accent/50 bg-surface shadow-sm'
+                    : 'border-transparent hover:bg-foreground/[.04]',
+                )}
               >
-                Nombre del proyecto
-              </label>
-              <input
-                id="project-title"
-                type="text"
-                value={projectTitle}
-                maxLength={PROJECT_TITLE_MAX}
-                onChange={(event) => {
-                  titleTouchedRef.current = true;
-                  setProjectTitle(event.target.value);
-                }}
-                onBlur={handleTitleBlur}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.currentTarget.blur();
-                }}
-                placeholder="Producto · dd/mm"
-                className="mt-1.5 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-foreground outline-none transition placeholder:text-muted-soft hover:border-line-strong focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
-              />
-              <p className="mt-1.5 text-[11px] text-muted-soft">
-                Se usa para ordenar tus proyectos en Mis enlaces.
-              </p>
-              {titleError && (
-                <p className="mt-1 text-xs text-danger">
-                  No pudimos guardar el nombre. Reintentá.
-                </p>
-              )}
+                <span className="flex w-full items-center justify-between">
+                  <span
+                    className={cn(
+                      'text-[10px] font-bold uppercase tracking-wider',
+                      step === 1 ? 'text-accent' : 'text-muted-soft group-hover:text-muted',
+                    )}
+                  >
+                    Paso 1
+                  </span>
+                  <CheckCircle2
+                    className={cn('h-3.5 w-3.5 text-success', step !== 1 && 'opacity-60')}
+                    aria-hidden
+                  />
+                </span>
+                <span
+                  className={cn(
+                    'mt-0.5 w-full truncate text-xs',
+                    step === 1
+                      ? 'font-bold text-foreground'
+                      : 'font-semibold text-muted group-hover:text-foreground',
+                  )}
+                >
+                  Modelo
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                id="step-tab-2"
+                aria-selected={step === 2}
+                aria-controls="step-panel-2"
+                onClick={() => setStep(2)}
+                className={cn(
+                  'group flex flex-col items-start rounded-xl border px-3 py-2 text-left transition-all',
+                  step === 2
+                    ? 'border-accent/50 bg-surface shadow-sm'
+                    : 'border-transparent hover:bg-foreground/[.04]',
+                )}
+              >
+                <span className="flex w-full items-center justify-between">
+                  <span
+                    className={cn(
+                      'text-[10px] font-bold uppercase tracking-wider',
+                      step === 2 ? 'text-accent' : 'text-muted-soft group-hover:text-muted',
+                    )}
+                  >
+                    Paso 2
+                  </span>
+                  <span
+                    className={cn(
+                      'h-1.5 w-1.5 rounded-full',
+                      step === 2 ? 'bg-accent' : 'bg-foreground/20',
+                    )}
+                  />
+                </span>
+                <span
+                  className={cn(
+                    'mt-0.5 w-full truncate text-xs',
+                    step === 2
+                      ? 'font-bold text-foreground'
+                      : 'font-semibold text-muted group-hover:text-foreground',
+                  )}
+                >
+                  Materiales
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                id="step-tab-3"
+                aria-selected={step === 3}
+                aria-controls="step-panel-3"
+                onClick={() => setStep(3)}
+                className={cn(
+                  'group flex flex-col items-start rounded-xl border px-3 py-2 text-left transition-all',
+                  step === 3
+                    ? 'border-accent/50 bg-surface shadow-sm'
+                    : 'border-transparent hover:bg-foreground/[.04]',
+                )}
+              >
+                <span className="flex w-full items-center justify-between">
+                  <span
+                    className={cn(
+                      'text-[10px] font-bold uppercase tracking-wider',
+                      step === 3 ? 'text-accent' : 'text-muted-soft group-hover:text-muted',
+                    )}
+                  >
+                    Paso 3
+                  </span>
+                  <span
+                    className={cn(
+                      'h-1.5 w-1.5 rounded-full',
+                      step === 3 ? 'bg-accent' : 'bg-foreground/20',
+                    )}
+                  />
+                </span>
+                <span
+                  className={cn(
+                    'mt-0.5 w-full truncate text-xs',
+                    step === 3
+                      ? 'font-bold text-foreground'
+                      : 'font-semibold text-muted group-hover:text-foreground',
+                  )}
+                >
+                  Diseño
+                </span>
+              </button>
             </div>
+          </div>
 
-            <div className="mt-4">
-              <ProductSelector
-                activeId={mateModel}
-                plan={profile.plan}
-                onSelect={setMateModel}
-                onLockedSelect={() => setPaywallOpen(true)}
-              />
-            </div>
-            {offlineDraft && (
-              <p className="mt-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[11px] leading-relaxed text-warning">
-                Sin conexión. Tus cambios quedaron guardados en este dispositivo y se sincronizan
-                al reconectar.
-              </p>
-            )}
-          </section>
-
-          {!thermo && !box && !board && !matebox && (
-            <section id="panel-medidas" className="scroll-mt-32">
-              {torpedo ? <TorpedoDimensionsCard /> : <DimensionsCard />}
-            </section>
-          )}
-
-          <section id="panel-materiales" className="scroll-mt-32">
-            {board ? (
-              <BoardWoodCard />
-            ) : matebox ? (
-              <MateBoxCard />
-            ) : box ? (
-              <BoxColorCard />
-            ) : thermo ? (
-              <ThermoColorCard />
-            ) : (
-              <ColorPickerCard />
-            )}
-          </section>
-
-          <section id="panel-diseno" className="scroll-mt-32">
-            <DesignCard />
-            {product.id === 'imperial' && (
-              <div className="mt-4">
-                <ImperialDesignCard />
+          {/* Contenido del paso activo. Los tres paneles quedan MONTADOS (solo
+              se ocultan) para no perder estado local de las tarjetas. */}
+          <div
+            ref={stepScrollRef}
+            className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 [scrollbar-color:rgba(244,241,234,0.14)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-foreground/15 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-1.5"
+          >
+            {!profile.exists && (
+              <div className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-warning">
+                Completá tu perfil para que tus fichas lleven tu marca.{' '}
+                <Link href="/perfil" className="font-semibold underline underline-offset-2">
+                  Ir a Perfil
+                </Link>
               </div>
             )}
-            {torpedo && (
-              <div className="mt-4">
-                <TorpedoDesignCard />
-              </div>
-            )}
-          </section>
 
-          {actionHint && (
             <div
-              role="status"
-              className="rounded-xl border border-accent/30 bg-accent/10 px-3 py-2.5 text-xs text-accent"
+              id="step-panel-1"
+              role="tabpanel"
+              aria-labelledby="step-tab-1"
+              className={step === 1 ? 'space-y-4' : 'hidden'}
             >
-              {actionHint}
-            </div>
-          )}
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-[15px] font-bold text-foreground">Elegí la pieza base</h2>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                    El color, el grabado y la escala se conservan al cambiar de producto.
+                  </p>
+                </div>
+                <span className="shrink-0 rounded border border-line bg-foreground/[.04] px-2 py-0.5 font-mono text-[11px] text-muted-soft">
+                  {CATALOG.length} modelos
+                </span>
+              </div>
 
+              <div id="panel-producto" className="space-y-4">
+                {renderTitleField('panel')}
+
+                <ProductSelector
+                  activeId={mateModel}
+                  plan={profile.plan}
+                  onSelect={setMateModel}
+                  onLockedSelect={() => setPaywallOpen(true)}
+                />
+
+                {offlineDraft && (
+                  <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[11px] leading-relaxed text-warning">
+                    Sin conexión. Tus cambios quedaron guardados en este dispositivo y se
+                    sincronizan al reconectar.
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className="group flex w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-panel-raised"
+              >
+                <span>Continuar a Materiales y Medidas</span>
+                <ArrowRight
+                  className="h-4 w-4 text-accent transition-transform group-hover:translate-x-0.5"
+                  aria-hidden
+                />
+              </button>
+            </div>
+
+            <div
+              id="step-panel-2"
+              role="tabpanel"
+              aria-labelledby="step-tab-2"
+              className={step === 2 ? 'space-y-4' : 'hidden'}
+            >
+              <div>
+                <h2 className="text-[15px] font-bold text-foreground">
+                  {needsDimensions ? 'Materiales y medidas' : 'Materiales'}
+                </h2>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                  {needsDimensions
+                    ? 'Configurá las terminaciones físicas y las cotas de la virola.'
+                    : 'Configurá el color y la terminación del producto.'}
+                </p>
+              </div>
+
+              {needsDimensions && (
+                <section id="panel-medidas" className="scroll-mt-32">
+                  {torpedo ? <TorpedoDimensionsCard /> : <DimensionsCard />}
+                </section>
+              )}
+
+              <section id="panel-materiales" className="scroll-mt-32">
+                {board ? (
+                  <BoardWoodCard />
+                ) : matebox ? (
+                  <MateBoxCard />
+                ) : box ? (
+                  <BoxColorCard />
+                ) : thermo ? (
+                  <ThermoColorCard />
+                ) : (
+                  <ColorPickerCard />
+                )}
+              </section>
+
+              <button
+                type="button"
+                onClick={() => setStep(3)}
+                className="group flex w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-panel-raised"
+              >
+                <span>Continuar a Arte y Grabado</span>
+                <ArrowRight
+                  className="h-4 w-4 text-accent transition-transform group-hover:translate-x-0.5"
+                  aria-hidden
+                />
+              </button>
+            </div>
+
+            <div
+              id="step-panel-3"
+              role="tabpanel"
+              aria-labelledby="step-tab-3"
+              className={step === 3 ? 'space-y-4' : 'hidden'}
+            >
+              <div>
+                <h2 className="text-[15px] font-bold text-foreground">Arte y grabado</h2>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                  Subí tu vector o logo y ajustá escala y orientación.
+                </p>
+              </div>
+
+              {(imperial || torpedo) && (
+                <div
+                  className="grid grid-cols-2 gap-1.5 rounded-xl border border-line bg-background/40 p-1"
+                  role="tablist"
+                  aria-label="Zonas de diseño"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    id="design-zone-tab-main"
+                    aria-selected={designZone === 'main'}
+                    aria-controls="design-zone-main"
+                    onClick={() => setDesignZone('main')}
+                    className={cn(
+                      'rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors',
+                      designZone === 'main'
+                        ? 'border border-line bg-surface text-foreground shadow-sm'
+                        : 'text-muted hover:text-foreground',
+                    )}
+                  >
+                    Virola / Banda
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    id="design-zone-tab-extra"
+                    aria-selected={designZone === 'extra'}
+                    aria-controls="design-zone-extra"
+                    onClick={() => setDesignZone('extra')}
+                    className={cn(
+                      'rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors',
+                      designZone === 'extra'
+                        ? 'border border-line bg-surface text-foreground shadow-sm'
+                        : 'text-muted hover:text-foreground',
+                    )}
+                  >
+                    Cuerpo de cuero
+                  </button>
+                </div>
+              )}
+
+              <section id="panel-diseno" className="scroll-mt-32 space-y-4">
+                <div
+                  id="design-zone-main"
+                  role={imperial || torpedo ? 'tabpanel' : undefined}
+                  aria-labelledby={imperial || torpedo ? 'design-zone-tab-main' : undefined}
+                  className={designZone === 'main' || (!imperial && !torpedo) ? undefined : 'hidden'}
+                >
+                  <DesignCard />
+                </div>
+                {imperial && (
+                  <div
+                    id="design-zone-extra"
+                    role="tabpanel"
+                    aria-labelledby="design-zone-tab-extra"
+                    className={designZone === 'extra' ? undefined : 'hidden'}
+                  >
+                    <ImperialDesignCard />
+                  </div>
+                )}
+                {torpedo && (
+                  <div
+                    id="design-zone-extra"
+                    role="tabpanel"
+                    aria-labelledby="design-zone-tab-extra"
+                    className={designZone === 'extra' ? undefined : 'hidden'}
+                  >
+                    <TorpedoDesignCard />
+                  </div>
+                )}
+              </section>
+            </div>
+          </div>
+
+          {/* Dock inferior fijo: siempre accesible, en cualquier paso. */}
           <section
             id="panel-exportar"
-            className="scroll-mt-32 rounded-xl border border-accent/25 bg-panel p-4"
+            aria-label="Exportar"
+            className="shrink-0 space-y-2 border-t border-line bg-background/40 p-3.5"
           >
-            <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-accent/80">
-              Exportar
-            </p>
-            <h2 className="mt-1 text-base font-semibold text-foreground">Llevá tu diseño al cliente</h2>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
-              Descargá una foto en alta calidad, generá la ficha técnica o compartí una propuesta
-              interactiva.
-            </p>
+            {actionHint && (
+              <div
+                role="status"
+                className="rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-[11px] text-accent"
+              >
+                {actionHint}
+              </div>
+            )}
 
-            <div className="mt-4 space-y-2">
-              {GATED_ACTIONS.map((entry) => {
-                const unlocked = gate(entry.cap, profile.plan);
-                const primary = entry.action === 'link';
-                return (
-                  <Button
-                    key={entry.label}
-                    variant={primary ? 'primary' : 'outline'}
-                    size="md"
-                    className="w-full justify-start"
-                    disabled={fotoBusy && entry.action === 'foto'}
-                    onClick={() => handleGatedClick(entry)}
-                  >
-                    <entry.icon className="h-4 w-4" aria-hidden />
-                    <span className="flex-1 text-left">{entry.label}</span>
-                    {!unlocked && (
-                      <>
-                        <Lock className="h-4 w-4 text-muted-soft" aria-hidden />
-                        <span className="sr-only">Disponible en Plan PRO</span>
-                      </>
-                    )}
-                  </Button>
-                );
-              })}
+            <Button
+              variant="primary"
+              size="md"
+              className="w-full justify-center shadow-lg shadow-primary/25"
+              onClick={() => handleGatedClick(shareEntry)}
+            >
+              <Link2 className="h-4 w-4" aria-hidden />
+              <span>Compartir con tu cliente</span>
+              {!gate(shareEntry.cap, profile.plan) && (
+                <>
+                  <Lock className="h-3.5 w-3.5 text-[#FFF9F5]/70" aria-hidden />
+                  <span className="sr-only">Disponible en Plan PRO</span>
+                </>
+              )}
+            </Button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-full justify-center"
+                onClick={() => handleGatedClick(fichaEntry)}
+              >
+                <FileDown className="h-3.5 w-3.5 text-accent" aria-hidden />
+                <span>Ficha técnica</span>
+                {!gate(fichaEntry.cap, profile.plan) && (
+                  <>
+                    <Lock className="h-3 w-3 text-muted-soft" aria-hidden />
+                    <span className="sr-only">Disponible en Plan PRO</span>
+                  </>
+                )}
+              </Button>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-full justify-center"
+                disabled={fotoBusy}
+                onClick={() => handleGatedClick(fotoEntry)}
+              >
+                <Camera className="h-3.5 w-3.5 text-accent" aria-hidden />
+                <span>Foto HD</span>
+                {!gate(fotoEntry.cap, profile.plan) && (
+                  <>
+                    <Lock className="h-3 w-3 text-muted-soft" aria-hidden />
+                    <span className="sr-only">Disponible en Plan PRO</span>
+                  </>
+                )}
+              </Button>
             </div>
 
-            <p className="mt-3 text-[11px] leading-relaxed text-muted-soft">
+            <p className="text-[11px] leading-relaxed text-muted-soft">
               {profile.plan === 'free'
                 ? 'Las descargas y los enlaces para clientes están disponibles en Plan PRO.'
                 : 'La ficha y el enlace quedan guardados en Mis enlaces.'}
@@ -967,7 +1332,7 @@ export default function EditorShell({
         </aside>
       </main>
 
-      <footer className="border-t border-line px-4 py-5">
+      <footer className="border-t border-line px-4 pt-5 pb-20 md:pb-5">
         <div className="mx-auto max-w-3xl">
           <LegalFooter variant="compact" />
           <p className="mt-4 text-center text-[11px] text-muted-soft">

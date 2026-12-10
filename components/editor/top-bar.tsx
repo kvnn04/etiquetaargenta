@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { Plan } from '@/lib/permissions';
 import AppHeader from '@/components/layout/app-header';
 
@@ -15,6 +16,8 @@ export default function TopBar({
   priceText,
   demoUsed,
   onUnlockRequest,
+  contextSlot,
+  wide,
 }: {
   plan: Plan;
   baseName: string;
@@ -23,6 +26,8 @@ export default function TopBar({
   priceText: string | null;
   demoUsed: boolean;
   onUnlockRequest: () => void;
+  contextSlot?: ReactNode;
+  wide?: boolean;
 }) {
   return (
     <AppHeader
@@ -33,6 +38,8 @@ export default function TopBar({
       priceText={priceText}
       demoUsed={demoUsed}
       onUnlockRequest={onUnlockRequest}
+      contextSlot={contextSlot}
+      wide={wide}
     />
   );
 }

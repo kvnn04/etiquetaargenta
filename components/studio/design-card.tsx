@@ -147,6 +147,11 @@ const FILE_ACCEPT = 'image/svg+xml,image/png,image/webp,.svg,.png,.webp'; // R8 
  *  visible a simple vista sobre la chapa). */
 const OVERFLOW_SEVERE_MM = 2;
 
+/** Temporal: el tallerista ajusta la escala a ojo, sin textos de ayuda ni
+ *  avisos en la sección Tamaño / Escala. Poner en `true` para reactivarlos
+ *  (el código de los mensajes queda intacto). */
+const SHOW_SCALE_HELP = false;
+
 /** Texto canónico del campo numérico (R3: sin signo raro, sin ceros extra). */
 function fmtAngle(deg: number): string {
   return String(normalizeRotation(deg));
@@ -906,49 +911,53 @@ export default function DesignCard() {
                 ? 'Tamaño / Escala del Estampado'
                 : 'Tamaño / Escala del Grabado'}
           </p>
-          <span className="text-[11px] text-muted-soft">
-            {mateboxSpec ? 'paso 1%' : 'paso 0.5%'}
-          </span>
+          {SHOW_SCALE_HELP && (
+            <span className="text-[11px] text-muted-soft">
+              {mateboxSpec ? 'paso 1%' : 'paso 0.5%'}
+            </span>
+          )}
         </div>
 
         {/* Badge de estado de margen R5 (§4: junto al banner) */}
-        <div className="flex items-center justify-between gap-2">
-          {!check ? (
-            <span className="rounded-full border border-line bg-surface-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-soft">
-              {designAsset ? 'midiendo trazado…' : 'sin diseño'}
-            </span>
-          ) : overflowing ? (
-            <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-warning">
-              {mateboxSpec
-                ? '⚠ Fuera del área frontal'
-                : boardSpec
-                  ? '⚠ Fuera del área interior'
-                  : boxSpec
-                    ? '⚠ Fuera del área de la tapa'
-                    : fixedSpec
-                      ? '⚠ La tira se recorta'
-                      : '⚠ Con riesgo de chorreo'}
-            </span>
-          ) : (
-            <span className="rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-success">
-              {mateboxSpec
-                ? 'Dentro del área frontal'
-                : boardSpec
-                  ? 'Dentro del área interior'
-                  : boxSpec
-                    ? 'Dentro del área de la tapa'
-                    : fixedSpec
-                      ? 'Dentro de la banda'
-                      : 'Dentro de zona segura'}
-            </span>
-          )}
-          {!thermoSpec && !boxSpec && !boardSpec && !mateboxSpec && inkScanDegraded && designAsset && (
-            <span className="text-[11px] text-warning/80">Detección aproximada</span>
-          )}
-        </div>
+        {SHOW_SCALE_HELP && (
+          <div className="flex items-center justify-between gap-2">
+            {!check ? (
+              <span className="rounded-full border border-line bg-surface-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-soft">
+                {designAsset ? 'midiendo trazado…' : 'sin diseño'}
+              </span>
+            ) : overflowing ? (
+              <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-warning">
+                {mateboxSpec
+                  ? '⚠ Fuera del área frontal'
+                  : boardSpec
+                    ? '⚠ Fuera del área interior'
+                    : boxSpec
+                      ? '⚠ Fuera del área de la tapa'
+                      : fixedSpec
+                        ? '⚠ La tira se recorta'
+                        : '⚠ Con riesgo de chorreo'}
+              </span>
+            ) : (
+              <span className="rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-success">
+                {mateboxSpec
+                  ? 'Dentro del área frontal'
+                  : boardSpec
+                    ? 'Dentro del área interior'
+                    : boxSpec
+                      ? 'Dentro del área de la tapa'
+                      : fixedSpec
+                        ? 'Dentro de la banda'
+                        : 'Dentro de zona segura'}
+              </span>
+            )}
+            {!thermoSpec && !boxSpec && !boardSpec && !mateboxSpec && inkScanDegraded && designAsset && (
+              <span className="text-[11px] text-warning/80">Detección aproximada</span>
+            )}
+          </div>
+        )}
 
         {/* Banner R5 — redacción EXACTA de la spec */}
-        {overflowing && check && (
+        {SHOW_SCALE_HELP && overflowing && check && (
           <p
             className={[
               'flex gap-2 rounded-lg px-3 py-2 text-[11px] leading-relaxed',
@@ -974,48 +983,50 @@ export default function DesignCard() {
           </p>
         )}
 
-        <p className="text-[11px] leading-relaxed text-muted-soft">
-          {mateboxSpec ? (
-            <>
-              El <span className="text-muted">100%</span> es el área frontal completa de{' '}
-              {mateboxSpec.printWidthMm} × {mateboxSpec.printHeightMm} mm (
-              {mateboxSpec.printMarginMm} mm de margen en los cuatro bordes). El diseño se mueve
-              con los sliders X/Y de Materiales. La escala va de {mateboxSpec.minScalePct}% a{' '}
-              {mateboxSpec.maxScalePct}%.
-            </>
-          ) : boardSpec ? (
-            <>
-              El <span className="text-muted">100%</span> es el área interior con 2.5 % de
-              margen (492 × 272 mm). La rotación se compensa para que el grabado siempre entre en
-              el área y no invada la canaleta antiderrame. La escala va de {boardSpec.minScalePct}%
-              a {boardSpec.maxScalePct}%.
-            </>
-          ) : boxSpec ? (
-            <>
-              El <span className="text-muted">100%</span> es la tapa completa (264 × 164 mm).
-              La rotación se compensa para que el estampado siempre entre en el área imprimible.
-              La escala va de {boxSpec.minScalePct}% a {boxSpec.maxScalePct}%.
-            </>
-          ) : thermoSpec ? (
-            <>
-              El diseño se ajusta a la zona lateral del cuerpo y se mueve con el dedo sobre{' '}
-              {thermoNoun}. La escala va de {thermoSpec.minScalePct}% a{' '}
-              {thermoSpec.maxScalePct}% y el margen se recalcula al instante.
-            </>
-          ) : fixedSpec ? (
-            <>
-              El <span className="text-muted-strong">100%</span> es la tira completa: cubre todo
-              el ancho y el alto de la banda metálica. La rotación la desplaza alrededor del cono
-              y la escala por encima del 100% recorta arriba/abajo el diseño.
-            </>
-          ) : (
-            <>
-              El <span className="text-muted-strong">100%</span> queda fijado al cargar el archivo: la
-              envolvente toca el anillo. Cambiar las medidas no re-escala el diseño, solo vuelve a
-              revisar que entre.
-            </>
-          )}
-        </p>
+        {SHOW_SCALE_HELP && (
+          <p className="text-[11px] leading-relaxed text-muted-soft">
+            {mateboxSpec ? (
+              <>
+                El <span className="text-muted">100%</span> es el área frontal completa de{' '}
+                {mateboxSpec.printWidthMm} × {mateboxSpec.printHeightMm} mm (
+                {mateboxSpec.printMarginMm} mm de margen en los cuatro bordes). El diseño se mueve
+                con los sliders X/Y de Materiales. La escala va de {mateboxSpec.minScalePct}% a{' '}
+                {mateboxSpec.maxScalePct}%.
+              </>
+            ) : boardSpec ? (
+              <>
+                El <span className="text-muted">100%</span> es el área interior con 2.5 % de
+                margen (492 × 272 mm). La rotación se compensa para que el grabado siempre entre en
+                el área y no invada la canaleta antiderrame. La escala va de{' '}
+                {boardSpec.minScalePct}% a {boardSpec.maxScalePct}%.
+              </>
+            ) : boxSpec ? (
+              <>
+                El <span className="text-muted">100%</span> es la tapa completa (264 × 164 mm).
+                La rotación se compensa para que el estampado siempre entre en el área imprimible.
+                La escala va de {boxSpec.minScalePct}% a {boxSpec.maxScalePct}%.
+              </>
+            ) : thermoSpec ? (
+              <>
+                El diseño se ajusta a la zona lateral del cuerpo y se mueve con el dedo sobre{' '}
+                {thermoNoun}. La escala va de {thermoSpec.minScalePct}% a{' '}
+                {thermoSpec.maxScalePct}% y el margen se recalcula al instante.
+              </>
+            ) : fixedSpec ? (
+              <>
+                El <span className="text-muted-strong">100%</span> es la tira completa: cubre todo
+                el ancho y el alto de la banda metálica. La rotación la desplaza alrededor del cono
+                y la escala por encima del 100% recorta arriba/abajo el diseño.
+              </>
+            ) : (
+              <>
+                El <span className="text-muted-strong">100%</span> queda fijado al cargar el
+                archivo: la envolvente toca el anillo. Cambiar las medidas no re-escala el diseño,
+                solo vuelve a revisar que entre.
+              </>
+            )}
+          </p>
+        )}
 
         {/* Slider de escala: mate 70–110 · termo 10–100 (R8) */}
         <div className="flex items-center gap-3">
@@ -1072,9 +1083,11 @@ export default function DesignCard() {
             ].join(' ')}
           />
           <span className="text-xs text-muted-soft">%</span>
-          <span className="flex-1 text-right text-[11px] text-muted-soft">
-            {scaleInvalid ? 'se ajusta al salir' : `${scaleLabel} aplicada`}
-          </span>
+          {SHOW_SCALE_HELP && (
+            <span className="flex-1 text-right text-[11px] text-muted-soft">
+              {scaleInvalid ? 'se ajusta al salir' : `${scaleLabel} aplicada`}
+            </span>
+          )}
         </div>
 
         {/* Presets de escala por producto (botella 50/72/100 · termo 25/45/70/100 · mate 85/90/100). */}
@@ -1084,7 +1097,7 @@ export default function DesignCard() {
               key={pct}
               type="button"
               onClick={() => applyScale(pct)}
-              title={`Fija la escala en ${pct}%`}
+              title={SHOW_SCALE_HELP ? `Fija la escala en ${pct}%` : undefined}
               className={[
                 'rounded-lg border px-2 py-1.5 text-[11px] transition-all focus:outline-none',
                 scale === pct
