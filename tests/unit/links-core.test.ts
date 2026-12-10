@@ -327,15 +327,15 @@ describe('R2/R8 — URL canónica + cierre por WhatsApp', () => {
     );
   });
 
-  it('texto pre-armado EXACTO de la spec §4 + aviso de 48 h', () => {
+  it('texto pre-armado aprobado 09-dic-2026 + aviso de 48 h', () => {
     expect(whatsappShareText('https://simulador.com/v/3a8f9b')).toBe(
-      '¡Hola! Te comparto la propuesta interactiva en 3D para tu mate personalizado: https://simulador.com/v/3a8f9b. Podés girarlo y elegir tu opción favorita. El enlace estará vigente 48 horas.',
+      '¡Hola! ✨ Preparamos esta vista en 3D de tu mate personalizado hecha especialmente para vos:\n\nhttps://simulador.com/v/3a8f9b\n\nPodés girarlo en 360° desde el celu y darnos el visto bueno (o dejarnos un comentario) directo desde el enlace. (Disponible por 48 hs).',
     );
   });
 
   it('con título propio nombra la propuesta en el mensaje', () => {
     expect(whatsappShareText('https://simulador.com/v/3a8f9b', 'Regalo para Ana')).toBe(
-      '¡Hola! Te comparto la propuesta interactiva en 3D «Regalo para Ana»: https://simulador.com/v/3a8f9b. Podés girarlo y elegir tu opción favorita. El enlace estará vigente 48 horas.',
+      '¡Hola! ✨ Preparamos esta vista en 3D de Regalo para Ana hecha especialmente para vos:\n\nhttps://simulador.com/v/3a8f9b\n\nPodés girarlo en 360° desde el celu y darnos el visto bueno (o dejarnos un comentario) directo desde el enlace. (Disponible por 48 hs).',
     );
     expect(
       whatsappShareHref('https://simulador.com/v/3a8f9b', 'Regalo para Ana'),

@@ -781,7 +781,7 @@ Casos de fecha inválida:
 Estas no son reglas de la spec: son detalles del código actual que conviene revisar si se quiere una experiencia 100% coherente.
 
 1. **El aviso de vencimiento dice “48 horas” también para links legacy de 30 días.** `ExpiredNotice` usa un texto fijo de 48 h; un link viejo puede haber vivido 30 días.
-2. **El mensaje de WhatsApp dice “El enlace estará vigente 48 horas” también para links legacy.** `whatsappShareText` es fijo.
+2. **El mensaje de WhatsApp dice “(Disponible por 48 hs)” también para links legacy.** `whatsappShareText` es fijo.
 3. **El modal del editor permite copiar un link vencido.** En «Mis enlaces» copiar/compartir se bloquean por `linkShareable`; en la lista de versiones del editor el botón de copiar no consulta el vencimiento.
 4. **El modal del editor no muestra el respaldo editable.** Solo muestra la vigencia del link; el tope de 15 días se ve en «Mis enlaces».
 5. **El tope de activos cuenta links pendientes de proyectos archivados.** Si un proyecto legacy se archiva a los 15 días pero su link sigue pendiente hasta los 30, ese link ocupa un cupo activo aunque el proyecto ya no se pueda editar.

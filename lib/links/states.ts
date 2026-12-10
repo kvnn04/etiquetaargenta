@@ -106,20 +106,18 @@ export function canonicalLinkUrl(
 }
 
 /**
- * Texto pre-armado de la spec §4 (con el share link interpolado); la misma
- * cadena impresa en el mensaje de WhatsApp y en el modal. Incluye el aviso
- * visible de vigencia de 48 horas.
+ * Texto pre-armado del share (con el link interpolado); la misma cadena se
+ * imprime en el modal y viaja en `wa.me/?text=`. Mensaje aprobado 09-dic-2026:
+ * saluda, nombra la propuesta, invita a girar el 3D y a aprobar o comentar, y
+ * avisa la vigencia fija de 48 h.
  *
- * Si el enlace tiene título propio, se nombra esa propuesta para que el
- * cliente sepa cuál está recibiendo; sin título se conserva el texto EXACTO
- * de la spec (compatibilidad con links legacy).
+ * El nombre es el título propio del enlace (`links.title`); si no hay, cae al
+ * genérico para no dejar un hueco en la frase.
  */
 export function whatsappShareText(linkUrl: string, title?: string | null): string {
   const cleanTitle = typeof title === 'string' ? title.replace(/\s+/g, ' ').trim() : '';
-  if (cleanTitle) {
-    return `¡Hola! Te comparto la propuesta interactiva en 3D «${cleanTitle}»: ${linkUrl}. Podés girarlo y elegir tu opción favorita. El enlace estará vigente 48 horas.`;
-  }
-  return `¡Hola! Te comparto la propuesta interactiva en 3D para tu mate personalizado: ${linkUrl}. Podés girarlo y elegir tu opción favorita. El enlace estará vigente 48 horas.`;
+  const subject = cleanTitle || 'tu mate personalizado';
+  return `¡Hola! ✨ Preparamos esta vista en 3D de ${subject} hecha especialmente para vos:\n\n${linkUrl}\n\nPodés girarlo en 360° desde el celu y darnos el visto bueno (o dejarnos un comentario) directo desde el enlace. (Disponible por 48 hs).`;
 }
 
 /**

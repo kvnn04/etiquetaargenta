@@ -593,7 +593,7 @@ export default function LinkModal({
               WhatsApp abre el selector de contactos: elegí a tu cliente. El número de tu Perfil
               queda como destino de la aprobación, no como destinatario de este envío.
             </p>
-            <div className="rounded-lg border border-line bg-surface px-3 py-2.5 text-sm leading-relaxed text-foreground/90">
+            <div className="rounded-lg border border-line bg-surface px-3 py-2.5 text-sm leading-relaxed whitespace-pre-line text-foreground/90">
               {result.message}
             </div>
             <p className="text-sm leading-relaxed text-muted-strong">
