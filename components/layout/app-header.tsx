@@ -30,7 +30,7 @@ const NAV = [
 ] as const;
 
 const PLAN_LABEL: Record<Plan, string> = {
-  free: 'Plan demo',
+  free: 'Plan Free',
   pro: 'Plan PRO',
   pro_grace: 'Pago pendiente',
 };
