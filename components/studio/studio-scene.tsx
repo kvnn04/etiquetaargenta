@@ -30,7 +30,7 @@
  *    que dura el estado — overlay encima de esta capa de guías.
  * ============================================================================ */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { ComponentRef, RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Line, OrbitControls } from '@react-three/drei';
@@ -1134,20 +1134,10 @@ function CameraDirector({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Producto TERMO en el estudio: mismo modelo que el visor, con arrastre      */
+/* Producto TERMO en el estudio: mismo modelo que el visor, sin arrastre      */
 /* -------------------------------------------------------------------------- */
 
-function ThermoStudioProduct({
-  product,
-  onInteract,
-  onDraggingChange,
-}: {
-  product: ThermoProduct;
-  /** Pausa el auto-giro al agarrar el grabado (misma regla que la órbita). */
-  onInteract?: () => void;
-  /** Bloquea OrbitControls mientras se arrastra el grabado sobre el cuerpo. */
-  onDraggingChange?: (dragging: boolean) => void;
-}) {
+function ThermoStudioProduct({ product }: { product: ThermoProduct }) {
   const bodyColor = useEditorStore((s) => s.bodyColor);
   const finish = useEditorStore((s) => s.thermo.finish);
   const rotation = useEditorStore((s) => s.design.rotation);
@@ -1156,22 +1146,6 @@ function ThermoStudioProduct({
   const offsetYPct = useEditorStore((s) => s.thermo.offsetYPct);
   const invert = useEditorStore((s) => s.thermo.invert);
   const asset = useEditorStore((s) => s.designAsset);
-  const setDesignRotation = useEditorStore((s) => s.setDesignRotation);
-  const setThermoOffset = useEditorStore((s) => s.setThermoOffset);
-
-  const aspect = useMemo(() => thermoAssetAspect(asset?.canvas ?? null), [asset]);
-
-  const handleDrag = useCallback(
-    (patch: { rotationDeg?: number; offsetYPct?: number }) => {
-      if (typeof patch.rotationDeg === 'number') {
-        setDesignRotation(
-          clampThermoRotation(product.thermo, patch.rotationDeg, scale, aspect),
-        );
-      }
-      if (typeof patch.offsetYPct === 'number') setThermoOffset(patch.offsetYPct);
-    },
-    [product.thermo, scale, aspect, setDesignRotation, setThermoOffset],
-  );
 
   return (
     <ThermoProductView
@@ -1184,11 +1158,6 @@ function ThermoStudioProduct({
       offsetYPct={offsetYPct}
       invert={invert}
       asset={asset?.canvas ?? null}
-      onDrag={handleDrag}
-      onDragStateChange={(dragging) => {
-        onDraggingChange?.(dragging);
-        if (dragging) onInteract?.();
-      }}
     />
   );
 }
@@ -1337,10 +1306,8 @@ export default function StudioScene({
     }
     return { radiusMm: 45, heightMm: 140 };
   }, [box, board, matebox, thermo, mateProduct, intDiameter, extDiameter]);
-  /* Mientras se mueve el grabado del termo con el dedo, la cámara no orbita:
-   * el diseño sigue al puntero y no al revés. La tabla y la caja bolsa no
-   * arrastran: su posición se ajusta solo con los sliders del menú. */
-  const [thermoDragging, setThermoDragging] = useState(false);
+  /* Todos los productos ajustan el diseño solo con los controles del menú:
+   * no hay arrastre del grabado sobre el cuerpo. */
   /* Punto de mira INICIAL congelado: si el prop `target` cambiara al cruzar de
    * familia, R3F lo aplicaría en el commit (antes de los efectos) y la cámara
    * saltaría. CameraDirector anima el target cuando el producto cambia. */
@@ -1420,11 +1387,7 @@ export default function StudioScene({
         ) : matebox ? (
           <MateBoxStudioProduct product={matebox} />
         ) : thermo ? (
-          <ThermoStudioProduct
-            product={thermo}
-            onInteract={onUserInteracted}
-            onDraggingChange={setThermoDragging}
-          />
+          <ThermoStudioProduct product={thermo} />
         ) : (
           <>
             {mateProduct?.id === 'imperial' ? (
@@ -1454,7 +1417,6 @@ export default function StudioScene({
         makeDefault
         enablePan
         enableDamping
-        enabled={!thermoDragging}
         target={defaultOrbitTarget}
         /* Imperial/Torpedo: no acercar la cámara hasta que los texels del
          * cuerpo se vean como manchas. La vista de grabado queda libre para

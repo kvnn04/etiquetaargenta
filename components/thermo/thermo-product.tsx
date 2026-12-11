@@ -5,20 +5,16 @@
  * ----------------------------------------------------------------------------
  * Recibe TODO por props (sin store) para que el mismo modelo sirva al editor
  * con sesión y al visor `/v/[linkId]` con payload congelado. El grabado vive en
- * un cilindro transparente sobre el cuerpo pintado; el arrastre (solo editor)
- * convierte el punto de impacto en ángulo + posición vertical.
+ * un cilindro transparente sobre el cuerpo pintado y su posición se define solo
+ * con los controles del menú (nunca arrastrando sobre el modelo).
  * ============================================================================ */
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
-import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { isMateThermoGeometry, isQuencherGeometry, type ThermoProduct } from '@/lib/catalog';
 import {
-  clampThermoRotation,
-  normalizeThermoOffset,
   thermoBodyPbr,
-  thermoDesignSizeMm,
   thermoEngravingPbr,
   thermoLaserBurn,
   thermoSurface,
@@ -26,7 +22,6 @@ import {
 } from '@/lib/thermo';
 import {
   composeThermoEngravingCanvas,
-  thermoAssetAspect,
   thermoCanvasHeight,
 } from '@/lib/compose-thermo-engraving';
 import { composeEngravingHeightCanvas } from '@/lib/compose-engraving';
@@ -57,11 +52,6 @@ import {
 
 const ENGRAVING_WIDTH_PX = 2048;
 
-export interface ThermoDragPatch {
-  rotationDeg?: number;
-  offsetYPct?: number;
-}
-
 export interface ThermoProductProps {
   product: ThermoProduct;
   bodyColor: string | null;
@@ -72,9 +62,6 @@ export interface ThermoProductProps {
   offsetYPct: number;
   invert: boolean;
   asset: HTMLCanvasElement | null;
-  /** Solo editor: mueve el grabado con el dedo/mouse sobre el cuerpo. */
-  onDrag?: (patch: ThermoDragPatch) => void;
-  onDragStateChange?: (dragging: boolean) => void;
   /** Solo visor: capa anterior del swap A/B/C, se compone con alpha decreciente. */
   fade?: {
     asset: HTMLCanvasElement;
@@ -186,27 +173,6 @@ function QuencherSpinnerMaterial() {
   return <meshStandardMaterial color="#1E2024" metalness={0.05} roughness={0.45} />;
 }
 
-/**
- * R3F agrega `setPointerCapture`/`releasePointerCapture` al `target` del evento
- * en runtime, pero su tipo público lo declara como `EventTarget` pelado. Se
- * captura el puntero para que el arrastre sobreviva a salir del cuerpo.
- */
-function capturePointer(e: ThreeEvent<PointerEvent>, on: boolean): void {
-  const target = e.target as
-    | (EventTarget & {
-        setPointerCapture?: (pointerId: number) => void;
-        releasePointerCapture?: (pointerId: number) => void;
-      })
-    | null;
-  if (!target) return;
-  try {
-    if (on) target.setPointerCapture?.(e.pointerId);
-    else target.releasePointerCapture?.(e.pointerId);
-  } catch {
-    // El puntero ya se soltó (o el navegador canceló el gesto): no es fatal.
-  }
-}
-
 export default function ThermoProduct({
   product,
   bodyColor,
@@ -217,8 +183,6 @@ export default function ThermoProduct({
   offsetYPct,
   invert,
   asset,
-  onDrag,
-  onDragStateChange,
   fade,
 }: ThermoProductProps) {
   const spec = product.thermo;
@@ -450,94 +414,10 @@ export default function ThermoProduct({
     [engraveMaterial, texture, heightTexture],
   );
 
-  const dragRef = useRef<{
-    angleOffset: number;
-    yOffset: number;
-    lastRotation: number;
-  } | null>(null);
-
-  const aspect = useMemo(() => thermoAssetAspect(asset), [asset]);
-  const designSize = useMemo(
-    () => thermoDesignSizeMm(spec, aspect, scalePct),
-    [spec, aspect, scalePct],
-  );
-  const slackY = Math.max(0, (surface.heightMm - designSize.heightMm) / 2);
-  /* Centro REALMENTE visible: el compositor clampa el ángulo al arco libre.
-   * El arrastre debe arrancar desde ahí, no desde un valor viejo fuera de
-   * rango (si no, el grabado salta al primer movimiento). */
-  const centerAngle = useMemo(
-    () => clampThermoRotation(spec, rotationDeg, scalePct, aspect),
-    [spec, rotationDeg, scalePct, aspect],
-  );
-
-  function localPoint(e: ThreeEvent<PointerEvent>): THREE.Vector3 {
-    return e.object.worldToLocal(e.point.clone());
-  }
-
-  function hitAngle(local: THREE.Vector3): number {
-    const deg = (Math.atan2(local.x, local.z) * 180) / Math.PI;
-    return ((deg % 360) + 360) % 360;
-  }
-
-  function handleDown(e: ThreeEvent<PointerEvent>) {
-    /* Sin diseño no hay nada que mover: dejar que la órbita siga funcionando. */
-    if (!onDrag || !asset) return;
-    e.stopPropagation();
-    // Captura del puntero: el arrastre sigue aunque el dedo salga del cuerpo.
-    capturePointer(e, true);
-    const local = localPoint(e);
-    const angle = hitAngle(local);
-    const centerY = surface.centerYMm + (normalizeThermoOffset(offsetYPct) / 100) * slackY;
-    dragRef.current = {
-      angleOffset: angle - centerAngle,
-      yOffset: local.y - centerY,
-      lastRotation: centerAngle,
-    };
-    onDragStateChange?.(true);
-  }
-
-  function handleMove(e: ThreeEvent<PointerEvent>) {
-    if (!onDrag || !dragRef.current) return;
-    e.stopPropagation();
-    const local = localPoint(e);
-    const rawRotation = hitAngle(local) - dragRef.current.angleOffset;
-    // Cruce de la costura 0/360: conservar el representante cercano al último.
-    let rotation = rawRotation;
-    while (rotation - dragRef.current.lastRotation > 180) rotation -= 360;
-    while (rotation - dragRef.current.lastRotation < -180) rotation += 360;
-    dragRef.current.lastRotation = rotation;
-    const centerY = local.y - dragRef.current.yOffset;
-    const offset =
-      slackY > 0.001
-        ? Math.max(-100, Math.min(100, ((centerY - surface.centerYMm) / slackY) * 100))
-        : 0;
-    onDrag({
-      rotationDeg: ((rotation % 360) + 360) % 360,
-      offsetYPct: normalizeThermoOffset(offset),
-    });
-  }
-
-  function handleUp(e?: ThreeEvent<PointerEvent>) {
-    if (!dragRef.current) return;
-    e?.stopPropagation();
-    if (e) capturePointer(e, false);
-    dragRef.current = null;
-    onDragStateChange?.(false);
-  }
-
   return (
     <group>
       {/* Cuerpo pintado */}
-      <mesh
-        geometry={bodyGeo}
-        castShadow
-        receiveShadow
-        onPointerDown={onDrag ? handleDown : undefined}
-        onPointerMove={onDrag ? handleMove : undefined}
-        onPointerUp={onDrag ? handleUp : undefined}
-        onPointerLeave={onDrag ? handleUp : undefined}
-        onPointerCancel={onDrag ? handleUp : undefined}
-      >
+      <mesh geometry={bodyGeo} castShadow receiveShadow>
         <meshStandardMaterial
           color={pbr.color}
           metalness={pbr.metalness}

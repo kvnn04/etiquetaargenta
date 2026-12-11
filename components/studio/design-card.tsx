@@ -199,13 +199,6 @@ export default function DesignCard() {
   const isBottle = thermoSpec ? isBottleGeometry(thermoSpec.geometry) : false;
   const isMateThermo = thermoSpec ? isMateThermoGeometry(thermoSpec.geometry) : false;
   const isQuencher = thermoSpec ? isQuencherGeometry(thermoSpec.geometry) : false;
-  const thermoNoun = isMateThermo
-    ? 'el mate'
-    : isBottle
-      ? 'la botella'
-      : isQuencher
-        ? 'el vaso'
-        : 'el termo';
   const aspect = useMemo(
     () =>
       mateboxSpec
@@ -666,7 +659,7 @@ export default function DesignCard() {
                 : boxSpec
                   ? 'Sin diseño: la tapa sale lisa. SVG o PNG con trazado; al cargar se ajusta al área imprimible de 264 × 164 mm y la vista previa es en vivo en el 3D.'
                   : thermoSpec
-                    ? `Sin diseño: el cuerpo sale liso. SVG o PNG con trazado; al cargar se ajusta a la zona lateral y se puede mover con el dedo sobre ${thermoNoun}.`
+                    ? `Sin diseño: el cuerpo sale liso. SVG o PNG con trazado; al cargar se ajusta a la zona lateral y la posición se regula desde el menú de alineación.`
                     : fixedSpec
                       ? 'Sin diseño: la banda metálica sale lisa. SVG o PNG con trazado; el grabado se proyecta sobre la pared cónica de la banda y la vista previa es en vivo en el 3D.'
                       : 'Sin diseño: la corona sale lisa. SVG o PNG con trazado tocando el anillo; la vista previa es en vivo en el 3D y en el anillo de arriba.'}
@@ -1008,8 +1001,8 @@ export default function DesignCard() {
               </>
             ) : thermoSpec ? (
               <>
-                El diseño se ajusta a la zona lateral del cuerpo y se mueve con el dedo sobre{' '}
-                {thermoNoun}. La escala va de {thermoSpec.minScalePct}% a{' '}
+                El diseño se ajusta a la zona lateral del cuerpo y su posición se regula con
+                los controles de alineación del menú. La escala va de {thermoSpec.minScalePct}% a{' '}
                 {thermoSpec.maxScalePct}% y el margen se recalcula al instante.
               </>
             ) : fixedSpec ? (

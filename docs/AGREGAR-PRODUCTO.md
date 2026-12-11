@@ -59,7 +59,7 @@ está incompleto aunque “se vea” en la escena.
 | 3 | **Estado + persistencia** | claves propias en `projects.state`, setters, restore, normalización | `lib/store/editor.ts`, `lib/projects/persistence.ts` |
 | 4 | **Compositor 2D** | recorte del asset, escala, rotación, tinte, canvas de impresión | `lib/compose-<familia>.ts` |
 | 5 | **Geometría 3D** | builder procedural puro, en mm, base en Y=0 | `three/<familia>-builder.ts` |
-| 6 | **Producto 3D compartido** | editor + visor, textura, drag, crossfade, dispose | `components/<familia>/<familia>-product.tsx` |
+| 6 | **Producto 3D compartido** | editor + visor, textura, crossfade, dispose | `components/<familia>/<familia>-product.tsx` |
 | 7 | **Editor UI** | color, acabado, escala, rotación, archivo, textos | `components/studio/*`, `components/editor/editor-shell.tsx` |
 | 8 | **Ficha / Foto HD** | snapshot, tarjetas, render HD, vista cenital | `lib/quote/snapshot.ts`, `components/quote/*` |
 | 9 | **Links / visor público** | payload congelado, normalización pública, escena del visor | `lib/links/*`, `app/api/links/route.ts`, `components/links/*` |
@@ -649,8 +649,6 @@ interface ProductProps {
   rotationDeg: number;
   scalePct: number;
   asset: HTMLCanvasElement | null;
-  onDrag?: (patch: { rotationDeg?: number }) => void;
-  onDragStateChange?: (dragging: boolean) => void;
   fade?: { asset: HTMLCanvasElement; rotationDeg: number; scalePct: number; alpha: number } | null;
 }
 ```
@@ -865,7 +863,7 @@ conservan sus colores.
 - [ ] Medidas en mm, base en `Y=0`, frente `+Z`.
 - [ ] Crear `components/<familia>/<familia>-product.tsx` compartido.
 - [ ] Textura: canvas + `CanvasTexture` + height canvas + material transparente.
-- [ ] Drag (solo editor) y crossfade (solo visor).
+- [ ] Posición del diseño solo por menú (sin drag) y crossfade (solo visor).
 - [ ] Dispose de texturas/materiales.
 - [ ] `three/framing.ts`: `familyFramingMm` y pose cenital.
 - [ ] `studio-scene.tsx`: rama de la familia, target inicial, `CameraDirector`, `OrbitControls`.
@@ -1123,7 +1121,7 @@ Un producto está terminado cuando:
 - [ ] Aparece en el catálogo con su categoría, label, descripción y plan.
 - [ ] La silueta se dibuja sin `NaN` y sin romper el selector.
 - [ ] Se ve en la escena con proporciones correctas y sin clipping.
-- [ ] Se puede orbitar, girar y (si aplica) arrastrar el estampado.
+- [ ] Se puede orbitar y girar; la posición del diseño se ajusta solo con el menú.
 - [ ] Color, HEX, tinte y acabado funcionan y persisten.
 - [ ] Escala y rotación respetan el rango/default/paso de la familia.
 - [ ] SVG y PNG se cargan; el tinte afecta a ambos salvo en “Original”.
