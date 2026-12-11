@@ -130,6 +130,7 @@ async function seedLink(input: {
     project_id: projectId,
     user_id: KHER_USER_ID,
     version: ++versionCounter,
+    title: 'Propuesta QA 14',
     payload,
     expires_at: new Date(expiresAtMs).toISOString(),
     created_by_pro: true,
@@ -445,16 +446,16 @@ describe('RECHAZO LEGACY — motivo obligatorio y 300 code points', () => {
       decisionChannel: 'email',
       observationChannel: 'email',
     });
-    expect(accepted.data?.emailSent).toBe(false);
-    expect(accepted.data?.emailError).toBe('env-no-configurado');
+    expect(accepted.data?.emailSent).toBeUndefined();
+    expect(accepted.data?.emailError).toBeUndefined();
     expect(accepted.data?.whatsappHref).toContain(`https://wa.me/${WHATSAPP}`);
 
     const row = await readResponse(linkId);
     expect(row?.decision).toBe('rejected');
     expect(row?.observation).toBe(emoji);
     expect([...(row?.observation ?? '')].length).toBe(300);
-    expect(row?.decision_email_error).toBe('env-no-configurado');
-    expect(row?.observation_email_error).toBe('env-no-configurado');
+    expect(row?.decision_email_error).toBeNull();
+    expect(row?.observation_email_error).toBeNull();
     expect(await readApprovals(linkId)).toHaveLength(0);
 
     const retry = await post(`/api/links/${linkId}/decision`, {
@@ -590,8 +591,8 @@ describe('COMENTARIO — solo una vez, antes de aprobar, y sobrevive a la aproba
   });
 });
 
-describe('R14.3/R14.4 — rechazo que reutiliza la observación + email real', () => {
-  it('envía el aviso de rechazo una sola vez y conserva ambos canales', async () => {
+describe('R14.3/R14.4 — rechazo legacy sin email de aviso', () => {
+  it('guarda la decisión una sola vez y no envía ningún mail', async () => {
     const linkId = await seedLink();
     const observation = await directObservation(linkId, 'Cambiar el color', 'whatsapp');
     expect(observation.status).toBe(200);
@@ -607,9 +608,10 @@ describe('R14.3/R14.4 — rechazo que reutiliza la observación + email real', (
       decisionChannel: 'email',
       observation: 'Cambiar el color',
       observationChannel: 'whatsapp',
-      emailSent: true,
     });
-    expect(body.whatsappHref).toBeUndefined();
+    expect(body.emailSent).toBeUndefined();
+    expect(body.emailError).toBeUndefined();
+    expect(body.whatsappHref).toContain(`https://wa.me/${WHATSAPP}`);
 
     const row = await readResponse(linkId);
     expect(row).toMatchObject({
@@ -618,25 +620,15 @@ describe('R14.3/R14.4 — rechazo que reutiliza la observación + email real', (
       observation: 'Cambiar el color',
       observation_channel: 'whatsapp',
     });
-    expect(row?.decision_email_sent_at).toBeTruthy();
+    expect(row?.decision_email_sent_at).toBeNull();
     expect(row?.observation_email_sent_at).toBeNull();
     expect(await readApprovals(linkId)).toHaveLength(0);
-
-    expect(capture.emails).toHaveLength(1);
-    const email = capture.emails[0];
-    expect(email.to).toContain(KHER_EMAIL);
-    expect(email.subject).toContain('rechazó');
-    expect(email.html).toContain('Cambiar el color');
-    expect(email.html).toContain('Aviso de rechazo por:</strong> Email');
-    expect(email.html).toContain('Observación enviada por:</strong> WhatsApp');
+    expect(capture.emails).toHaveLength(0);
 
     const retry = await directDecision(linkId, 'rejected', 'A', null, 'email');
     expect(retry.status).toBe(200);
     expect((retry.body as ActionBody).already).toBe(true);
-    expect(capture.emails).toHaveLength(1);
-    expect((await readResponse(linkId))?.decision_email_sent_at).toBe(
-      row?.decision_email_sent_at,
-    );
+    expect(capture.emails).toHaveLength(0);
   });
 });
 
@@ -656,10 +648,8 @@ describe('EMAILS REALES — comentario y aprobación al taller', () => {
       emailSent: true,
     });
     expect(capture.emails).toHaveLength(1);
-    expect(capture.emails[0].subject).toMatch(
-      new RegExp(
-        `^Nuevo comentario de tu cliente — /v/[a-z0-9-]+/hecho-para-vos/${linkId}$`,
-      ),
+    expect(capture.emails[0].subject).toBe(
+      'Nuevo comentario de tu cliente — Propuesta QA 14',
     );
     expect(capture.emails[0].html).toContain('Más grande');
     expect(capture.emails[0].html).toContain('Camionero');
@@ -674,8 +664,8 @@ describe('EMAILS REALES — comentario y aprobación al taller', () => {
     });
     expect(capture.emails).toHaveLength(2);
     const approvalEmail = capture.emails[1];
-    expect(approvalEmail.subject).toMatch(
-      new RegExp(`^Tu cliente aprobó el diseño — /v/[a-z0-9-]+/hecho-para-vos/${linkId}$`),
+    expect(approvalEmail.subject).toBe(
+      'Tu cliente aprobó el diseño — Propuesta QA 14',
     );
     expect(approvalEmail.html).toContain('Camionero');
     expect(approvalEmail.html).toContain('Opción A');
@@ -721,7 +711,7 @@ describe('R14.5/R14.6 — WhatsApp ausente y email fail-soft', () => {
     expect(html.html).not.toContain('Rechazar y enviar por WhatsApp');
   });
 
-  it('email sin credenciales ⇒ fila persistida + fallback WhatsApp', async () => {
+  it('rechazo por email legacy ⇒ fila persistida y fallback WhatsApp, sin mail', async () => {
     const linkId = await seedLink();
     capture.reset();
 
@@ -734,9 +724,10 @@ describe('R14.5/R14.6 — WhatsApp ausente y email fail-soft', () => {
     expect(first.status).toBe(200);
     expect(first.data).toMatchObject({
       decision: 'rejected',
-      emailSent: false,
-      emailError: 'env-no-configurado',
+      decisionChannel: 'email',
     });
+    expect(first.data?.emailSent).toBeUndefined();
+    expect(first.data?.emailError).toBeUndefined();
     expect(first.data?.whatsappHref).toContain(`https://wa.me/${WHATSAPP}`);
     expect(first.data?.whatsappHref).toContain(
       encodeURIComponent('Probar el fallback'),
@@ -744,8 +735,8 @@ describe('R14.5/R14.6 — WhatsApp ausente y email fail-soft', () => {
 
     const row = await readResponse(linkId);
     expect(row?.decision).toBe('rejected');
-    expect(row?.decision_email_error).toBe('env-no-configurado');
-    expect(row?.observation_email_error).toBe('env-no-configurado');
+    expect(row?.decision_email_error).toBeNull();
+    expect(row?.observation_email_error).toBeNull();
 
     const retry = await post(`/api/links/${linkId}/decision`, {
       decision: 'rejected',
@@ -754,11 +745,8 @@ describe('R14.5/R14.6 — WhatsApp ausente y email fail-soft', () => {
       channel: 'email',
     });
     expect(retry.status).toBe(200);
-    expect(retry.data).toMatchObject({
-      already: true,
-      emailSent: false,
-      emailError: 'env-no-configurado',
-    });
+    expect(retry.data).toMatchObject({ already: true });
+    expect(retry.data?.emailSent).toBeUndefined();
     expect(capture.emails).toHaveLength(0);
   });
 });

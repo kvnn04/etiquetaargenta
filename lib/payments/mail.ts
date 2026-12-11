@@ -2,7 +2,7 @@
  * MAILER TRANSACCIONAL — posición 10B (spec_pagos.md R6/R8/R9 + §5 Resend)
  * ----------------------------------------------------------------------------
  * R10: la lista de emails LEGÍTIMOS es cerrada: recibo de cobro, aviso de
- * gracia, cierre programado, reembolsos/contracargos (pos 13), decisión y
+ * gracia, cierre programado, reembolsos/contracargos (pos 13), aprobación y
  * observación del cliente del enlace (pos 14), ciclo de vida de cuenta y
  * legales. CERO email de recuperación de checkout abandonado — ese único
  * registro vive en `checkout_intents`.
@@ -29,9 +29,8 @@ export type MailKind =
   /* Posición 12 (R13.4/R13.6/R13.10): acuses y alertas legales. */
   | 'solicitud_legal'
   | 'alerta_legal'
-  /* Posición 14 (R14.5): decisión/observación del cliente del enlace. */
+  /* Posición 14 (R14.5): aprobación/observación del cliente del enlace. */
   | 'aprobacion_cliente'
-  | 'decision_cliente'
   | 'observacion_cliente';
 
 /** Adjunto de Resend: `content` SIEMPRE en base64. */

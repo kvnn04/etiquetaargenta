@@ -8,11 +8,7 @@
  * ============================================================================ */
 
 import { describe, expect, it } from 'vitest';
-import {
-  mailApprovalCliente,
-  mailDecisionCliente,
-  mailObservationCliente,
-} from '@/lib/links/mail';
+import { mailApprovalCliente, mailObservationCliente } from '@/lib/links/mail';
 
 const T0 = Date.UTC(2026, 10, 23, 15, 0, 0);
 
@@ -30,7 +26,8 @@ describe('APROBACIÓN — email al taller', () => {
     });
     expect(mail.kind).toBe('aprobacion_cliente');
     expect(mail.to).toBe('taller@example.com');
-    expect(mail.subject).toBe('Tu cliente aprobó el diseño — /v/3a8f9b');
+    expect(mail.subject).toBe('Tu cliente aprobó el diseño — Mate para papá');
+    expect(mail.subject).not.toContain('/v/3a8f9b');
     expect(mail.idempotencyKey).toBe('link-approval:3a8f9b');
     expect(mail.html).toContain('Mate para papá');
     expect(mail.html).toContain('Mate camionero');
@@ -56,82 +53,31 @@ describe('APROBACIÓN — email al taller', () => {
     expect(mail.html).toContain('&lt;script&gt;');
     expect(mail.html).toContain('&lt;b&gt;Propuesta&lt;/b&gt;');
   });
-});
 
-describe('R14.5 — email de RECHAZO legacy', () => {
-  it('asunto, destinatario, idempotencia y motivo completo', () => {
-    const mail = mailDecisionCliente({
+  it('sin título cae al path y limpia saltos de línea del asunto', () => {
+    const legacy = mailApprovalCliente({
       to: 'taller@example.com',
       linkId: '3a8f9b',
       linkUrl: 'https://simulador.com/v/3a8f9b',
       workshopName: 'Etiqueta Argenta',
-      variantLabel: 'Opción A: Iniciales',
-      observation: 'Quiero cambiar el grabado',
-      observedAtMs: T0,
-      observationChannel: 'email',
-      decisionChannel: 'whatsapp',
-    });
-    expect(mail.kind).toBe('decision_cliente');
-    expect(mail.to).toBe('taller@example.com');
-    expect(mail.subject).toBe(
-      'Tu cliente rechazó la propuesta /v/3a8f9b — Etiqueta Argenta',
-    );
-    expect(mail.idempotencyKey).toBe('link-decision:3a8f9b');
-    expect(mail.html).toContain('Quiero cambiar el grabado');
-    expect(mail.html).toContain('Opción A: Iniciales');
-    expect(mail.html).toContain('Aviso de rechazo por:</strong> WhatsApp');
-    expect(mail.html).toContain('no incluye datos de contacto del cliente');
-  });
-
-  it('nombra el path nuevo completo en el asunto y el cuerpo', () => {
-    const mail = mailDecisionCliente({
-      to: 'taller@example.com',
-      linkId: '3a8f9b',
-      linkUrl: 'https://simulador.com/v/khantani/hecho-para-vos/3a8f9b',
-      workshopName: 'Khan Tani',
-      variantLabel: 'Opción A',
-      observation: 'Motivo',
-      observedAtMs: T0,
-      observationChannel: 'email',
-      decisionChannel: 'whatsapp',
-    });
-    expect(mail.subject).toBe(
-      'Tu cliente rechazó la propuesta /v/khantani/hecho-para-vos/3a8f9b — Khan Tani',
-    );
-    expect(mail.html).toContain('/v/khantani/hecho-para-vos/3a8f9b');
-  });
-
-  it('escapa HTML del taller y del motivo (XSS)', () => {
-    const mail = mailDecisionCliente({
-      to: 'taller@example.com',
-      linkId: '3a8f9b',
-      linkUrl: 'https://simulador.com/v/3a8f9b',
-      workshopName: '<script>alert(1)</script>',
-      variantLabel: '<b>Opción</b>',
-      observation: '<img src=x onerror=alert(1)>',
-      observedAtMs: T0,
-      observationChannel: 'email',
-      decisionChannel: 'email',
-    });
-    expect(mail.html).not.toContain('<script>');
-    expect(mail.html).not.toContain('<img src=x');
-    expect(mail.html).toContain('&lt;script&gt;');
-    expect(mail.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
-  });
-
-  it('preserva los saltos de línea del motivo', () => {
-    const mail = mailDecisionCliente({
-      to: 'taller@example.com',
-      linkId: '3a8f9b',
-      linkUrl: 'https://simulador.com/v/3a8f9b',
-      workshopName: 'Taller',
+      linkTitle: null,
+      productLabel: 'Mate camionero',
       variantLabel: null,
-      observation: 'Primera línea\nSegunda línea',
-      observedAtMs: T0,
-      observationChannel: 'whatsapp',
-      decisionChannel: 'email',
+      approvedAtMs: T0,
     });
-    expect(mail.html).toContain('Primera línea<br>Segunda línea');
+    expect(legacy.subject).toBe('Tu cliente aprobó el diseño — /v/3a8f9b');
+
+    const withBreak = mailApprovalCliente({
+      to: 'taller@example.com',
+      linkId: '3a8f9b',
+      linkUrl: 'https://simulador.com/v/3a8f9b',
+      workshopName: 'Etiqueta Argenta',
+      linkTitle: 'Mate\npara papá',
+      productLabel: 'Mate camionero',
+      variantLabel: null,
+      approvedAtMs: T0,
+    });
+    expect(withBreak.subject).toBe('Tu cliente aprobó el diseño — Mate para papá');
   });
 });
 
@@ -142,6 +88,7 @@ describe('COMENTARIO — email al taller', () => {
       linkId: '3a8f9b',
       linkUrl: 'https://simulador.com/v/3a8f9b',
       workshopName: 'Etiqueta Argenta',
+      linkTitle: 'Mate para papá',
       decision: null,
       variantLabel: null,
       observation: '¿Puedo cambiar el color?',
@@ -149,12 +96,29 @@ describe('COMENTARIO — email al taller', () => {
       observationChannel: 'email',
     });
     expect(mail.kind).toBe('observacion_cliente');
-    expect(mail.subject).toBe('Nuevo comentario de tu cliente — /v/3a8f9b');
+    expect(mail.subject).toBe('Nuevo comentario de tu cliente — Mate para papá');
+    expect(mail.subject).not.toContain('/v/3a8f9b');
     expect(mail.idempotencyKey).toBe('link-observation:3a8f9b');
     expect(mail.html).toContain('todavía no tiene una decisión registrada');
     expect(mail.html).toContain('¿Puedo cambiar el color?');
     expect(mail.html).not.toContain('Enviado por');
     expect(mail.html).not.toContain('WhatsApp con el que le compartiste');
+  });
+
+  it('sin título cae al path del enlace', () => {
+    const mail = mailObservationCliente({
+      to: 'taller@example.com',
+      linkId: '3a8f9b',
+      linkUrl: 'https://simulador.com/v/3a8f9b',
+      workshopName: 'Etiqueta Argenta',
+      linkTitle: null,
+      decision: null,
+      variantLabel: null,
+      observation: 'Consulta',
+      observedAtMs: T0,
+      observationChannel: 'email',
+    });
+    expect(mail.subject).toBe('Nuevo comentario de tu cliente — /v/3a8f9b');
   });
 
   it('aprobada: no repite la opción; rechazada: lo dice sin pedir motivo', () => {

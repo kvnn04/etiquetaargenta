@@ -35,7 +35,6 @@ import {
 } from '@/lib/links/responses';
 import {
   sendLinkApprovalMail,
-  sendLinkDecisionMail,
   sendLinkObservationMail,
 } from '@/lib/links/mail';
 import type { MailOutcome } from '@/lib/payments/mail';
@@ -106,27 +105,18 @@ function fromRpcError(rpc: RpcOutcome): LinkActionRouteResult {
   }
 }
 
-/** Marca el resultado del email de la DECISIÓN (y de la observación si el
- * mismo aviso la creó). Nunca lanza: un fallo de UPDATE no invalida la fila. */
+/** Marca el resultado del email de la APROBACIÓN. Nunca lanza: un fallo de
+ * UPDATE no invalida la fila. El rechazo legacy ya no envía email. */
 async function markDecisionEmail(
   service: SupabaseClient,
   linkId: string,
   outcome: MailOutcome,
-  alsoObservation: boolean,
 ): Promise<void> {
   const nowIso = new Date().toISOString();
   const errorNote = outcome.note.slice(0, 300);
   const patch: Record<string, unknown> = outcome.sent
     ? { decision_email_sent_at: nowIso, decision_email_error: null }
     : { decision_email_error: errorNote };
-  if (alsoObservation) {
-    if (outcome.sent) {
-      patch.observation_email_sent_at = nowIso;
-      patch.observation_email_error = null;
-    } else {
-      patch.observation_email_error = errorNote;
-    }
-  }
   const { error } = await service.from('link_responses').update(patch).eq('link_id', linkId);
   if (error) console.error('[link response decision email mark]:', error.message);
 }
@@ -175,7 +165,7 @@ async function notifyApproval(
   const to = await workshopEmail(service, loaded.link.user_id);
   if (!to) {
     const emailError = 'workshop-email-missing';
-    await markDecisionEmail(service, linkId, { sent: false, note: emailError }, false);
+    await markDecisionEmail(service, linkId, { sent: false, note: emailError });
     return {
       response: { ...response, decisionEmailError: emailError },
       emailSent: false,
@@ -193,7 +183,7 @@ async function notifyApproval(
     variantLabel: variantLabelOf(loaded.link, response.decisionVariantId ?? variantId),
     approvedAtMs: response.decidedAt ? Date.parse(response.decidedAt) : Date.now(),
   });
-  await markDecisionEmail(service, linkId, outcome, false);
+  await markDecisionEmail(service, linkId, outcome);
   return {
     response: {
       ...response,
@@ -289,7 +279,6 @@ export async function registerDecision(
   }
 
   const url = canonicalLinkUrl(input.linkId, input.origin, loaded.workshopSlug);
-  const label = variantLabelOf(loaded.link, input.variantId);
   let whatsappHref: string | null = null;
   let emailSent: boolean | undefined;
   let emailError: string | null = null;
@@ -309,68 +298,10 @@ export async function registerDecision(
     emailSent = notified.emailSent;
     emailError = notified.emailError;
   } else {
-    const decisionChannel = response.decisionChannel;
-    if (decisionChannel === 'email') {
-      if (response.decisionEmailSentAt) {
-        emailSent = true;
-      } else if (response.decisionEmailError) {
-        emailSent = false;
-        emailError = response.decisionEmailError;
-      } else {
-        const to = await workshopEmail(service, loaded.link.user_id);
-        const alsoObservation =
-          response.observationChannel === 'email' && !response.observationEmailSentAt;
-        if (!to) {
-          emailSent = false;
-          emailError = 'workshop-email-missing';
-          await markDecisionEmail(
-            service,
-            input.linkId,
-            { sent: false, note: emailError },
-            alsoObservation,
-          );
-          response = {
-            ...response,
-            decisionEmailError: emailError,
-            ...(alsoObservation ? { observationEmailError: emailError } : {}),
-          };
-        } else {
-          const outcome = await sendLinkDecisionMail({
-            to,
-            linkId: input.linkId,
-            linkUrl: url,
-            workshopName: loaded.view.workshop.name,
-            variantLabel: label,
-            observation: response.observation ?? '',
-            observedAtMs: response.observedAt ? Date.parse(response.observedAt) : null,
-            observationChannel: response.observationChannel,
-            decisionChannel,
-          });
-          emailSent = outcome.sent;
-          if (!outcome.sent) emailError = outcome.note;
-          await markDecisionEmail(service, input.linkId, outcome, alsoObservation);
-          response = {
-            ...response,
-            decisionEmailSentAt: outcome.sent ? new Date().toISOString() : null,
-            decisionEmailError: outcome.sent ? null : outcome.note,
-            ...(alsoObservation
-              ? {
-                  observationEmailSentAt: outcome.sent ? new Date().toISOString() : null,
-                  observationEmailError: outcome.sent ? null : outcome.note,
-                }
-              : {}),
-          };
-        }
-      }
-      /* Fallback honesto: la fila quedó guardada aunque el email no salga. */
-      if (emailSent === false) {
-        whatsappHref = whatsappRejectionHref(
-          loaded.view.workshop.whatsapp,
-          url,
-          response.observation ?? '',
-        );
-      }
-    } else if (decisionChannel === 'whatsapp') {
+    /* Rechazo legacy: el visor público ya no lo ofrece y su aviso por email
+     * fue retirado. La RPC ya guardó la decisión; si un cliente viejo eligió
+     * un canal, se le deja el WhatsApp pre-armado como salida. */
+    if (response.decisionChannel === 'email' || response.decisionChannel === 'whatsapp') {
       whatsappHref = whatsappRejectionHref(
         loaded.view.workshop.whatsapp,
         url,

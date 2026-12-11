@@ -809,11 +809,14 @@ export default function LinkModal({
                       v.observationEmailSentAt,
                       v.observationEmailError,
                     );
-                    const decisionEmailStatus = emailStatusLabel(
-                      v.decisionChannel,
-                      v.decisionEmailSentAt,
-                      v.decisionEmailError,
-                    );
+                    const decisionEmailStatus =
+                      v.decisionEmailSentAt || v.decisionEmailError
+                        ? emailStatusLabel(
+                            v.decisionChannel,
+                            v.decisionEmailSentAt,
+                            v.decisionEmailError,
+                          )
+                        : '';
                     const url = canonicalLinkUrl(
                       v.linkId,
                       canonicalSiteOrigin(window.location.origin),
@@ -901,7 +904,7 @@ export default function LinkModal({
                             </p>
                             {v.decision === 'rejected' && v.decisionChannel && (
                               <p className="mt-0.5 text-sm text-muted-strong">
-                                Aviso de rechazo: {channelLabel(v.decisionChannel)}
+                                Canal del rechazo: {channelLabel(v.decisionChannel)}
                                 {decisionEmailStatus ? ` · ${decisionEmailStatus}` : ''}
                               </p>
                             )}

@@ -387,8 +387,8 @@ simulador-mates/
 │   ├── links/responses.ts          ← ★ POS 14: PURO — 300 code points, normalización, validación, fila pública, badges, fecha AR con huso fijo, textos/hrefs WhatsApp legacy
 │   ├── links/server.ts             ← ★ POS 14: carga pública service-role, existencia de variante/label congelado, email del taller, WhatsApp disponible
 │   ├── links/response-service.ts   ← ★ POS 14: orquestación RPC + estado del proyecto + email fail-soft + estado `*_email_*` + alias legacy
-│   ├── links/mail.ts               ← ★ POS 14: emails `aprobacion_cliente` / `observacion_cliente` / `decision_cliente` legacy, con escape e Idempotency-Key
-│   ├── links/mail.ts               ← ★ POS 14: avisos `decision_cliente`/`observacion_cliente` (HTML escapado, sin datos del cliente, Idempotency-Key)
+│   ├── links/mail.ts               ← ★ POS 14: emails `aprobacion_cliente` / `observacion_cliente`, con escape e Idempotency-Key
+│   ├── links/mail.ts               ← ★ POS 14: avisos `aprobacion_cliente`/`observacion_cliente` (HTML escapado, sin datos del cliente, Idempotency-Key)
 │   ├── legal/config.ts            ← ★ POS 12: versiones, identidad `LEGAL_ENTITY_*`, metadata/canonical, leyenda de precio
 │   ├── legal/links.ts             ← ★ POS 12: rutas públicas client-safe (footer en componentes cliente)
 │   ├── legal/requests.ts          ← ★ POS 12: núcleo PURO — códigos ARR/BAJA/PRIV, validación, ventana 10 días, rate limit, token SHA-256 24 h, gate de checkout, escape/honeypot/Origin
@@ -818,7 +818,7 @@ taller.
 | R14.9 | Vigencia/existencia | `loadPublicLink` ⇒ `410 LINK_EXPIRED` / `404 NOT_FOUND`; la página vencida no muestra contenido; sin escrituras | ✅ |
 | R14.10 | Panel del taller | `GET /api/links` devuelve decisión/comentario/canales/emails; `link-modal.tsx` muestra `RECHAZADO`, `CON OBSERVACIÓN`, fecha AR, canal y estado del email | ✅ |
 | R14.11 | Seguridad | `link_responses` sin policies ni grants para `anon`/`authenticated`; RPCs `security definer` con EXECUTE solo `service_role`; el email no incluye contacto del cliente | ✅ |
-| R14.12 | Emails legítimos + escape | `aprobacion_cliente`/`observacion_cliente`/`decision_cliente` en `MailKind` y en la lista cerrada R10; HTML escapado; asunto sin saltos | ✅ |
+| R14.12 | Emails legítimos + escape | `aprobacion_cliente`/`observacion_cliente` en `MailKind` y en la lista cerrada R10; HTML escapado; asunto con el nombre de la propuesta y sin saltos | ✅ |
 | R14.13 | Legacy `link_approvals` | La última aprobación vieja cuenta como decisión aprobada y bloquea una nueva; el comentario sigue disponible una vez; `/approvals` queda como alias sobre la RPC | ✅ |
 | R14.14 | Límite real de 300 code points | `[...text].length` en el cliente/route + `char_length` en PostgreSQL; normaliza `\r\n`, controles y 3+ saltos; emojis/acentos cuentan como code points | ✅ |
 | §5 | Migraciones | `0010_link_responses.sql` (tabla + constraints + RLS + 2 RPCs) aplicada 23-nov · `0016_aprobacion_y_comentarios.sql` (estado del proyecto + límite 300 + RPCs), `0017_link_expiry_cleanup.sql` (`backup_until`) y `0018_service_role_projects_update.sql` (grant de update) pendientes de aplicar | ✅ / ⏳ |
@@ -836,8 +836,8 @@ chat, adjuntos, email al cliente, cambio de decisión y reapertura del mismo lin
 `OBSERVATION_REQUIRED` del borrador, para seguir el estilo de las rutas existentes;
 (2) la aprobación legacy de `link_approvals` no se backfillea a `link_responses`:
 se interpreta al leer y la RPC la usa como bloqueo, así el histórico queda intacto;
-(3) el email de rechazo incluye el motivo y los dos canales (observación y aviso),
-aunque el canal del aviso sea el mismo, porque el taller necesita el contexto completo.
+(3) el rechazo legacy se conserva sin email de aviso: el visor público ya no
+ofrece rechazar y el taller no recibe un mail por esa acción.
 
 ---
 
