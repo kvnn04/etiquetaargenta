@@ -240,7 +240,7 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
             <p>
               Tu acceso PRO sigue hasta{' '}
               <strong>{periodEndText ?? 'el fin del ciclo ya pago'}</strong> y después tu cuenta
-              vuelve al Plan demo. Tus proyectos, diseños y enlaces se conservan.
+              vuelve al Plan Free. Tus proyectos, diseños y enlaces se conservan.
             </p>
           </>
         ) : (

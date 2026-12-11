@@ -71,7 +71,7 @@ export default async function BajaConfirmPage({
       <h2 className="mt-8">Qué pasa al confirmar</h2>
       <ul>
         <li>Cancela el débito automático de Mercado Pago y no se generan cobros posteriores.</li>
-        <li>El acceso PRO sigue hasta el fin del ciclo ya pago; después vuelven los límites del Plan demo.</li>
+        <li>El acceso PRO sigue hasta el fin del ciclo ya pago; después vuelven los límites del Plan Free.</li>
         <li>Los proyectos, diseños, fichas y enlaces se conservan.</li>
         <li>
           Si el email informado no coincide con la cuenta suscripta, no cancelamos nada y te

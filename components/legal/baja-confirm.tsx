@@ -120,7 +120,7 @@ export default function BajaConfirm({
         {periodEnd && !result.manual && (
           <p className="mt-2 text-xs leading-relaxed text-muted">
             Tu acceso PRO sigue hasta el <strong className="text-foreground/90">{periodEnd}</strong>.
-            Después vuelven los límites del Plan demo, conservando proyectos, diseños y enlaces.
+            Después vuelven los límites del Plan Free, conservando proyectos, diseños y enlaces.
           </p>
         )}
         {/* El caso manual ya viene explicado con precisión en `result.message`

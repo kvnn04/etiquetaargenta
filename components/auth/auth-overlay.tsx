@@ -427,7 +427,7 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
           )}
 
           <p className="mt-8 text-center text-[11px] leading-relaxed text-muted-soft">
-            El Plan demo no requiere tarjeta. El Plan PRO se contrata dentro del editor y exige
+            El Plan Free no requiere tarjeta. El Plan PRO se contrata dentro del editor y exige
             aceptar los Términos y la Política de Privacidad vigentes.
           </p>
         </div>

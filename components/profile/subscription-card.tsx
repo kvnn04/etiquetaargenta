@@ -647,7 +647,7 @@ export default function SubscriptionCard({
 
       {planPro && sub?.status === 'programada_cierre' && sub.periodEndMs != null && (
         <p className="mt-3 rounded-lg border border-info/30 bg-info/10 px-3.5 py-3 text-base leading-relaxed text-info">
-          Tu plan vuelve al Plan demo el <b>{formatDateAR(sub.periodEndMs)}</b>. Sin cobros extra:
+          Tu plan vuelve al Plan Free el <b>{formatDateAR(sub.periodEndMs)}</b>. Sin cobros extra:
           podés reactivarlo cuando quieras desde acá.
         </p>
       )}
@@ -759,7 +759,7 @@ export default function SubscriptionCard({
             ) : (
               'el fin del ciclo ya pagado'
             )}{' '}
-            y después tu cuenta vuelve al Plan demo sin perder proyectos, diseños ni enlaces.
+            y después tu cuenta vuelve al Plan Free sin perder proyectos, diseños ni enlaces.
           </p>
           <p className="mt-2 rounded-lg border border-line bg-surface-soft px-3 py-2.5 text-base leading-relaxed text-muted-strong">
             La baja desde acá no genera reembolsos. El reembolso total solo corresponde al{' '}
@@ -829,7 +829,7 @@ export default function SubscriptionCard({
           ) : cancel.periodEndMs ? (
             <>
               Listo: no se generan más cobros. Seguís con PRO hasta el{' '}
-              <b>{formatDateAR(cancel.periodEndMs)}</b> y después tu cuenta vuelve al Plan demo.
+              <b>{formatDateAR(cancel.periodEndMs)}</b> y después tu cuenta vuelve al Plan Free.
             </>
           ) : (
             <>Listo: no se generan más cobros sobre esta suscripción.</>
@@ -913,7 +913,7 @@ function statusMessage(sub: SubscriptionView | null, hasPayments: boolean, nowMs
   if (sub.status === 'gracia' && sub.graceExpiresMs != null && nowMs >= sub.graceExpiresMs) {
     return (
       <p className="mt-3 rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-3 text-base leading-relaxed text-warning">
-        La ventana de gracia ya venció: cuando termine la revisión, el plan vuelve al Plan demo
+        La ventana de gracia ya venció: cuando termine la revisión, el plan vuelve al Plan Free
         (proyectos, diseños y enlaces se conservan).
       </p>
     );

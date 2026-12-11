@@ -79,7 +79,7 @@ export default async function WithdrawalPage() {
         <li>
           <strong>Acceso.</strong> Si corresponde reembolso, damos de baja el plan en el momento. Si
           el pago está fuera de la ventana, la baja opera al final del ciclo ya pago. Tus proyectos,
-          diseños y enlaces se conservan; después del ciclo vuelven los límites del Plan demo.
+          diseños y enlaces se conservan; después del ciclo vuelven los límites del Plan Free.
         </li>
       </ol>
 
