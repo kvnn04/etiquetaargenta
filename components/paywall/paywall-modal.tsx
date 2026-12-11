@@ -340,10 +340,6 @@ export default function PaywallModal({
               </Link>
               , sin login.
             </p>
-            <p className="mt-1.5 text-center text-[11px] leading-relaxed text-muted-soft">
-              Podés pagar con cualquier cuenta de Mercado Pago, aunque su email sea distinto al
-              de tu taller.
-            </p>
 
             <Button
               variant="primary"
