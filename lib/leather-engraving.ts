@@ -1,17 +1,20 @@
 /* ============================================================================
  * GRABADO HUNDIDO EN CUERO — compositor compartido Imperial / Torpedo
  * ----------------------------------------------------------------------------
- * Réplica de la nueva función del prototipo `Mate_torpedo-v3.html`:
- *   1. Bisel suave de la máscara (blur 2 px) ⇒ intensidad del surco.
- *   2. Oclusión ambiental con un blur más amplio (5 px).
+ * Réplica de la función del prototipo `Mate_torpedo-v3.html`, con el relieve
+ * ampliado a la resolución de horneado 4096×2048:
+ *   1. Bisel fino de la máscara (blur 0.6 px) ⇒ borde del surco nítido.
+ *   2. Oclusión ambiental con un blur más amplio (2 px).
  *   3. Sombreado direccional por pendiente (gradiente a ±2 px).
  *   4. Mapa de altura con grano de cuero marcado y surco hundido.
  *   5. Rugosidad diferenciada: cuero satinado (~0.65) vs. surco mate (~0.95).
- *   6. Color con AO + luz rasante y leve calidez en el quemado.
+ *   6. Normal map tangente derivado del MISMO mapa de altura (diseño + grano).
+ *   7. Color con AO + luz rasante y leve calidez en el quemado.
  *
- * Los tres mapas resultantes se consumen así:
+ * Los cuatro mapas resultantes se consumen así:
  *   · `color`     ⇒ `map` del material (el color base ya está horneado).
  *   · `height`    ⇒ `bumpMap` + `displacementMap` (hundido físico real).
+ *   · `normal`    ⇒ `normalMap` (bisel y grano nítidos a cualquier zoom).
  *   · `roughness` ⇒ `roughnessMap` (con `roughness = 1` en el material).
  *
  * El diseño de entrada llega YA dibujado y enmascarado por cada modelo
@@ -38,12 +41,11 @@ export const LEATHER_BODY_ROUGHNESS_SURFACE = 166; // ≈ 0.65
 export const LEATHER_BODY_ROUGHNESS_CARVED = 242; // ≈ 0.95
 
 /**
- * Amplitud del grano en el mapa de altura (escala 0–255). Mismo valor del
- * prototipo: el relieve del cuero tiene que leerse sin tapar el bisel del
- * grabado. Un grano más alto convierte la superficie en ruido y la vuelve
- * borrosa bajo la luz.
+ * Amplitud del grano en el mapa de altura (escala 0–255). Se duplica respecto
+ * del prototipo para que la superficie negra muestre textura marcada; el bisel
+ * del grabado sigue pesando mucho más que el grano.
  */
-export const LEATHER_BODY_GRAIN_AMPLITUDE = 0.45;
+export const LEATHER_BODY_GRAIN_AMPLITUDE = 0.9;
 
 /**
  * Factores del material. `LEATHER_BODY_BUMP_SCALE_FACTOR` es ADIMENSIONAL
@@ -53,14 +55,35 @@ export const LEATHER_BODY_GRAIN_AMPLITUDE = 0.45;
 export const LEATHER_BODY_BUMP_SCALE_FACTOR = 1.65;
 export const LEATHER_BODY_DISPLACEMENT_BIAS_FACTOR = 0.92;
 
-const LEATHER_GRAIN_SIZE = 512;
-const LEATHER_GRAIN_DOTS = 24000;
+/**
+ * Radios del bisel y de la oclusión en el mapa 4096×2048. El bisel de 0.6 px
+ * elimina el aspecto de aerógrafo; la oclusión de 2 px conserva la sombra
+ * amplia del surco sin volver a difuminar el trazo.
+ */
+export const LEATHER_BODY_BEVEL_BLUR_PX = 0.6;
+export const LEATHER_BODY_AO_BLUR_PX = 2;
+
+/**
+ * Pendiente del normal map por unidad del slider de profundidad. A la
+ * profundidad canónica (0.026) la pendiente del bisel ronda 2.3, suficiente
+ * para que la luz direccional marque el borde sin invertir el relieve.
+ */
+export const LEATHER_BODY_NORMAL_STRENGTH_PER_DEPTH = 90;
+
+/**
+ * Tesela de grano a 1024² (2× la referencia de 512²). Al muestrearse 1:1
+ * sobre el mapa 4096×2048 la repetición física sigue siendo 4×2 y el grano
+ * conserva exactamente el mismo tamaño que en el prototipo.
+ */
+const LEATHER_GRAIN_SIZE = 1024;
+const LEATHER_GRAIN_DOTS = 24000 * 4;
+const LEATHER_GRAIN_DOT_SCALE = LEATHER_GRAIN_SIZE / 512;
 let grainCanvasCache: HTMLCanvasElement | null = null;
 
 /**
  * Grano procedural de cuero COMPARTIDO por Imperial y Torpedo. Se genera una
- * sola vez por sesión. La tesela 512² se repite 4×2 sobre el mapa 2048×1024 y
- * se dibuja con wrap en los bordes para que la costura trasera no muestre
+ * sola vez por sesión. La tesela 1024² se repite 4×2 sobre el mapa 4096×2048
+ * y se dibuja con wrap en los bordes para que la costura trasera no muestre
  * cortes de patrón.
  */
 export function leatherGrainCanvas(): HTMLCanvasElement {
@@ -79,7 +102,7 @@ export function leatherGrainCanvas(): HTMLCanvasElement {
   for (let i = 0; i < LEATHER_GRAIN_DOTS; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
-    const radius = 0.6 + Math.random() * 1.4;
+    const radius = (0.6 + Math.random() * 1.4) * LEATHER_GRAIN_DOT_SCALE;
     /* Mismo contraste del prototipo: un grano más duro se ve como ruido. */
     const shade = Math.random() > 0.5 ? 145 : 110;
     ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
@@ -105,22 +128,25 @@ export function bodyEngravingDepthLabel(depth: number): string {
   return 'Profunda';
 }
 
-/** Los tres canvases que produce el compositor para el material del cuerpo. */
+/** Los cuatro canvases que produce el compositor para el material del cuerpo. */
 export interface LeatherBodyEngravingTargets {
   color: HTMLCanvasElement;
   height: HTMLCanvasElement;
   roughness: HTMLCanvasElement;
+  normal: HTMLCanvasElement;
 }
 
 export interface LeatherBodyEngravingInput {
   /** Diseño ya dibujado y enmascarado (fondo blanco + tinta oscura). */
   design: HTMLCanvasElement;
-  /** Grano de cuero 512×512 compartido (`leatherGrainCanvas`). */
+  /** Grano de cuero compartido (`leatherGrainCanvas`). */
   grain: HTMLCanvasElement;
   /** HEX del cuero resuelto por Materiales. */
   baseColorHex: string;
   /** Acabado del grabado sobre cuero. */
   finish: LeatherBodyFinish;
+  /** Profundidad del slider: escala la pendiente del normal map. */
+  depth: number;
 }
 
 function baseRgb(hex: string): { r: number; g: number; b: number } {
@@ -129,19 +155,19 @@ function baseRgb(hex: string): { r: number; g: number; b: number } {
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
-/** Campo de luminancia normalizado (0–1) de un canvas del tamaño del mapa. */
+/** Campo de luminancia (0–255) de un canvas del tamaño del mapa. */
 function luminanceField(
   data: Uint8ClampedArray,
   width: number,
   height: number,
-): Float32Array {
-  const field = new Float32Array(width * height);
+): Uint8ClampedArray {
+  const field = new Uint8ClampedArray(width * height);
   for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-    field[p] =
-      (0.299 * (data[i] ?? 0) +
+    field[p] = Math.round(
+      0.299 * (data[i] ?? 0) +
         0.587 * (data[i + 1] ?? 0) +
-        0.114 * (data[i + 2] ?? 0)) /
-      255;
+        0.114 * (data[i + 2] ?? 0),
+    );
   }
   return field;
 }
@@ -156,7 +182,7 @@ function blurredLuminance(
   width: number,
   height: number,
   blurPx: number,
-): Float32Array {
+): Uint8ClampedArray {
   const pad = Math.ceil(blurPx * 3);
 
   /* 1. Copia la máscara tres veces (izquierda/centro/derecha) sin filtro. */
@@ -187,8 +213,73 @@ function blurredLuminance(
 }
 
 /**
- * Compone los mapas de color, altura y rugosidad del cuero grabado.
- * Las dimensiones de salida son las del diseño (2048×1024).
+ * Escribe el normal map tangente (OpenGL, +Y arriba) en `out` a partir del
+ * mapa de altura RGBA. El gradiente se envuelve en X (la textura es
+ * `RepeatWrapping`) y se limita en Y. `strength` sale de la profundidad del
+ * slider: un surco más profundo inclina más la normal y responde igual que el
+ * `bumpMap`. Escribir sobre el `ImageData` final evita duplicar 33 MB en el
+ * horneado a 4096×2048.
+ */
+export function writeLeatherNormalFromHeight(
+  out: Uint8ClampedArray,
+  height: Uint8ClampedArray | Uint8Array,
+  width: number,
+  heightPx: number,
+  strength = 1,
+): void {
+  if (width <= 0 || heightPx <= 0) return;
+
+  const s = Math.max(0, strength);
+
+  for (let y = 0; y < heightPx; y++) {
+    const yUp = y > 0 ? y - 1 : 0;
+    const yDown = y < heightPx - 1 ? y + 1 : heightPx - 1;
+    const row = y * width * 4;
+    const rowUp = yUp * width * 4;
+    const rowDown = yDown * width * 4;
+
+    for (let x = 0; x < width; x++) {
+      const xLeft = x > 0 ? x - 1 : width - 1;
+      const xRight = x < width - 1 ? x + 1 : 0;
+
+      /* Gradiente en coordenadas de CANVAS (y hacia abajo). CanvasTexture
+       * sube la imagen con flipY, así que +v sube y `ny` invierte el signo. */
+      const gx =
+        ((height[row + xRight * 4] ?? 0) - (height[row + xLeft * 4] ?? 0)) /
+        255 /
+        2;
+      const gy =
+        ((height[rowDown + x * 4] ?? 0) - (height[rowUp + x * 4] ?? 0)) /
+        255 /
+        2;
+
+      const nx = -gx * s;
+      const ny = gy * s;
+      const inv = 1 / Math.hypot(nx, ny, 1);
+      const idx = row + x * 4;
+      out[idx] = Math.round((nx * inv * 0.5 + 0.5) * 255);
+      out[idx + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+      out[idx + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+      out[idx + 3] = 255;
+    }
+  }
+}
+
+/** Variante que devuelve un mapa nuevo (tests y consumidores simples). */
+export function leatherNormalFromHeight(
+  height: Uint8ClampedArray | Uint8Array,
+  width: number,
+  heightPx: number,
+  strength = 1,
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(width * heightPx * 4);
+  writeLeatherNormalFromHeight(out, height, width, heightPx, strength);
+  return out;
+}
+
+/**
+ * Compone los mapas de color, altura, rugosidad y normal del cuero grabado.
+ * Las dimensiones de salida son las del diseño (4096×2048).
  */
 export function composeLeatherBodyEngraving(
   targets: LeatherBodyEngravingTargets,
@@ -202,16 +293,22 @@ export function composeLeatherBodyEngraving(
   targets.height.height = h;
   targets.roughness.width = w;
   targets.roughness.height = h;
+  targets.normal.width = w;
+  targets.normal.height = h;
 
   const colorCtx = targets.color.getContext('2d', { willReadFrequently: true });
   const heightCtx = targets.height.getContext('2d', { willReadFrequently: true });
   const roughCtx = targets.roughness.getContext('2d', { willReadFrequently: true });
-  if (!colorCtx || !heightCtx || !roughCtx) throw new Error('canvas no disponible');
+  const normalCtx = targets.normal.getContext('2d', { willReadFrequently: true });
+  if (!colorCtx || !heightCtx || !roughCtx || !normalCtx) {
+    throw new Error('canvas no disponible');
+  }
 
-  /* Bisel (2 px) y campo amplio para la oclusión (5 px): los mismos radios del
-   * prototipo. La luminancia alta es cuero intacto; la baja, tinta/surco. */
-  const bevelLum = blurredLuminance(input.design, w, h, 2);
-  const aoLum = blurredLuminance(input.design, w, h, 5);
+  /* Bisel fino y campo amplio para la oclusión: el trazo deja de verse como
+   * aerógrafo, pero el hueco conserva su sombra. La luminancia alta es cuero
+   * intacto; la baja, tinta/surco. */
+  const bevelLum = blurredLuminance(input.design, w, h, LEATHER_BODY_BEVEL_BLUR_PX);
+  const aoLum = blurredLuminance(input.design, w, h, LEATHER_BODY_AO_BLUR_PX);
 
   const grainCtx = input.grain.getContext('2d', { willReadFrequently: true });
   if (!grainCtx) throw new Error('canvas no disponible');
@@ -225,6 +322,7 @@ export function composeLeatherBodyEngraving(
 
   const base = baseRgb(input.baseColorHex);
   const carved = input.finish === 'bajorrelieve';
+  const inv255 = 1 / 255;
 
   /* Tinta clara / dorada tenue del acabado `claro` (misma mezcla del prototipo). */
   const targetR = Math.min(255, Math.max(195, base.r + 145));
@@ -243,13 +341,13 @@ export function composeLeatherBodyEngraving(
       const pxRight = (px + 2) % w;
 
       /* Intensidad del grabado: 0 = superficie intacta, 1 = fondo del surco. */
-      const ink = 1 - (bevelLum[p] ?? 0);
-      const aoInk = 1 - (aoLum[p] ?? 0);
+      const ink = 1 - (bevelLum[p] ?? 0) * inv255;
+      const aoInk = 1 - (aoLum[p] ?? 0) * inv255;
 
-      const hUp = bevelLum[pyUp * w + px] ?? 0;
-      const hDown = bevelLum[pyDown * w + px] ?? 0;
-      const hLeft = bevelLum[py * w + pxLeft] ?? 0;
-      const hRight = bevelLum[py * w + pxRight] ?? 0;
+      const hUp = (bevelLum[pyUp * w + px] ?? 0) * inv255;
+      const hDown = (bevelLum[pyDown * w + px] ?? 0) * inv255;
+      const hLeft = (bevelLum[py * w + pxLeft] ?? 0) * inv255;
+      const hRight = (bevelLum[py * w + pxRight] ?? 0) * inv255;
 
       /* Pared en sombra arriba / labio iluminado abajo, como el prototipo. */
       const slopeY = hDown - hUp;
@@ -340,4 +438,19 @@ export function composeLeatherBodyEngraving(
   colorCtx.putImageData(colorImg, 0, 0);
   heightCtx.putImageData(heightImg, 0, 0);
   roughCtx.putImageData(roughImg, 0, 0);
+
+  /* Normal map del relieve COMPLETO: el bisel del grabado y el grano del
+   * cuero comparten la misma pendiente. Se calcula después de escribir la
+   * altura para tomar el valor final de cada texel. */
+  const normalImg = normalCtx.createImageData(w, h);
+  const normalStrength =
+    Math.max(0, input.depth) * LEATHER_BODY_NORMAL_STRENGTH_PER_DEPTH;
+  writeLeatherNormalFromHeight(
+    normalImg.data,
+    heightImg.data,
+    w,
+    h,
+    normalStrength,
+  );
+  normalCtx.putImageData(normalImg, 0, 0);
 }

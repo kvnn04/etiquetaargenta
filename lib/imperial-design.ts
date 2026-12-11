@@ -169,7 +169,7 @@ export function normalizeImperialBandDesign(raw: unknown): ImperialBandDesignCon
 /* Carga del archivo (cliente)                                                */
 /* -------------------------------------------------------------------------- */
 
-const MAX_SOURCE_SIDE = 2048;
+const MAX_SOURCE_SIDE = 4096;
 
 function designKindOf(file: { name: string; type: string }): ImperialDesignAsset['kind'] {
   const type = (file.type || '').toLowerCase();
@@ -261,8 +261,8 @@ export function imperialDesignAssetFromCanvas(
 /* Compositores (canvas 2D)                                                   */
 /* -------------------------------------------------------------------------- */
 
-export const IMPERIAL_BODY_TEXTURE_W = 2048;
-export const IMPERIAL_BODY_TEXTURE_H = 1024;
+export const IMPERIAL_BODY_TEXTURE_W = 4096;
+export const IMPERIAL_BODY_TEXTURE_H = 2048;
 export const IMPERIAL_BAND_TEXTURE_W = 2048;
 export const IMPERIAL_BAND_TEXTURE_H = 1024;
 
@@ -384,7 +384,7 @@ function buildPreparedSourceCanvas(
   return rawCanvas;
 }
 
-/** Dibuja el diseño en el canvas de trabajo 2048×1024 del cuerpo. */
+/** Dibuja el diseño en el canvas de trabajo 4096×2048 del cuerpo. */
 function drawBodyDesign(
   target: HTMLCanvasElement,
   source: HTMLCanvasElement,
@@ -392,6 +392,9 @@ function drawBodyDesign(
 ): CanvasRenderingContext2D {
   const w = target.width;
   const h = target.height;
+  /* Las medidas fijas del prototipo están expresadas sobre un mapa de 1024 px
+   * de alto. Al hornear a 2048 se escalan para conservar el tamaño relativo. */
+  const k = h / 1024;
   const ctx = target.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('canvas no disponible');
 
@@ -413,8 +416,8 @@ function drawBodyDesign(
 
   if (config.mode === 'wrap360') {
     /* Rango vertical completo del cuero visible (mismo recorte del prototipo). */
-    const fullTopPy = 10;
-    const fullBottomPy = 955;
+    const fullTopPy = 10 * k;
+    const fullBottomPy = 955 * k;
     const baseSpanH = fullBottomPy - fullTopPy;
     const baseCenterPy = (fullTopPy + fullBottomPy) / 2;
     const vShiftPx = -(config.offsetYPct / 100) * (h * 0.45);
@@ -431,8 +434,9 @@ function drawBodyDesign(
     }
   } else if (config.mode === 'mosaico') {
     const aspect = prepared.width / prepared.height;
-    const tileH = Math.max(128, h * 0.5 * scale);
-    const tileW = Math.max(128, tileH * aspect);
+    const minTilePx = 128 * k;
+    const tileH = Math.max(minTilePx, h * 0.5 * scale);
+    const tileW = Math.max(minTilePx, tileH * aspect);
     const vShift = -(config.offsetYPct / 100) * 0.45;
 
     const tile = document.createElement('canvas');
@@ -459,7 +463,7 @@ function drawBodyDesign(
     }
   } else {
     const aspect = prepared.width / prepared.height;
-    const drawH = 380 * scale;
+    const drawH = 380 * k * scale;
     const drawW = drawH * aspect;
     const vShift = -(config.offsetYPct / 100) * 0.45;
     const centerV = 0.42 + vShift;
@@ -541,9 +545,10 @@ function maskBodyDesign(ctx: CanvasRenderingContext2D): void {
 }
 
 /**
- * Compone los mapas de color, altura y rugosidad del cuerpo. Los tres canvases
- * quedan con las dimensiones canónicas (2048×1024) y el color base ya horneado.
- * La altura alimenta bumpMap + displacementMap (grabado hundido real).
+ * Compone los mapas de color, altura, rugosidad y normal del cuerpo. Los
+ * canvases quedan con las dimensiones canónicas (4096×2048) y el color base ya
+ * horneado. La altura alimenta bumpMap + displacementMap (grabado hundido real)
+ * y el normalMap comparte el mismo relieve.
  */
 export function composeImperialBodyDesign(
   targets: LeatherBodyEngravingTargets,
@@ -562,6 +567,7 @@ export function composeImperialBodyDesign(
     grain: leatherGrainCanvas(),
     baseColorHex,
     finish: config.finish,
+    depth: config.depth,
   });
 }
 

@@ -68,7 +68,7 @@ const BODY_LATHE_SEGMENTS = LEATHER_BODY_LATHE_SEGMENTS;
 
 export function buildTorpedoBodyGeometry(dims: TorpedoDimensions): LatheGeometry {
   /* Muestreo uniforme en Y: la UV vertical del lathe queda alineada con la
-   * máscara del diseño de cuerpo (2048×1024) en todo el cuero, que termina en
+   * máscara del diseño de cuerpo (4096×2048) en todo el cuero, que termina en
    * el hombro (`bodyTopY`) debajo de la banda metálica. */
   const steps = BODY_LATHE_STEPS;
   const points: Vector2[] = [];

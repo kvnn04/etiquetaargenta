@@ -6,7 +6,8 @@
  * MISMO pipeline para la escena y la exportación:
  *   · CUERPO: `map` con el HEX de Materiales horneado + AO + luz rasante;
  *     `bumpMap` y `displacementMap` comparten el mapa de altura (hundido
- *     físico) y `roughnessMap` diferencia el surco mate del cuero satinado.
+ *     físico), el `normalMap` deriva del MISMO relieve (bisel + grano) y
+ *     `roughnessMap` diferencia el surco mate del cuero satinado.
  *   · BANDA: sin `map` de color; `normalMap`, `aoMap` y `roughnessMap` con el
  *     relieve. El albedo, el brillo y el metalness salen del PBR de Materiales,
  *     así que el archivo NUNCA pinta negro sobre el metal.
@@ -68,6 +69,7 @@ function dataTexture(canvas: HTMLCanvasElement): CanvasTexture {
  * Material del CUERPO con el diseño horneado y el grabado HUNDIDO:
  *   · `map` trae el color base del cuero + AO + luz rasante.
  *   · `height` se usa como `bumpMap` y `displacementMap` (hundido físico).
+ *   · `normal` deriva del mismo relieve: bisel y grano nítidos al ampliar.
  *   · `roughnessMap` diferencia el surco mate del cuero satinado.
  * `depthMmPerUnit` convierte la profundidad del prototipo (unidades) a mm del
  * Imperial para que el desplazamiento tenga la misma escala relativa.
@@ -81,6 +83,7 @@ export function createImperialBodyDesignMaterial(
     color: makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H),
     height: makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H),
     roughness: makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H),
+    normal: makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H),
   };
   composeImperialBodyDesign(maps, input.canvas, input.config, pbr.color);
 

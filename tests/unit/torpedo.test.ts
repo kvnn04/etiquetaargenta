@@ -227,7 +227,7 @@ describe('Torpedo — diseño del cuerpo de cuero', () => {
   });
 
   it('el mapa del cuerpo tiene el tamaño propio del prototipo', () => {
-    expect([TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H]).toEqual([2048, 1024]);
+    expect([TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H]).toEqual([4096, 2048]);
   });
 
   it('el grabado principal va sobre la banda metálica, no sobre el cuero', () => {

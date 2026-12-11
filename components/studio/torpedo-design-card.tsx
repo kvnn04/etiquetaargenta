@@ -5,7 +5,7 @@
  * ÚNICA FUENTE: prototipo `Mate_torpedo.html`.
  * ----------------------------------------------------------------------------
  * Misma personalización que el Imperial, con los valores por defecto del
- * Torpedo y su propio mapa 2048×1024. El diseño cubre el cuero (panza y
+ * Torpedo y su propio mapa 4096×2048. El diseño cubre el cuero (panza y
  * hombro); arriba, la banda metálica cónica recibe el grabado principal. El
  * COLOR sale de Materiales (`bodyColor`), igual que en el prototipo. Las
  * imágenes son de SESIÓN; los ajustes persisten.

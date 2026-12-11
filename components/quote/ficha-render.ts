@@ -141,6 +141,7 @@ import {
   createTorpedoBodyDesignMaterial,
   setTorpedoDesignAnisotropy,
 } from '@/three/torpedo-design-material';
+import { LEATHER_RAKING_LIGHT } from '@/three/leather-lighting';
 import type { TorpedoBodyDesignRenderInput } from '@/lib/torpedo-design';
 import type {
   ImperialBandDesignRenderInput,
@@ -365,6 +366,17 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   warm.position.set(0, 40, 170);
   scene.add(warm);
 
+  /* Cuero Imperial/Torpedo: direccional baja y lateral que raspa el grano y el
+   * bisel. El resto de los mates conserva exactamente las cuatro luces. */
+  if (fixed || product.id === 'imperial') {
+    const rake = new THREE.DirectionalLight(
+      LEATHER_RAKING_LIGHT.color,
+      LEATHER_RAKING_LIGHT.intensity,
+    );
+    rake.position.set(...LEATHER_RAKING_LIGHT.position);
+    scene.add(rake);
+  }
+
   /* IBL local (mismo RoomEnvironment que la escena): el metal PBR necesita
    * un entorno para reflejar; sin él la virola sale negra en la ficha. */
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -442,11 +454,13 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
       stitchMat,
     );
     if (bodyDesignMat) {
-      /* bumpMap y displacementMap comparten la MISMA textura de altura. */
+      /* bumpMap y displacementMap comparten la MISMA textura de altura; el
+       * normalMap es un mapa propio del mismo relieve. */
       const bodyTextures = new Set([
         bodyDesignMat.map,
         bodyDesignMat.bumpMap,
         bodyDesignMat.displacementMap,
+        bodyDesignMat.normalMap,
         bodyDesignMat.roughnessMap,
       ]);
       for (const texture of bodyTextures) texture?.dispose();
@@ -502,11 +516,13 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
       stitchMat,
     );
     if (bodyDesignMat) {
-      /* bumpMap y displacementMap comparten la MISMA textura de altura. */
+      /* bumpMap y displacementMap comparten la MISMA textura de altura; el
+       * normalMap es un mapa propio del mismo relieve. */
       const bodyTextures = new Set([
         bodyDesignMat.map,
         bodyDesignMat.bumpMap,
         bodyDesignMat.displacementMap,
+        bodyDesignMat.normalMap,
         bodyDesignMat.roughnessMap,
       ]);
       for (const texture of bodyTextures) texture?.dispose();

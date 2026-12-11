@@ -141,6 +141,10 @@ import {
   createTorpedoBandReliefMaterial,
   setTorpedoDesignAnisotropy,
 } from '@/three/torpedo-design-material';
+import {
+  LEATHER_MIN_ORBIT_DISTANCE_MM,
+  LEATHER_RAKING_LIGHT,
+} from '@/three/leather-lighting';
 
 /** R5: patrones de punteado de los tres tipos de guía, tipados para drei Line. */
 const DASH_BORDES = BORDES_DASH_MM as { dashSize: number; gapSize: number };
@@ -1303,6 +1307,11 @@ export default function StudioScene({
     () => (thermo || box || board || matebox ? null : resolveMateModel(mateModel)),
     [thermo, box, board, matebox, mateModel],
   );
+  /* Imperial y Torpedo comparten el cuero: luz rasante dedicada y mínimo de
+   * zoom. El resto de los productos conserva la escena tal cual. */
+  const leatherMate =
+    mateProduct?.id === 'imperial' ||
+    (mateProduct ? isTorpedoProduct(mateProduct) : false);
   /* El escenario escala con la silueta real (ancho + alto) del producto
    * elegido: la misma mesa y el mismo pedestal, proporcionados a cada pieza. */
   const stageSubject = useMemo(() => {
@@ -1392,6 +1401,14 @@ export default function StudioScene({
       <directionalLight position={[200, 260, 220]} intensity={1.15} color="#ffe9c4" />
       <directionalLight position={[-220, 90, -160]} intensity={0.5} color="#9fb4d8" />
       <pointLight position={[0, 40, 170]} intensity={250} distance={600} color="#ffd9a0" />
+      {/* Cuero: luz baja y lateral que raspa el grano y el bisel del grabado. */}
+      {leatherMate && (
+        <directionalLight
+          position={LEATHER_RAKING_LIGHT.position}
+          intensity={LEATHER_RAKING_LIGHT.intensity}
+          color={LEATHER_RAKING_LIGHT.color}
+        />
+      )}
 
       {/* El producto (cuerpo + 3 mallas de virola + guías) es UN grupo: el auto-giro (R7) y
           el re-anclaje R3 comparten él — las guías giran con la virola (R4). */}
@@ -1439,6 +1456,12 @@ export default function StudioScene({
         enableDamping
         enabled={!thermoDragging}
         target={defaultOrbitTarget}
+        /* Imperial/Torpedo: no acercar la cámara hasta que los texels del
+         * cuerpo se vean como manchas. La vista de grabado queda libre para
+         * inspeccionar el trazo de cerca. */
+        minDistance={
+          leatherMate && !engravingView ? LEATHER_MIN_ORBIT_DISTANCE_MM : 0
+        }
         onStart={onUserInteracted}
       />
     </Canvas>

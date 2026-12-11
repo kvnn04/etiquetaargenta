@@ -94,6 +94,10 @@ import {
   setTorpedoDesignAnisotropy,
 } from '@/three/torpedo-design-material';
 import {
+  LEATHER_MIN_ORBIT_DISTANCE_MM,
+  LEATHER_RAKING_LIGHT,
+} from '@/three/leather-lighting';
+import {
   buildTorpedoBandEngravingGeometry,
   torpedoDimensions,
 } from '@/three/torpedo-builder';
@@ -696,6 +700,8 @@ export default function ViewerScene({
     () => (thermo || box || board || matebox ? null : resolveMateModel(view.mate.modelId)),
     [thermo, box, board, matebox, view.mate.modelId],
   );
+  /* Imperial y Torpedo: misma luz rasante y mismo mínimo de zoom que el editor. */
+  const leatherMate = !!torpedo || mateProduct?.id === 'imperial';
   const thermoConfig = useMemo(() => normalizeThermoConfig(view.mate.thermo), [view.mate.thermo]);
   const boardConfig = useMemo(() => normalizeBoardConfig(view.mate.board), [view.mate.board]);
   const mateboxConfig = useMemo(
@@ -825,6 +831,14 @@ export default function ViewerScene({
       <directionalLight position={[200, 260, 220]} intensity={1.15} color="#ffe9c4" />
       <directionalLight position={[-220, 90, -160]} intensity={0.5} color="#9fb4d8" />
       <pointLight position={[0, 40, 170]} intensity={250} distance={600} color="#ffd9a0" />
+      {/* Cuero: luz baja y lateral que raspa el grano y el bisel del grabado. */}
+      {leatherMate && (
+        <directionalLight
+          position={LEATHER_RAKING_LIGHT.position}
+          intensity={LEATHER_RAKING_LIGHT.intensity}
+          color={LEATHER_RAKING_LIGHT.color}
+        />
+      )}
 
       <group ref={groupRef} rotation={groupRotation}>
         {matebox ? (
@@ -973,6 +987,8 @@ export default function ViewerScene({
         enablePan
         enableDamping
         target={orbitTarget}
+        /* Imperial/Torpedo: mismo límite de acercamiento que el editor. */
+        minDistance={leatherMate ? LEATHER_MIN_ORBIT_DISTANCE_MM : 0}
         onStart={() => setSpinning(false)}
         onEnd={() => setSpinning(true)}
       />

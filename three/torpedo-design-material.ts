@@ -3,7 +3,8 @@
  * ----------------------------------------------------------------------------
  * Cuerpo: convierte el canvas de `lib/torpedo-design` en texturas three con el
  * mismo pipeline en editor y exportación: map + bumpMap + displacementMap +
- * roughnessMap (grabado hundido del prototipo `Mate_torpedo-v3.html`).
+ * normalMap (bisel y grano) + roughnessMap (grabado hundido del prototipo
+ * `Mate_torpedo-v3.html`).
  * Banda: el diseño es SOLO relieve (Normal Map + AO/rugosidad). No hay map de
  * color: el color y el metalness salen del PBR de Materiales, y la rugosidad
  * de la superficie se conserva dividiendo por el valor del canal G. El archivo
@@ -36,6 +37,7 @@ function makeCanvas(width: number, height: number): HTMLCanvasElement {
  * Material del CUERPO con el diseño horneado y el grabado HUNDIDO:
  *   · `map` trae el color base del cuero + AO + luz rasante.
  *   · `height` se usa como `bumpMap` y `displacementMap` (hundido físico).
+ *   · `normal` deriva del mismo relieve: bisel y grano nítidos al ampliar.
  *   · `roughnessMap` diferencia el surco mate del cuero satinado.
  * `depthMmPerUnit` convierte la profundidad del prototipo (unidades) a mm del
  * Torpedo para que el desplazamiento tenga la misma escala relativa.
@@ -49,6 +51,7 @@ export function createTorpedoBodyDesignMaterial(
     color: makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H),
     height: makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H),
     roughness: makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H),
+    normal: makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H),
   };
   composeTorpedoBodyDesign(maps, input.canvas, input.config, pbr.color);
 

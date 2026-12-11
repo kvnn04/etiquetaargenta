@@ -10,7 +10,7 @@
  * (altura/normal + AO/rugosidad): el color del metal sale de la tarjeta de
  * Materiales y el archivo nunca tiñe el albedo. Las imágenes son de SESIÓN;
  * solo los
- * ajustes persisten. El mapa propio es 2048×1024.
+ * ajustes persisten. El mapa propio es 4096×2048.
  * ============================================================================ */
 
 import { normalizeHex } from '@/lib/color';
@@ -39,8 +39,8 @@ export interface TorpedoBodyDesignRenderInput {
   config: TorpedoBodyDesignConfig;
 }
 
-export const TORPEDO_BODY_TEXTURE_W = 2048;
-export const TORPEDO_BODY_TEXTURE_H = 1024;
+export const TORPEDO_BODY_TEXTURE_W = 4096;
+export const TORPEDO_BODY_TEXTURE_H = 2048;
 
 export const DEFAULT_TORPEDO_BODY_DESIGN: TorpedoBodyDesignConfig = {
   mode: 'wrap360',
@@ -200,6 +200,9 @@ function drawBodyDesign(
 ): CanvasRenderingContext2D {
   const w = target.width;
   const h = target.height;
+  /* Medidas fijas del prototipo sobre un mapa de 1024 px de alto: al hornear a
+   * 2048 se escalan para conservar el tamaño relativo del diseño. */
+  const k = h / 1024;
   const ctx = target.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('canvas no disponible');
 
@@ -220,7 +223,7 @@ function drawBodyDesign(
 
   if (config.mode === 'wrap360') {
     /* El cuero del Torpedo termina en el hombro (debajo de la banda): la
-     * envolvente usa todo el alto del mapa 2048×1024, igual que el lathe. */
+     * envolvente usa todo el alto del mapa 4096×2048, igual que el lathe. */
     const fullTopPy = 0;
     const fullBottomPy = h - 1;
     const baseSpanH = fullBottomPy - fullTopPy;
@@ -239,8 +242,9 @@ function drawBodyDesign(
     }
   } else if (config.mode === 'mosaico') {
     const aspect = prepared.width / prepared.height;
-    const tileH = Math.max(128, h * 0.5 * scale);
-    const tileW = Math.max(128, tileH * aspect);
+    const minTilePx = 128 * k;
+    const tileH = Math.max(minTilePx, h * 0.5 * scale);
+    const tileW = Math.max(minTilePx, tileH * aspect);
     const vShift = -(config.offsetYPct / 100) * 0.45;
 
     const tile = document.createElement('canvas');
@@ -267,7 +271,7 @@ function drawBodyDesign(
     }
   } else {
     const aspect = prepared.width / prepared.height;
-    const drawH = 380 * scale;
+    const drawH = 380 * k * scale;
     const drawW = drawH * aspect;
     const vShift = -(config.offsetYPct / 100) * 0.45;
     const centerV = 0.42 + vShift;
@@ -361,6 +365,7 @@ export function composeTorpedoBodyDesign(
     grain: leatherGrainCanvas(),
     baseColorHex,
     finish: config.finish,
+    depth: config.depth,
   });
 }
 
