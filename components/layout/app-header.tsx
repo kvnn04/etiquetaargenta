@@ -129,9 +129,6 @@ export default function AppHeader({
             )}
             <span className="min-w-0">
               <span className="block truncate text-base font-semibold text-foreground">{baseName}</span>
-              <span className="block text-sm uppercase tracking-[.18em] text-muted">
-                MOCAP 3D
-              </span>
             </span>
           </Link>
 

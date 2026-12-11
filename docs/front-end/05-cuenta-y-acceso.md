@@ -93,7 +93,7 @@ No debe existir en producción.
 
 | Zona | Desktop | Mobile |
 | --- | --- | --- |
-| Marca | Logo firmado o iniciales + nombre del taller + “MOCAP 3D” | Logo + nombre |
+| Marca | Logo firmado o iniciales + nombre del taller | Logo + nombre |
 | Destinos | Tabs Editor / Mis enlaces / Perfil, desde `md` | Barra inferior fija con tres tabs |
 | Cuenta | Avatar con menú | Avatar compacto |
 | Plan | Chip demo + “Pasar a PRO”, o aviso de gracia | Versión compacta |

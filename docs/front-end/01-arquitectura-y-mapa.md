@@ -133,7 +133,7 @@ El middleware (`lib/supabase/middleware.ts`) aplica este orden:
 
 | Zona | Desktop | Mobile |
 | --- | --- | --- |
-| Marca | Logo o iniciales + nombre del taller + “MOCAP 3D” | Logo + nombre |
+| Marca | Logo o iniciales + nombre del taller | Logo + nombre |
 | Destinos | Tabs Editor / Mis enlaces / Perfil | Barra inferior fija con tres destinos |
 | Cuenta | Avatar con menú: plan, Perfil, Mis enlaces, Cerrar sesión | Avatar compacto |
 | Plan | Chip demo + “Pasar a PRO”, o aviso de gracia | Igual, adaptado |

@@ -16,10 +16,10 @@ Componente compartido: `components/layout/app-header.tsx`.
 
 ### Desktop
 
-- Izquierda: logo/iniciales + nombre del taller + "MOCAP 3D".
+- Izquierda: logo/iniciales + nombre del taller.
 - Centro: tabs Editor / Mis enlaces / Perfil con estado activo dorado.
 - Derecha:
-  - FREE: chip de demo + CTA "Pasar a PRO".
+  - FREE: CTA "Pasar a PRO".
   - PRO_GRACE: aviso compacto de cobro.
   - Avatar con menú: estado del plan, Perfil, Mis enlaces, Cerrar sesión.
 - El header es sticky y usa blur.

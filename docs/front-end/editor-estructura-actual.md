@@ -21,7 +21,7 @@
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
 │ HEADER GLOBAL · sticky top-0 · 64 px · z-40                                │
-│ [logo/nombre · MOCAP 3D]      [Editor] [Mis enlaces] [Perfil]   [plan] [▾] │
+│ [logo/nombre]                 [Editor] [Mis enlaces] [Perfil]   [plan] [▾] │
 ├────────────────────────────────────────────────────────────────────────────┤
 │ Avisos condicionales (ancho max-w-7xl): proyecto no disponible / archivado │
 │ / error de diseño (el de perfil incompleto va dentro del panel)            │
@@ -209,7 +209,7 @@ EditorShell (client)
 
 | Zona | Contenido |
 | --- | --- |
-| Izquierda | Logo circular o iniciales; nombre del taller (`brandName` si existe, si no `baseName`); debajo “MOCAP 3D” en versalitas. Todo linkea a `/editor`. |
+| Izquierda | Logo circular o iniciales; nombre del taller (`brandName` si existe, si no `baseName`). Todo linkea a `/editor`. |
 | Centro | Tabs: **Editor**, **Mis enlaces**, **Perfil**. Activo: fondo acento 12 %, texto acento. |
 | Derecha | Según plan + menú de cuenta. |
 
@@ -669,7 +669,7 @@ hasta pulsar “Actualizar”. Las observaciones viven en la sesión de la shell
 | Breakpoint | Qué cambia |
 | --- | --- |
 | Base (< 640) | Una columna; escena 420 px; selector de producto a 1 columna; barra inferior de 3 tabs; header sin tabs. |
-| `sm` (≥ 640) | Selector de producto a 2 columnas; chip de demo visible; algunos botones del header muestran texto completo. |
+| `sm` (≥ 640) | Selector de producto a 2 columnas; algunos botones del header muestran texto completo. |
 | `md` (≥ 768) | Tabs del header visibles; barra inferior oculta; grillas de la ficha pasan a 3–4 columnas. |
 | `lg` (≥ 1024) | Aparece la grilla de 2 columnas (escena + panel 320 px); escena sticky; panel al costado; `pb-8`. |
 
