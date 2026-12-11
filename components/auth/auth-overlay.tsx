@@ -36,18 +36,14 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 const GOOGLE_AUTH_ENABLED = false;
 
-const CAMPOS_COPY: Record<Mode, { heading: string; submit: string; helper: string }> = {
+const CAMPOS_COPY: Record<Mode, { heading: string; submit: string; helper?: string }> = {
   signin: {
     heading: 'Iniciá sesión',
     submit: 'Entrar',
-    helper: GOOGLE_AUTH_ENABLED
-      ? 'Entrá con Google o tu email. Sin tarjeta.'
-      : 'Entrá con tu email. Sin tarjeta.',
   },
   signup: {
     heading: 'Creá tu cuenta gratis',
     submit: 'Crear cuenta',
-    helper: 'Solo necesitás un email y una contraseña. Sin tarjeta.',
   },
   recover: {
     heading: 'Restablecer contraseña',
@@ -270,7 +266,7 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
           </div>
 
           <h2 className="text-2xl font-semibold text-foreground">{copy.heading}</h2>
-          <p className="mt-1.5 text-sm text-muted">{copy.helper}</p>
+          {copy.helper && <p className="mt-1.5 text-sm text-muted">{copy.helper}</p>}
 
           {GOOGLE_AUTH_ENABLED && mode !== 'recover' && (
             <>
@@ -314,7 +310,7 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
                 type="email"
                 inputMode="email"
                 autoComplete="email"
-                placeholder="tu@taller.com"
+                placeholder="tucorreo@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 invalid={Boolean(fieldErrors.email)}
@@ -416,7 +412,7 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
                 className="font-semibold text-accent hover:underline"
                 onClick={() => changeMode(mode === 'signup' ? 'signin' : 'signup')}
               >
-                {mode === 'signup' ? 'Iniciá sesión' : 'Registrate gratis'}
+                {mode === 'signup' ? 'Iniciá sesión' : 'Registrate'}
               </button>
             </p>
           )}

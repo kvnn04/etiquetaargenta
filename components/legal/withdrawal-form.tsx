@@ -297,7 +297,7 @@ export default function WithdrawalForm({ contactEmail }: { contactEmail: string 
             invalid={Boolean(fieldErrors.email)}
             aria-describedby={fieldErrors.email ? 'arr-email-error' : undefined}
             maxLength={254}
-            placeholder="tu@taller.com"
+            placeholder="tucorreo@example.com"
           />
         </Field>
 

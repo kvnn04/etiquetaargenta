@@ -190,7 +190,7 @@ export default function BajaForm({ contactEmail }: { contactEmail: string }) {
           invalid={Boolean(fieldErrors.email)}
           aria-describedby={fieldErrors.email ? 'baja-email-error' : undefined}
           maxLength={254}
-          placeholder="tu@taller.com"
+          placeholder="tucorreo@example.com"
         />
       </Field>
 

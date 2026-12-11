@@ -162,7 +162,7 @@ export default function PrivacyForm({ contactEmail }: { contactEmail: string }) 
             invalid={Boolean(fieldErrors.email)}
             aria-describedby={fieldErrors.email ? 'priv-email-error' : undefined}
             maxLength={254}
-            placeholder="tu@taller.com"
+            placeholder="tucorreo@example.com"
           />
         </Field>
 
