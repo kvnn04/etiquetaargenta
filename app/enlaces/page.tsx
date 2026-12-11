@@ -9,6 +9,7 @@ import type { LinkManagementRow } from '@/lib/links/management';
 import { normalizeLinkTitle } from '@/lib/links/title';
 import { workshopSlugOrFallback } from '@/lib/links/path';
 import { projectBackupDeadlineMs, type LinkRetentionInput } from '@/lib/links/retention';
+import { readFreeLinkUsage } from '@/lib/links/free-quota';
 import { cleanupExpiredLinks } from '@/lib/links/cleanup';
 import { linkShouldBeDeleted } from '@/lib/links/management';
 import { cleanupExpiredProjectBackups } from '@/lib/projects/cleanup';
@@ -86,6 +87,11 @@ export default async function LinksPage() {
   const headerLogo = await signedBrandingUrl(
     (headerRow?.logo_thumb_url as string | null) ?? null,
   );
+
+  /* Contador mensual FREE (persistente en `users`). Fail-soft: si la migración
+   * 0019 todavía no está aplicada, se devuelve null y la página sigue. */
+  const freeUsage =
+    headerPlan === 'free' ? await readFreeLinkUsage(service, user.id) : null;
 
   /* Limpieza perezosa de links vencidos sin aprobación y de respaldos
    * editables cuya ventana terminó. Fail-soft: el listado sigue. */
@@ -350,6 +356,8 @@ export default async function LinksPage() {
       logoThumbUrl={headerLogo}
       plan={headerPlan}
       workshopSlug={headerWorkshopSlug}
+      userId={user.id}
+      freeUsage={freeUsage}
       editableProjects={editableProjects}
     />
   );

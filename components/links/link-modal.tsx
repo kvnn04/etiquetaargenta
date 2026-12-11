@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import type { Plan } from '@/lib/permissions';
 import { canonicalSiteOrigin } from '@/lib/http/origin';
 import {
   canonicalLinkUrl,
@@ -24,7 +25,13 @@ import {
   type LinkEditionState,
 } from '@/lib/links/states';
 import { publicLinkPath } from '@/lib/links/path';
-import { ACTIVE_LINKS_LIMIT } from '@/lib/links/retention';
+import {
+  ACTIVE_LINKS_LIMIT,
+  FREE_ACTIVE_LINKS_LIMIT,
+  FREE_MONTHLY_LINKS_LIMIT,
+  monthKeyArgentina,
+  type FreeLinkUsage,
+} from '@/lib/links/retention';
 import {
   encodeLinkTexture,
   encodeLinkDesignTexture,
@@ -91,9 +98,11 @@ export interface PublishResult {
   message: string;
   /** `wa.me/?text=…` sin destinatario: WhatsApp abre el selector de contactos. */
   whatsappHref: string;
-  /** Tope PRO: links activos después de este publish. */
+  /** Tope de links activos después de este publish (FREE 2 / PRO 15). */
   activeCount?: number;
   activeLimit?: number;
+  /** Uso mensual FREE devuelto por el server (null en PRO). */
+  freeUsage?: FreeLinkUsage | null;
 }
 
 /** CTA EXACTOS del confirm de desborde al PUBLICAR (adaptación de la voz
@@ -118,6 +127,7 @@ export default function LinkModal({
   projectTitle,
   designAsset,
   workshopSlug,
+  plan,
   onPaywallRequest,
   onPublishConfirm,
 }: {
@@ -129,6 +139,8 @@ export default function LinkModal({
   designAsset: DesignAsset | null;
   /** Slug vigente del taller para las URLs de versiones y el portapapeles. */
   workshopSlug: string;
+  /** Plan VIGENTE (Realtime): al cambiar, se refrescan topes/cupo del modal. */
+  plan: Plan;
   onPaywallRequest: () => void;
   /** Confirmación de desborde con los CTA de la shell (Promise-based). */
   onPublishConfirm: (check: OverflowCheck, ctas: readonly string[]) => Promise<boolean>;
@@ -143,9 +155,15 @@ export default function LinkModal({
    * desde «Mis enlaces». El ref evita pisar lo que el taller ya escribió. */
   const [linkTitle, setLinkTitle] = useState('');
   const linkTitleTouchedRef = useRef(false);
-  /* Tope PRO: 15 links activos (vigentes que esperan respuesta del cliente). */
+  /* Tope de activos: FREE 2 · PRO 15 (vigentes que esperan respuesta). */
   const [activeCount, setActiveCount] = useState<number | null>(null);
-  const [activeLimit, setActiveLimit] = useState<number>(ACTIVE_LINKS_LIMIT);
+  const [activeLimit, setActiveLimit] = useState<number>(
+    plan === 'free' ? FREE_ACTIVE_LINKS_LIMIT : ACTIVE_LINKS_LIMIT,
+  );
+  /* Cupo mensual FREE (10 por mes calendario): null ⇒ PRO/sin dato. */
+  const [freeUsage, setFreeUsage] = useState<FreeLinkUsage | null>(null);
+  /* Último plan visto: distingue cambio de plan (Realtime) de la apertura. */
+  const planRef = useRef<Plan | null>(plan);
   const activeFamily = resolveProduct(useEditorStore((s) => s.mateModel)).family;
   /** Errores de publish/copiar/eliminar DENTRO del modal (la shell queda detrás). */
   const [error, setError] = useState<string | null>(null);
@@ -154,6 +172,8 @@ export default function LinkModal({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const dialogRef = useDialogFocus<HTMLDivElement>(open, onClose);
   const activeLimitReached = activeCount !== null && activeCount >= activeLimit;
+  const monthlyLimitReached =
+    freeUsage !== null && freeUsage.monthlyUsed >= freeUsage.monthlyLimit;
 
   /* Al abrir: reset + listado de versiones (R1 panel del editor). */
   useEffect(() => {
@@ -165,6 +185,10 @@ export default function LinkModal({
     setConfirmDeleteId(null);
     setDeletingId(null);
     setActiveCount(null);
+    setActiveLimit(
+      planRef.current === 'free' ? FREE_ACTIVE_LINKS_LIMIT : ACTIVE_LINKS_LIMIT,
+    );
+    setFreeUsage(null);
     linkTitleTouchedRef.current = false;
     setLinkTitle(defaultLinkTitle(projectTitle, 1));
     if (!projectId) {
@@ -178,6 +202,7 @@ export default function LinkModal({
             versions: LinkVersionRow[];
             activeCount?: number | null;
             activeLimit?: number;
+            freeUsage?: FreeLinkUsage | null;
           }) => {
             setVersions(data.versions);
             if (!linkTitleTouchedRef.current) {
@@ -187,12 +212,37 @@ export default function LinkModal({
               typeof data.activeCount === 'number' ? data.activeCount : null,
             );
             if (typeof data.activeLimit === 'number') setActiveLimit(data.activeLimit);
+            setFreeUsage(data.freeUsage ?? null);
           },
         )
         .catch(() => setVersions(null))
         .finally(() => setVersionsLoading(false));
     }
   }, [open, projectId, projectTitle]);
+
+  /* Cambio de plan con el modal abierto (PlanWatcher refresca el árbol): se
+   * vuelven a leer topes y cupo SIN resetear el formulario ni el resultado. */
+  useEffect(() => {
+    const previous = planRef.current;
+    planRef.current = plan;
+    if (!open || !projectId || previous === null || previous === plan) return;
+    fetch(`/api/links?projectId=${projectId}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(
+        (data: {
+          activeCount?: number | null;
+          activeLimit?: number;
+          freeUsage?: FreeLinkUsage | null;
+        }) => {
+          setActiveCount(typeof data.activeCount === 'number' ? data.activeCount : null);
+          if (typeof data.activeLimit === 'number') setActiveLimit(data.activeLimit);
+          setFreeUsage(data.freeUsage ?? null);
+        },
+      )
+      .catch(() => {
+        /* Fail-soft: la próxima apertura vuelve a leer la verdad del server. */
+      });
+  }, [plan, open, projectId]);
 
   async function handlePublish(): Promise<void> {
     if (busy) return;
@@ -405,6 +455,25 @@ export default function LinkModal({
         }),
       });
       if (response.status === 402) {
+        /* Cupo mensual agotado: reflejar 10/10 antes de abrir el Paywall. */
+        const paywall = (await response.json().catch(() => null)) as
+          | { code?: string; monthKey?: string; monthlyUsed?: number; monthlyLimit?: number }
+          | null;
+        if (paywall?.code === 'FREE_MONTHLY_LINKS_LIMIT') {
+          setFreeUsage({
+            monthKey: paywall.monthKey ?? monthKeyArgentina(),
+            monthlyUsed: Math.max(
+              0,
+              typeof paywall.monthlyUsed === 'number'
+                ? paywall.monthlyUsed
+                : FREE_MONTHLY_LINKS_LIMIT,
+            ),
+            monthlyLimit:
+              typeof paywall.monthlyLimit === 'number'
+                ? paywall.monthlyLimit
+                : FREE_MONTHLY_LINKS_LIMIT,
+          });
+        }
         onPaywallRequest(); // FREE ⇒ Paywall (decisión server-side, R8)
         return;
       }
@@ -440,6 +509,7 @@ export default function LinkModal({
       setLinkTitle(data.title);
       setActiveCount((current) => data.activeCount ?? (current ?? 0) + 1);
       if (typeof data.activeLimit === 'number') setActiveLimit(data.activeLimit);
+      setFreeUsage(data.freeUsage ?? null);
       setCopied(false);
       setError(null);
       /* Refresca el listado con la versión nueva encima (R1). */
@@ -490,7 +560,7 @@ export default function LinkModal({
     if (deletingId) return;
     setDeletingId(linkId);
     setError(null);
-    /* Si el link borrado esperaba respuesta, libera un cupo del tope PRO. */
+    /* Si el link borrado esperaba respuesta, libera un cupo del tope vigente. */
     const removed = (versions ?? []).find((v) => v.linkId === linkId);
     const removedWasActive =
       removed !== undefined &&
@@ -643,10 +713,33 @@ export default function LinkModal({
                 {activeCount === null ? '—' : activeCount}/{activeLimit}
               </span>
             </div>
+            {freeUsage && (
+              <p className="text-sm leading-relaxed text-muted-strong">
+                <span className="font-semibold tabular-nums text-foreground/90">
+                  {activeCount === null ? '—' : activeCount}/{activeLimit} activos
+                </span>{' '}
+                ·{' '}
+                <span
+                  className={
+                    monthlyLimitReached
+                      ? 'font-semibold tabular-nums text-warning'
+                      : 'font-semibold tabular-nums text-foreground/90'
+                  }
+                >
+                  {freeUsage.monthlyUsed}/{FREE_MONTHLY_LINKS_LIMIT} usados este mes
+                </span>
+              </p>
+            )}
             {activeLimitReached && (
               <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-3 text-base leading-relaxed text-warning">
                 Alcanzaste el máximo de {activeLimit} enlaces activos. Para publicar otro, esperá la
                 respuesta del cliente, eliminá un enlace o dejá que venza alguno.
+              </p>
+            )}
+            {monthlyLimitReached && !activeLimitReached && (
+              <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-3 text-base leading-relaxed text-warning">
+                Alcanzaste los {FREE_MONTHLY_LINKS_LIMIT} enlaces del plan FREE de este mes. El
+                cupo se renueva el 1° del mes siguiente; con PRO publicás sin este tope.
               </p>
             )}
             {blocker && (

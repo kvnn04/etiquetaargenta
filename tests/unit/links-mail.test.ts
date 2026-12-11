@@ -17,7 +17,7 @@ import {
 const T0 = Date.UTC(2026, 10, 23, 15, 0, 0);
 
 describe('APROBACIÓN — email al taller', () => {
-  it('asunto, producto/versión, fecha e idempotencia', () => {
+  it('asunto, producto, fecha e idempotencia', () => {
     const mail = mailApprovalCliente({
       to: 'taller@example.com',
       linkId: '3a8f9b',
@@ -34,7 +34,8 @@ describe('APROBACIÓN — email al taller', () => {
     expect(mail.idempotencyKey).toBe('link-approval:3a8f9b');
     expect(mail.html).toContain('Mate para papá');
     expect(mail.html).toContain('Mate camionero');
-    expect(mail.html).toContain('Opción A: Iniciales');
+    expect(mail.html).not.toContain('Opción aprobada');
+    expect(mail.html).not.toContain('Opción A: Iniciales');
     expect(mail.html).toContain('aprobado');
     expect(mail.html).not.toContain('WhatsApp con el que le compartiste');
   });
@@ -156,7 +157,7 @@ describe('COMENTARIO — email al taller', () => {
     expect(mail.html).not.toContain('WhatsApp con el que le compartiste');
   });
 
-  it('aprobada: nombra la opción; rechazada: lo dice sin pedir motivo', () => {
+  it('aprobada: no repite la opción; rechazada: lo dice sin pedir motivo', () => {
     const approved = mailObservationCliente({
       to: 'taller@example.com',
       linkId: '3a8f9b',
@@ -169,7 +170,7 @@ describe('COMENTARIO — email al taller', () => {
       observationChannel: 'whatsapp',
     });
     expect(approved.html).toContain('aprobada');
-    expect(approved.html).toContain('Opción B: Escudo');
+    expect(approved.html).not.toContain('Opción B: Escudo');
 
     const rejected = mailObservationCliente({
       to: 'taller@example.com',

@@ -32,9 +32,9 @@ describe(`Matriz R2 (${SPEC_SOURCE})`, () => {
     }
   });
 
-  it('las 5 capacidades PRO están bloqueadas en FREE (con candado decorativo)', () => {
+  it('las 4 capacidades PRO están bloqueadas en FREE (con candado decorativo)', () => {
     const proCaps = ALL.filter((cap) => !(FREE_CAPABILITIES as readonly string[]).includes(cap));
-    expect(proCaps).toHaveLength(5);
+    expect(proCaps).toHaveLength(4);
     for (const cap of proCaps) {
       expect(gate(cap, 'free')).toBe(false);
       expect(isLockedFor(cap, 'free')).toBe(true);

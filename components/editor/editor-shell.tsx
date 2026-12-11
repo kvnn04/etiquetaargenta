@@ -813,7 +813,6 @@ export default function EditorShell({
         logoThumbUrl={profile.logoThumbUrl}
         graceDaysLeft={profile.plan === 'pro_grace' ? graceDaysLeft(profile.graceExpiresAt) : null}
         priceText={priceText}
-        demoUsed={designAsset != null}
         onUnlockRequest={() => setPaywallOpen(true)}
         contextSlot={renderTitleField('header')}
         wide
@@ -1380,6 +1379,7 @@ export default function EditorShell({
         projectTitle={projectTitle}
         designAsset={designAsset}
         workshopSlug={profile.workshopSlug}
+        plan={profile.plan}
         onPaywallRequest={() => setPaywallOpen(true)}
         onPublishConfirm={(check, ctas) => askOverflowConfirm(check, ctas)}
       />

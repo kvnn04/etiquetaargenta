@@ -26,12 +26,12 @@ export type FreeCapability =
   | 'editor.design' // escala / rotación / espejo del grabado
   | 'design.slot' // cargar/reemplazar el diseño en el slot 1/1
   | 'project.save' // guardar proyecto (projects.state)
-  | 'ficha.view'; // ver la grilla del modal de Ficha
+  | 'ficha.view' // ver la grilla del modal de Ficha
+  | 'links.generate'; // FREE con topes server-side: 2 activos / 10 por mes
 
 /** Capacidades PRO (columna PRO de la matriz R2; en FREE muestran 🔒). */
 export type ProOnlyCapability =
   | 'export.hd' // Foto HD / Ficha PNG / PDF (ticket server-side)
-  | 'links.generate' // generar/regenerar enlaces comerciales
   | 'render.no-watermark' // renders sin marca de agua
   | 'brand.output.white-label' // logo del taller en outputs vendibles
   | 'product.pro.catalog'; // productos del catálogo con pro:true
@@ -62,11 +62,11 @@ export const FREE_CAPABILITIES: readonly FreeCapability[] = [
   'design.slot',
   'project.save',
   'ficha.view',
+  'links.generate',
 ];
 
 export const PRO_ONLY_CAPABILITIES: readonly ProOnlyCapability[] = [
   'export.hd',
-  'links.generate',
   'render.no-watermark',
   'brand.output.white-label',
   'product.pro.catalog',
@@ -81,7 +81,7 @@ const PRO_ONLY_SET: ReadonlySet<string> = new Set(PRO_ONLY_CAPABILITIES);
  * - `pro`          → todo (matriz completa).
  * - `pro_grace`    → conserva el acceso PRO durante los 5 días de gracia
  *                    (R7: el downgrade llega al vencer la ventana, con banner).
- * - `free`         → solo edición (columna FREE ✔).
+ * - `free`         → edición + enlaces con topes (columna FREE ✔).
  * - `null` (visitante) → nada: redirect al Auth Overlay (QA §7.1).
  */
 export function gate(capability: Capability, plan: PlanOrNull): boolean {

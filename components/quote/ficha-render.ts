@@ -1742,7 +1742,7 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
         s.matebox!.superficieEtiqueta,
         `${s.matebox!.modoEtiqueta} · ${s.matebox!.intensidadEtiqueta}`,
       ]
-    : isBoard || isBox || isThermo
+    : isBoard || isBox || isThermo || isTorpedo
       ? []
       : [fmtMm(s.extDiameterMm), fmtMm(s.intDiameterMm), fmtMm(s.bandaMm)];
   const prodCH =
@@ -2008,8 +2008,8 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   const py = cursor + 14;
   cursor = py + prodCH;
   let cx = PAD;
-  /* Caja, tabla y termos: la ficha muestra solo el Modelo; las medidas
-   * técnicas quedan fuera y los huecos de la grilla se conservan. */
+  /* Caja, tabla, termos y Torpedo: la ficha muestra solo el Modelo; las
+   * medidas técnicas quedan fuera y los huecos de la grilla se conservan. */
   const prodCards: Array<[string, string | null]> = isMateBox
     ? [
         ['Modelo', s.modeloEtiqueta],
@@ -2017,7 +2017,7 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
         ['Superficie Frontal', prodValues[1] ?? null],
         ['Modo', prodValues[2] ?? null],
       ]
-    : isBoard || isBox || isThermo
+    : isBoard || isBox || isThermo || isTorpedo
       ? [['Modelo', s.modeloEtiqueta]]
       : [
           ['Modelo', s.modeloEtiqueta],

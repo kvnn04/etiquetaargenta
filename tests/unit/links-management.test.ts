@@ -108,7 +108,7 @@ describe('linkManagementState (prioridad R5/R14.10)', () => {
   });
 });
 
-describe('linkManagementActive (tope PRO de 15)', () => {
+describe('linkManagementActive (activos del plan)', () => {
   it('vigente y por vencer sin decisión cuentan; con decisión o vencido no', () => {
     expect(linkManagementActive(row(), NOW)).toBe(true);
     expect(

@@ -78,7 +78,6 @@ export function mailApprovalCliente(input: LinkApprovalMailInput): MailContent {
   const linkPath = linkPathLabel(input.linkUrl, input.linkId);
   const title = input.linkTitle ? escapeHtml(input.linkTitle) : null;
   const product = escapeHtml(input.productLabel);
-  const variant = input.variantLabel ? escapeHtml(input.variantLabel) : null;
   const approvedAt = formatDateTimeAR(input.approvedAtMs);
 
   return {
@@ -90,7 +89,6 @@ export function mailApprovalCliente(input: LinkApprovalMailInput): MailContent {
       <p><strong>${workshop}</strong> · <a href="${linkUrl}">${escapeHtml(linkPath)}</a></p>
       ${title ? `<p><strong>Propuesta:</strong> ${title}</p>` : ''}
       <p><strong>Producto:</strong> ${product}</p>
-      ${variant ? `<p><strong>Opción aprobada:</strong> ${variant}</p>` : ''}
       <p><strong>Fecha:</strong> ${approvedAt || '—'}</p>
       <p>La aprobación quedó registrada y el proyecto figura como <strong>aprobado</strong>.</p>
       <p><a href="${linkUrl}">Abrir la propuesta</a></p>
@@ -173,13 +171,12 @@ export function mailObservationCliente(input: LinkObservationMailInput): MailCon
   const linkPath = linkPathLabel(input.linkUrl, input.linkId);
   const observation = escapeHtmlMultiline(input.observation);
   const observedAt = formatDateTimeAR(input.observedAtMs);
-  const variant = input.variantLabel ? escapeHtml(input.variantLabel) : null;
   const title = input.linkTitle ? escapeHtml(input.linkTitle) : null;
   const product = input.productLabel ? escapeHtml(input.productLabel) : null;
 
   const decisionLine =
     input.decision === 'approved'
-      ? `La propuesta está <strong>aprobada</strong>${variant ? ` (${variant})` : ''}.`
+      ? 'La propuesta está <strong>aprobada</strong>.'
       : input.decision === 'rejected'
         ? 'La propuesta está <strong>rechazada</strong>.'
         : 'La propuesta todavía no tiene una decisión registrada.';

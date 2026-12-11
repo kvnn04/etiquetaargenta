@@ -14,7 +14,6 @@ export default function TopBar({
   logoThumbUrl,
   graceDaysLeft,
   priceText,
-  demoUsed,
   onUnlockRequest,
   contextSlot,
   wide,
@@ -24,7 +23,6 @@ export default function TopBar({
   logoThumbUrl?: string | null;
   graceDaysLeft: number | null;
   priceText: string | null;
-  demoUsed: boolean;
   onUnlockRequest: () => void;
   contextSlot?: ReactNode;
   wide?: boolean;
@@ -36,7 +34,6 @@ export default function TopBar({
       logoThumbUrl={logoThumbUrl}
       graceDaysLeft={graceDaysLeft}
       priceText={priceText}
-      demoUsed={demoUsed}
       onUnlockRequest={onUnlockRequest}
       contextSlot={contextSlot}
       wide={wide}

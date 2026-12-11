@@ -40,7 +40,6 @@ export interface AppHeaderProps {
   /** Si se omite, el header no muestra controles de plan (ej. páginas sin billing). */
   plan?: Plan | null;
   priceText?: string | null;
-  demoUsed?: boolean;
   graceDaysLeft?: number | null;
   onUnlockRequest?: () => void;
   /** Contenido contextual junto a la marca (ej. título del proyecto en /editor). */
@@ -54,7 +53,6 @@ export default function AppHeader({
   logoThumbUrl,
   plan = null,
   priceText,
-  demoUsed = false,
   graceDaysLeft,
   onUnlockRequest,
   contextSlot,
@@ -165,12 +163,6 @@ export default function AppHeader({
           </nav>
 
           <div className="ml-auto flex items-center gap-2 md:ml-0">
-            {plan === 'free' && (
-              <span className="hidden rounded-full border border-accent/25 bg-accent/[.08] px-2.5 py-1 text-sm font-semibold text-accent sm:inline">
-                Demo · {demoUsed ? '1 diseño usado' : '1 diseño gratis'}
-              </span>
-            )}
-
             {plan === 'free' && onUnlockRequest && (
               <button
                 type="button"

@@ -21,6 +21,9 @@ import { gate, type PlanOrNull } from '@/lib/permissions';
 /** Nombre de plataforma cuando el taller no definió nada (R3). */
 export const MOCAP_FALLBACK_TITLE = 'MOCAP 3D · MATE PERSONALIZADO';
 
+/** Marca de agua del plan FREE (decisión dic-2026): única fuente del texto. */
+export const WATERMARK_TEXT = 'YunqueDeIdeas';
+
 /** Datos del taller tal como salen de public.users (vías legibles para el resolver). */
 export interface BrandingProfile {
   /** Nombre de cuenta derivado (R1, siempre presente en la fila). */

@@ -31,7 +31,7 @@ import { Camera, FileDown, FileImage, Link2, Lock, RefreshCw, X, AlertTriangle }
 import { Button } from '@/components/ui/button';
 import { canonicalSiteOrigin } from '@/lib/http/origin';
 import { gate, type Plan } from '@/lib/permissions';
-import { resolveBranding } from '@/lib/branding';
+import { resolveBranding, WATERMARK_TEXT } from '@/lib/branding';
 import { useEditorStore } from '@/lib/store/editor';
 import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, isTorpedoProduct, resolveProduct } from '@/lib/catalog';
 import { torpedoDimensions } from '@/lib/torpedo-geometry';
@@ -565,7 +565,7 @@ export default function QuoteModal({
           {/* ── R1/R2: vista HD del render (sin guías, sin watermark) + R5 ──── */}
           <div className="grid gap-5 lg:grid-cols-[minmax(0,430px)_1fr]">
             <div>
-              <div className="overflow-hidden rounded-2xl border border-line bg-surface-soft">
+              <div className="relative overflow-hidden rounded-2xl border border-line bg-surface-soft">
                 {renderUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={renderUrl} alt="Vista HD del mate para la ficha" className="block w-full" />
@@ -574,9 +574,24 @@ export default function QuoteModal({
                     <Camera className="h-6 w-6 animate-pulse text-accent/70" />
                   </div>
                 )}
+                {/* FREE: la vista de la ficha lleva la marca de agua de la marca
+                    (el export HD sigue bloqueado server-side con 402). PRO ve
+                    el render limpio, como siempre. */}
+                {plan === 'free' && renderUrl && (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden"
+                  >
+                    <span className="-rotate-[24deg] whitespace-nowrap text-2xl font-extrabold tracking-tight text-white/35 drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]">
+                      {WATERMARK_TEXT}
+                    </span>
+                  </div>
+                )}
               </div>
               <p className="mt-2 text-center text-[11px] text-muted-soft">
-                Vista del render en alta calidad, sin guías ni marca de agua.
+                {plan === 'free'
+                  ? 'Vista del render con la marca de agua del plan FREE.'
+                  : 'Vista del render en alta calidad, sin guías ni marca de agua.'}
               </p>
             </div>
 
@@ -628,7 +643,7 @@ export default function QuoteModal({
                       value={`${snapshot.matebox.modoEtiqueta} · ${snapshot.matebox.intensidadEtiqueta}`}
                     />
                   </>
-                ) : snapshot.family === 'mate' ? (
+                ) : snapshot.family === 'mate' && snapshot.productId !== 'torpedo' ? (
                   <>
                     <FichaCard
                       title="Diámetro Exterior"

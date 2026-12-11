@@ -56,7 +56,7 @@ export default async function PublicLinkPage({
 
   const page = await loadPublicLinkPage(loaded.row, linkId, workshopSlug);
   if (page.status === 'expired') {
-    return <ExpiredNotice view={page.view} />; // R5: contenido jamás vencido
+    return <ExpiredNotice view={page.view} logoAllowed={page.ownerPlan !== 'free'} />; // R5: contenido jamás vencido
   }
 
   return (
@@ -65,6 +65,7 @@ export default async function PublicLinkPage({
       expiresAt={page.expiresAt}
       initialResponse={page.initialResponse}
       legacyApproval={page.legacyApproval}
+      ownerPlan={page.ownerPlan}
     />
   );
 }

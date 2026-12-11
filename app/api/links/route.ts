@@ -41,8 +41,12 @@ import { workshopSlugOrFallback } from '@/lib/links/path';
 import { defaultLinkTitle, normalizeLinkTitle } from '@/lib/links/title';
 import { normalizeProjectTitle } from '@/lib/projects/title';
 import { canonicalLinkUrl, LINK_TTL_MS, whatsappShareHref, whatsappShareText } from '@/lib/links/states';
-import { ACTIVE_LINKS_LIMIT } from '@/lib/links/retention';
 import { countActiveLinks } from '@/lib/links/active-server';
+import {
+  consumeFreeLinkQuota,
+  readFreeLinkUsage,
+  releaseFreeLinkQuota,
+} from '@/lib/links/free-quota';
 import { canonicalSiteOrigin } from '@/lib/http/origin';
 import { toPublicLinkResponse, type LinkResponseRow } from '@/lib/links/responses';
 
@@ -56,9 +60,8 @@ import { toPublicLinkResponse, type LinkResponseRow } from '@/lib/links/response
  * Flujo del POST (publicar):
  *   1. Sesión por cookies (getUser) ⇒ 401.
  *   2. Plan desde `users` con SERVICE-ROLE (el claim del JWT es cache NO
- *      autoritativa). FREE ⇒ 402 'PAYWALL_REQUIRED' con capability
- *      links.generate — la UI abre el Paywall (patrón pos 8/9: nadie decide
- *      en el cliente).
+ *      autoritativa). FREE PUBLICA con topes server-side: 2 activos (409) y
+ *      10 por mes calendario (402 ⇒ Paywall). PRO/pro_grace: 15 activos.
  *   3. Valida el draft (1 sola variante: A/B/C desactivadas por decisión del
  *      titular; label ≤40) y el ownership del proyecto (fail-closed: la fila
  *      tiene que ser SUYA). Los links legacy con A/B/C siguen vigentes.
@@ -72,11 +75,12 @@ import { toPublicLinkResponse, type LinkResponseRow } from '@/lib/links/response
  *          (cada versión congelá SU branding, R1);
  *        · ORIGINAL del grabado: designs/{userId}/{projectId}.ext (bucket
  *          PRIVADO — decisión 10A: regenerar en sesiones futuras).
- *   7. INSERT con service-role (R1: las versiones son INMUTABLES — jamás un
- *      UPDATE de payload; created_by_pro siempre true porque el 402 filtra).
- *   8. QA registro en consola + 200 {linkId, url, expiresAt, version, …}.
+ *   7. Reserva atómica del cupo FREE (RPC 0019; refund si el INSERT falla) e
+ *      INSERT con service-role (R1: versiones INMUTABLES — jamás UPDATE de
+ *      payload; `created_by_pro` refleja el plan real de la publicación).
+ *   8. QA registro en consola + 200 {linkId, url, expiresAt, version, uso…}.
  * GET ?projectId=… — versiones del proyecto (solo dueño) con agregados de
- *   aprobaciones (R6) para los badges del panel del editor.
+ *   aprobaciones (R6) para los badges del panel del editor + uso del plan.
  * ============================================================================ */
 
 export const runtime = 'nodejs';
@@ -227,12 +231,8 @@ export async function POST(request: NextRequest) {
 
   const resolved = await planOf(user.id);
   const plan: ExportsPlan = resolved ?? 'free'; // fail-closed: sin fila ⇒ free
-  if (plan === 'free') {
-    return NextResponse.json(
-      { error: 'PAYWALL_REQUIRED', capability: 'links.generate' },
-      { status: 402 },
-    );
-  }
+  /* FREE publica con topes (2 activos / 10 por mes, migración 0019); PRO y
+   * pro_grace conservan sus reglas de siempre (15 activos, sin cupo mensual). */
 
   const body = (await request.json().catch(() => null)) as PublishBody | null;
   if (!body || typeof body.projectId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.projectId)) {
@@ -321,22 +321,47 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'PROJECT_ARCHIVED' }, { status: 409 });
   }
 
-  /* ── Tope PRO: 15 links activos por link (vigentes que esperan respuesta).
+  /* ── Tope de links activos según el plan VIGENTE (FREE 2 · PRO 15).
    * El conteo es server-side y fail-closed: si no se puede leer, no se
    * publica (jamás regalar cupos por un error de DB). ───────────────────── */
-  const active = await countActiveLinks(service, user.id);
+  const active = await countActiveLinks(service, user.id, plan);
   if (!active) {
     return NextResponse.json({ error: 'LINKS_UNAVAILABLE' }, { status: 503 });
   }
-  if (active.count >= ACTIVE_LINKS_LIMIT) {
+  if (active.count >= active.limit) {
     return NextResponse.json(
       {
         error: 'ACTIVE_LINKS_LIMIT',
-        limit: ACTIVE_LINKS_LIMIT,
+        limit: active.limit,
         activeCount: active.count,
       },
       { status: 409 },
     );
+  }
+
+  /* ── Cupo mensual FREE (10 por mes calendario, contador persistente en
+   * `users`). Se consulta ANTES de subir assets para no dejar huérfanos por
+   * un límite ya alcanzado; el consumo atómico real ocurre junto al INSERT. */
+  let freeUsage: { monthKey: string; monthlyUsed: number; monthlyLimit: number } | null = null;
+  if (plan === 'free') {
+    const usage = await readFreeLinkUsage(service, user.id);
+    if (!usage) {
+      return NextResponse.json({ error: 'LINKS_UNAVAILABLE' }, { status: 503 });
+    }
+    if (usage.monthlyUsed >= usage.monthlyLimit) {
+      return NextResponse.json(
+        {
+          error: 'PAYWALL_REQUIRED',
+          code: 'FREE_MONTHLY_LINKS_LIMIT',
+          capability: 'links.generate',
+          monthKey: usage.monthKey,
+          monthlyUsed: usage.monthlyUsed,
+          monthlyLimit: usage.monthlyLimit,
+        },
+        { status: 402 },
+      );
+    }
+    freeUsage = usage;
   }
 
   /* ── Branding del taller → workshop (cada versión congela SU marca, R1) ── */
@@ -580,6 +605,34 @@ export async function POST(request: NextRequest) {
     assetUrl,
   });
 
+  /* ── Reserva ATÓMICA del cupo FREE (migración 0019): mes nuevo ⇒ 1,
+   * mismo mes <10 ⇒ incrementa, en 10 ⇒ bloquea con 402 (Paywall).
+   * Si el INSERT posterior falla, se devuelve el cupo reservado. ─────────── */
+  if (plan === 'free' && freeUsage) {
+    const quota = await consumeFreeLinkQuota(service, user.id, freeUsage.monthKey);
+    if (!quota) {
+      return NextResponse.json({ error: 'LINKS_UNAVAILABLE' }, { status: 503 });
+    }
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          error: 'PAYWALL_REQUIRED',
+          code: 'FREE_MONTHLY_LINKS_LIMIT',
+          capability: 'links.generate',
+          monthKey: quota.monthKey,
+          monthlyUsed: quota.used,
+          monthlyLimit: freeUsage.monthlyLimit,
+        },
+        { status: 402 },
+      );
+    }
+    freeUsage = {
+      monthKey: quota.monthKey,
+      monthlyUsed: quota.used,
+      monthlyLimit: freeUsage.monthlyLimit,
+    };
+  }
+
   const insert = await service
     .from('links')
     .insert({
@@ -590,12 +643,15 @@ export async function POST(request: NextRequest) {
       title: linkTitle,
       payload,
       expires_at: payload.expiresAt,
-      created_by_pro: true, // este route solo lo alcanza pro/pro_grace (402 arriba)
+      created_by_pro: plan !== 'free', // FREE también publica: la marca refleja el plan real
     })
     .select('link_id, version, expires_at')
     .single();
   if (insert.error || !insert.data) {
     console.error('[links publish insert]:', insert.error?.message);
+    if (plan === 'free' && freeUsage) {
+      await releaseFreeLinkQuota(service, user.id, freeUsage.monthKey);
+    }
     return NextResponse.json({ error: 'LINK_UNAVAILABLE' }, { status: 503 });
   }
 
@@ -618,8 +674,10 @@ export async function POST(request: NextRequest) {
     workshopSlug,
     message: whatsappShareText(url, linkTitle),
     whatsappHref: whatsappShareHref(url, linkTitle),
+    plan,
     activeCount: active.count + 1,
-    activeLimit: ACTIVE_LINKS_LIMIT,
+    activeLimit: active.limit,
+    freeUsage,
   });
 }
 
@@ -655,8 +713,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'PROJECT_NOT_FOUND' }, { status: 404 });
   }
 
-  /* Tope PRO: el modal muestra X/15 y bloquea antes de intentar publicar. */
-  const active = await countActiveLinks(service, user.id);
+  /* Plan VIGENTE por request (Realtime refresca la UI al cambiar de plan):
+   * topes FREE 2/10 y PRO 15; el modal muestra el contador correcto. */
+  const resolvedPlan = await planOf(user.id);
+  const plan: ExportsPlan = resolvedPlan ?? 'free';
+
+  const active = await countActiveLinks(service, user.id, plan);
+  const freeUsage = plan === 'free' ? await readFreeLinkUsage(service, user.id) : null;
 
   const rows = await service
     .from('links')
@@ -717,8 +780,10 @@ export async function GET(request: NextRequest) {
   const fallbackTitle = normalizeProjectTitle(owned.data.title) ?? 'Proyecto';
   return NextResponse.json({
     ok: true as const,
+    plan,
     activeCount: active?.count ?? null,
-    activeLimit: ACTIVE_LINKS_LIMIT,
+    activeLimit: active?.limit ?? (plan === 'free' ? 2 : 15),
+    freeUsage,
     versions: (rows.data ?? []).map((r) => {
       const response = toPublicLinkResponse(responseByLink.get(r.link_id));
       return {

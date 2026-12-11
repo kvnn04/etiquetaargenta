@@ -15,15 +15,85 @@
  *     original, pero quedan título, links, respuestas y ficha histórica.
  *   · Tope PRO: 15 links activos a la vez. Activo = link vigente que todavía
  *     espera respuesta del cliente (una observación sin decisión sigue activa).
+ *   · Tope FREE: 2 links activos a la vez + 10 links generados por mes
+ *     calendario (America/Argentina/Buenos_Aires). El contador mensual vive en
+ *     `users` y solo incrementa con publicaciones hechas en plan FREE.
  *
  * Módulo PURO: la UI y el server comparten exactamente las mismas cuentas.
  * ============================================================================ */
+
+import type { PlanOrNull } from '@/lib/permissions';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
 /** Tope de links activos por usuario PRO (por link, no por proyecto). */
 export const ACTIVE_LINKS_LIMIT = 15;
+/** Tope de links activos del plan FREE (decisión del titular, dic-2026). */
+export const FREE_ACTIVE_LINKS_LIMIT = 2;
+/** Cupo mensual de links generados con plan FREE. */
+export const FREE_MONTHLY_LINKS_LIMIT = 10;
+
+/**
+ * Tope de links activos según el plan VIGENTE. `pro_grace` conserva el tope
+ * PRO (R7 de spec_auth: la ventana de gracia mantiene el acceso).
+ */
+export function activeLinksLimitFor(plan: PlanOrNull): number {
+  return plan === 'free' ? FREE_ACTIVE_LINKS_LIMIT : ACTIVE_LINKS_LIMIT;
+}
+
+/**
+ * Clave `YYYY-MM` del mes calendario en America/Argentina/Buenos_Aires.
+ * Argentina no tiene horario de verano (UTC-3 todo el año), pero se usa la
+ * zona IANA para que el corte de mes sea el mismo que ve el taller.
+ */
+export function monthKeyArgentina(date: Date = new Date()): string {
+  const safe = Number.isNaN(date.getTime()) ? new Date() : date;
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      year: 'numeric',
+      month: '2-digit',
+    }).formatToParts(safe);
+    const year = parts.find((part) => part.type === 'year')?.value;
+    const month = parts.find((part) => part.type === 'month')?.value;
+    if (year && month) return `${year}-${month}`;
+  } catch {
+    // Intl caído: se usa el offset fijo argentino (UTC-3).
+  }
+  return new Date(safe.getTime() - 3 * HOUR_MS).toISOString().slice(0, 7);
+}
+
+/** Uso mensual FREE de una fila de `users` (contador persistente). */
+export interface FreeLinkUsage {
+  monthKey: string;
+  monthlyUsed: number;
+  monthlyLimit: number;
+}
+
+/**
+ * Normaliza el contador de la cuenta. El cupo SOLO cuenta links creados con
+ * plan FREE: si la clave guardada es de otro mes, el mes arranca en 0.
+ */
+export function freeLinkUsageFromRow(
+  row: {
+    free_links_month_key?: string | null;
+    free_links_month_count?: number | string | null;
+  },
+  now: Date = new Date(),
+): FreeLinkUsage {
+  const monthKey = monthKeyArgentina(now);
+  const raw =
+    typeof row.free_links_month_count === 'number'
+      ? row.free_links_month_count
+      : Number(row.free_links_month_count ?? 0);
+  const count = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+  return {
+    monthKey,
+    monthlyUsed: row.free_links_month_key === monthKey ? count : 0,
+    monthlyLimit: FREE_MONTHLY_LINKS_LIMIT,
+  };
+}
 
 /** Respaldo editable de un link aprobado: 15 días desde la aprobación. */
 export const BACKUP_APPROVED_DAYS = 15;
@@ -67,8 +137,9 @@ export function linkOutcome(input: LinkRetentionInput): LinkOutcome {
 }
 
 /**
- * ¿El link cuenta para el tope de 15? Solo los pendientes y todavía vigentes:
- * una observación sola NO lo saca de la cuenta; aprobar o rechazar sí.
+ * ¿El link cuenta para el tope de activos? Solo los pendientes y todavía
+ * vigentes: una observación sola NO lo saca de la cuenta; aprobar o rechazar
+ * sí.
  */
 export function linkIsActive(input: LinkRetentionInput, nowMs: number): boolean {
   return linkOutcome(input) === 'pendiente' && input.expiresAtMs > nowMs;

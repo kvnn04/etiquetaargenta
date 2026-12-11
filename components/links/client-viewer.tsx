@@ -26,6 +26,7 @@ import type { ReactNode } from 'react';
 import { Check, Info, Loader2, MessageCircle, MessageSquare, Repeat } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { PublicLinkView, PublicVariantView } from '@/lib/links/view-shape';
+import type { PlanOrNull } from '@/lib/permissions';
 import { isLinkVariantId, type LinkVariantId } from '@/lib/links/payload';
 import { LINK_WARN_HOURS } from '@/lib/links/states';
 import {
@@ -226,13 +227,18 @@ export default function ClientViewer({
   expiresAt,
   initialResponse,
   legacyApproval,
+  ownerPlan,
 }: {
   view: PublicLinkView;
   /** Vigencia pública (48 h desde el publish); ISO tomado de `links`. */
   expiresAt: string;
   initialResponse: PublicLinkResponse | null;
   legacyApproval: { variantId: string; approvedAt: string } | null;
+  /** Plan VIGENTE del taller dueño (server, por request): FREE ⇒ watermark y
+   *  branding neutral (sin logo subido; nombre e iniciales se conservan). */
+  ownerPlan: PlanOrNull;
 }) {
+  const freePlan = ownerPlan === 'free';
   /* Assets: URL ⇒ canvas rasterizado (null = la carga FALLÓ, no disponible). */
   const uniqueUrls = useMemo(
     () => Array.from(new Set(view.variants.map((v) => v.assetUrl).filter(Boolean))),
@@ -604,7 +610,7 @@ export default function ClientViewer({
     <main className="flex h-screen flex-col overflow-hidden bg-background">
       {/* ── Top bar glassmorphism (§4): logo + nombre + "Vista Previa Oficial" ── */}
       <header className="flex items-center gap-2.5 border-b border-line bg-[#232120]/85 px-4 py-2.5 backdrop-blur">
-        {view.workshop.logoUrl ? (
+        {!freePlan && view.workshop.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={view.workshop.logoUrl} alt="" className="size-9 rounded-lg object-cover" />
         ) : (
@@ -644,6 +650,7 @@ export default function ClientViewer({
           imperialBodyCanvas={imperialAssets.body}
           imperialBandCanvas={imperialAssets.band}
           torpedoBodyCanvas={torpedoBodyCanvas}
+          watermark={freePlan}
         />
         {!canvasOf(activeVariant) && (
           <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-line bg-surface/90 p-2 backdrop-blur">

@@ -15,6 +15,8 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { buildPublicView, type PublicLinkView } from '@/lib/links/view-shape';
 import { toPublicLinkResponse, type PublicLinkResponse } from '@/lib/links/responses';
 import { loadWorkshopSlug } from '@/lib/links/server';
+import { planOf } from '@/lib/exports/ticket-server';
+import type { PlanOrNull } from '@/lib/permissions';
 
 export interface PublicLinkRow {
   payload: unknown;
@@ -33,7 +35,13 @@ export interface LegacyApproval {
 }
 
 export type PublicLinkPageData =
-  | { status: 'expired'; view: PublicLinkView; workshopSlug: string }
+  | {
+      status: 'expired';
+      view: PublicLinkView;
+      workshopSlug: string;
+      /** Plan VIGENTE del taller dueño: FREE ⇒ branding neutral (sin logo). */
+      ownerPlan: PlanOrNull;
+    }
   | {
       status: 'ready';
       view: PublicLinkView;
@@ -41,6 +49,8 @@ export type PublicLinkPageData =
       initialResponse: PublicLinkResponse | null;
       legacyApproval: LegacyApproval | null;
       workshopSlug: string;
+      /** Plan VIGENTE del taller dueño: FREE ⇒ watermark y sin logo. */
+      ownerPlan: PlanOrNull;
     };
 
 /** Lee la fila por linkId (sin decisiones/respuestas). */
@@ -73,9 +83,13 @@ export async function loadPublicLinkPage(
   const view = buildPublicView(row.payload);
   if (!view.linkId) view.linkId = linkId; // jsonb dañado sin id: el PATH es la verdad
 
+  /* Plan autoritativo por request (service-role): upgrade/downgrade cambia
+   * watermark y logo SIN republicar el enlace. Fila ausente ⇒ null ⇒ free. */
+  const ownerPlan = await planOf(row.user_id);
+
   const expiresMs = Date.parse(row.expires_at);
   if (Number.isNaN(expiresMs) || Date.now() >= expiresMs) {
-    return { status: 'expired', view, workshopSlug };
+    return { status: 'expired', view, workshopSlug, ownerPlan };
   }
 
   const service = createSupabaseServiceClient();
@@ -121,6 +135,7 @@ export async function loadPublicLinkPage(
     initialResponse,
     legacyApproval,
     workshopSlug,
+    ownerPlan,
   };
 }
 

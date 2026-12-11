@@ -103,7 +103,7 @@ No debe existir en producción.
 
 | Plan | Qué muestra |
 | --- | --- |
-| Free | “Plan demo”; chip “Demo · 1 diseño usado / 1 diseño gratis” (oculto en `<sm`); CTA “Pasar a PRO · precio” si recibe `onUnlockRequest` |
+| Free | “Plan demo”; CTA “Pasar a PRO · precio” si recibe `onUnlockRequest` |
 | PRO | Sin chip ni CTA; menú con “Suscripción” |
 | Gracia | Link ámbar “Actualizá tu pago · N días” a `/perfil#suscripcion` (oculto en `<sm`) |
 | Pago pendiente | Etiqueta “Pago pendiente” en el menú |
@@ -122,7 +122,6 @@ No muestra email ni opciones de seguridad.
 ### 2.4 Hallazgos
 
 - `/perfil` y `/enlaces` renderizan el header sin `priceText` ni `onUnlockRequest`: un usuario free no ve CTA PRO en esas pantallas.
-- `demoUsed` por defecto es `false`: en Perfil y Mis enlaces el chip free siempre dice “1 diseño gratis”, aunque ya se haya usado.
 - El menú `role="menu"` no implementa navegación con flechas ni `aria-controls`; el foco no se mueve al abrir.
 - No hay skip link.
 - El CTA del header repite hexadecimales del gradiente en lugar de usar tokens.
@@ -370,7 +369,7 @@ En Perfil y Editor escucha `UPDATE` de `public.users` y hace `router.refresh()`.
 2. Paywall puede cortarse en mobile por falta de scroll interno.
 3. DangerConfirm conserva el estado al cerrar y puede saltar la primera confirmación.
 4. “Cierre programado” promete reactivación desde la tarjeta, pero no hay CTA y el checkout bloquea suscripciones vivas.
-5. El usuario free no tiene CTA PRO en Perfil ni en Mis enlaces, y el chip “1 diseño gratis” puede ser incorrecto en ambas.
+5. El usuario free no tiene CTA PRO en Perfil ni en Mis enlaces.
 6. El error de OAuth no se muestra.
 7. El error de contraseña corta no se muestra.
 8. No hay sección “Cuenta y seguridad” para email, contraseña o reenvío de verificación.

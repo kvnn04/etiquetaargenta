@@ -181,7 +181,7 @@ deja de desenfocarse por mipmap en ángulos rasantes). Canvas de trabajo intacto
 
 La posición 8 enciende la **protección honesta** del bloque SaaS (segunda pasada por la spec
 de auth; fuente única `spec_autenticacion_y_modelo_freemium.md` §3-R4 + QA-3): **watermark
-"MODO DEMO · Suscribite para descargar en HD" COCIDA AL RENDER** — banda diagonal
+"YunqueDeIdeas" COCIDA AL RENDER** — banda diagonal
 semitransparente centrada pintada en el propio canvas WebGL con una segunda pasada
 ortográfica (autoClear off + clearDepth tras el pase principal, prioridad 1 en el loop) —
 solo plan `free`: `pro`/`pro_grace` ven el render limpio (`gate('render.no-watermark')`,

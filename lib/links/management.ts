@@ -85,9 +85,10 @@ export function linkManagementState(
 }
 
 /**
- * ¿El link cuenta para el tope PRO de 15 activos? Activo = vigente (o por
- * vencer) y todavía sin decisión del cliente. Una observación sola NO lo
- * libera; aprobar o rechazar sí. Misma regla que `lib/links/retention.ts`.
+ * ¿El link cuenta para el tope de activos del plan (FREE 2 · PRO 15)?
+ * Activo = vigente (o por vencer) y todavía sin decisión del cliente. Una
+ * observación sola NO lo libera; aprobar o rechazar sí. Misma regla que
+ * `lib/links/retention.ts`.
  */
 export function linkManagementActive(
   row: Pick<LinkManagementRow, 'expiresAt' | 'decision' | 'approvalsCount'>,

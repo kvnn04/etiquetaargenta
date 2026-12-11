@@ -8,8 +8,10 @@
  * compositor canónico del grabado y RPM→rad) — pero PARAMETERIZADA por el
  * payload congelado (view-shape) en vez del store del editor: el visitante
  * no tiene sesión, proyecto ni tools.
- *   · SIN guías técnicas, SIN medidas, SIN sliders, SIN marca de agua (§6:
- *     "jamás expone numeraciones… ni en UI ni en DOM");
+ *   · SIN guías técnicas, SIN medidas ni numeraciones (§6: "jamás expone
+ *     numeraciones… ni en UI ni en DOM");
+ *   · marca de agua `YunqueDeIdeas` COCIDA al render cuando el taller dueño
+ *     está en plan FREE (se resuelve por request: upgrade/downgrade inmediato);
  *   · giro tenue 0.5 RPM pausable POR EL DEDO: se frena en OrbitControls
  *     'start' y se reanuda en 'end' (el ritmo del giro y la órbita jamás se
  *     resetean — QA3 del swap A↔B);
@@ -51,6 +53,7 @@ import BoardProductView from '@/components/board/board-product';
 import MateBoxProductView from '@/components/matebox/matebox-product';
 import ImperialProductView from '@/components/imperial/imperial-product';
 import TorpedoProductView from '@/components/torpedo/torpedo-product';
+import WatermarkLayer from '@/components/studio/watermark-layer';
 import { BOX_CAMERA_OFFSET_MM, boxFramingMm } from '@/three/box-builder';
 import { BOARD_CAMERA_OFFSET_MM, boardFramingMm } from '@/three/board-builder';
 import { MATEBOX_CAMERA_OFFSET_MM, mateboxFramingMm } from '@/three/matebox-builder';
@@ -663,6 +666,8 @@ export interface ViewerSceneProps {
   imperialBandCanvas?: HTMLCanvasElement | null;
   /** Torpedo: fuente congelada del cuerpo de cuero. */
   torpedoBodyCanvas?: HTMLCanvasElement | null;
+  /** Plan FREE del taller dueño ⇒ sello YunqueDeIdeas cocido al render. */
+  watermark?: boolean;
 }
 
 export default function ViewerScene({
@@ -672,6 +677,7 @@ export default function ViewerScene({
   imperialBodyCanvas = null,
   imperialBandCanvas = null,
   torpedoBodyCanvas = null,
+  watermark = false,
 }: ViewerSceneProps) {
   const groupRef = useRef<THREE.Group | null>(null);
   /* Pausa/reanudación por gesto (§4: "pausable por el dedo"): se frena con el
@@ -959,6 +965,9 @@ export default function ViewerScene({
         targetY={framing.targetY}
         cameraOffset={cameraOffset}
       />
+      {/* FREE: sello YunqueDeIdeas sobre el render (mismo componente que el
+          editor). PRO/pro_grace: escena limpia. */}
+      {watermark && <WatermarkLayer />}
       <OrbitControls
         makeDefault
         enablePan

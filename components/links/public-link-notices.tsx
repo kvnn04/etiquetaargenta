@@ -11,14 +11,17 @@ import type { PublicLinkView } from '@/lib/links/view-shape';
 export function WorkshopMark({
   view,
   large,
+  logoAllowed = true,
 }: {
   view: PublicLinkView | null;
   large?: boolean;
+  /** Plan FREE del dueño ⇒ branding neutral: se oculta solo el logo subido. */
+  logoAllowed?: boolean;
 }) {
   const name = view?.workshop.name ?? 'MOCAP 3D · MATE PERSONALIZADO';
   return (
     <div className="flex items-center gap-2.5">
-      {view?.workshop.logoUrl ? (
+      {logoAllowed && view?.workshop.logoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={view.workshop.logoUrl}
@@ -50,7 +53,14 @@ function FriendlyShell({ children }: { children: ReactNode }) {
 }
 
 /** R5: vencido — marca del taller + CTA de contacto (si hay número vía wa.me). */
-export function ExpiredNotice({ view }: { view: PublicLinkView }) {
+export function ExpiredNotice({
+  view,
+  logoAllowed = true,
+}: {
+  view: PublicLinkView;
+  /** Plan FREE del dueño ⇒ sin logo subido (nombre e iniciales se mantienen). */
+  logoAllowed?: boolean;
+}) {
   const digits =
     view.workshop.whatsapp && view.workshop.whatsapp.length >= 6
       ? view.workshop.whatsapp
@@ -59,7 +69,7 @@ export function ExpiredNotice({ view }: { view: PublicLinkView }) {
   return (
     <FriendlyShell>
       <div className="flex flex-col items-center gap-3">
-        <WorkshopMark view={view} large />
+        <WorkshopMark view={view} large logoAllowed={logoAllowed} />
       </div>
       <h1 className="text-sm font-bold text-foreground">Esta propuesta finalizó su vigencia</h1>
       <p className="text-xs leading-relaxed text-muted">

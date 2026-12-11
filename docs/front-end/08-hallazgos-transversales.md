@@ -208,12 +208,6 @@ El callback redirige a `/auth?error=oauth`, pero `/auth` solo lee `?cuenta=`.
 
 **Consecuencia:** el usuario sabe que algo está mal, pero no qué.
 
-### 7.10 El chip demo del header no siempre es correcto
-
-El header muestra “Demo · 1 diseño usado/gratis” según `demoUsed`; Perfil y Mis enlaces no pasan esa prop, así que el valor por defecto es `false` y el chip puede decir “1 diseño gratis” aunque ya se haya usado.
-
-**Consecuencia:** el estado del plan no es confiable en todas las pantallas.
-
 ---
 
 ## 8. Accesibilidad
@@ -348,7 +342,7 @@ El suelo es un círculo invisible del mismo color del fondo, sin sombra, y la ma
 
 ### 11.2 La marca de agua demo puede tapar el diseño
 
-La banda “MODO DEMO · Suscribite para descargar en HD” cruza el 78 % del ancho con opacidad 0.3 y se cuece en el canvas.
+La banda “YunqueDeIdeas” cruza el 78 % del ancho con opacidad 0.3 y se cuece en el canvas.
 
 **Consecuencia:** en Plan demo, la marca compite con el grabado justo cuando el usuario está evaluando la calidad del render.
 

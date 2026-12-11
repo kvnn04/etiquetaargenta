@@ -10,7 +10,8 @@
  * ============================================================================ */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ACTIVE_LINKS_LIMIT, linkIsActive, type LinkRetentionInput } from './retention';
+import type { PlanOrNull } from '@/lib/permissions';
+import { activeLinksLimitFor, linkIsActive, type LinkRetentionInput } from './retention';
 
 interface ActiveLinkRow {
   link_id: string;
@@ -36,13 +37,16 @@ function ms(value: string | null | undefined): number | null {
 
 /**
  * Cuenta los links activos del usuario. `limit` solo acota la lectura: si hay
- * más filas que el tope, ya alcanza para bloquear la publicación.
+ * más filas que el tope, ya alcanza para bloquear la publicación. El tope se
+ * resuelve con el plan vigente (FREE 2 / PRO 15).
  */
 export async function countActiveLinks(
   service: SupabaseClient,
   userId: string,
+  plan: PlanOrNull = 'pro',
   nowMs = Date.now(),
 ): Promise<{ count: number; limit: number } | null> {
+  const limit = activeLinksLimitFor(plan);
   const links = await service
     .from('links')
     .select('link_id, expires_at')
@@ -57,7 +61,7 @@ export async function countActiveLinks(
   }
 
   const rows = (links.data ?? []) as ActiveLinkRow[];
-  if (rows.length === 0) return { count: 0, limit: ACTIVE_LINKS_LIMIT };
+  if (rows.length === 0) return { count: 0, limit };
 
   const linkIds = rows.map((row) => row.link_id);
   const [responses, approvals] = await Promise.all([
@@ -108,5 +112,5 @@ export async function countActiveLinks(
     if (linkIsActive(input, nowMs)) count += 1;
   }
 
-  return { count, limit: ACTIVE_LINKS_LIMIT };
+  return { count, limit };
 }

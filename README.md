@@ -377,7 +377,7 @@ red un momento para ver el banner del borrador local.
 
 | Requisito | Estado |
 | :--- | :--- |
-| Watermark "MODO DEMO · Suscribite para descargar en HD" (R4): semitransparente, cruzada, centrada, COCIDA AL RENDER (segunda pasada ortográfica en el mismo canvas WebGL — las capturas del SO la incluyen, límite declarado) | ✅ `WatermarkLayer` en escena — SOLO plan `free` (`gate('render.no-watermark')`: pro/pro_grace ven render limpio) |
+| Watermark "YunqueDeIdeas" (R4): semitransparente, cruzada, centrada, COCIDA AL RENDER (segunda pasada ortográfica en el mismo canvas WebGL — las capturas del SO la incluyen, límite declarado) | ✅ `WatermarkLayer` en escena — SOLO plan `free` (`gate('render.no-watermark')`: pro/pro_grace ven render limpio) |
 | Bloqueo de rutas DOM (R4): menú contextual del canvas, arrastre de imagen fuera y cero blob URLs expuestos | ✅ `onContextMenu`/`onDragStart` + `select-none` en la sección del estudio cuando FREE |
 | 402 en la API de export (R4/QA-3): FREE ⇒ 402 `PAYWALL_REQUIRED` (abre el Paywall, jamás error crudo §6); PRO ⇒ descarga habilitada | ✅ `POST /api/exports/ticket`: sesión por cookies (401/400), plan AUTHORITATIVO desde `users` vía service-role, fail-closed sin fila |
 | Ticket server-side firmado (R7 spec_detalle): vigencia EXACTA 5 min, ligado al hash del snapshot | ✅ `lib/exports/ticket.ts` HMAC-SHA256 `v1.<payload>.<mac>` (b64url, timing-safe, 7 tests) — el motor gráfico de la pos 9 lo consume |

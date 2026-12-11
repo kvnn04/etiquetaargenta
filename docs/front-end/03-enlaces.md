@@ -15,7 +15,7 @@
 
 La lectura se hace con service-role y filtro explícito por `user_id`. El listado tiene un tope defensivo de 500 versiones y no tiene paginación ni una ruta de detalle `/enlaces/[id]`: el detalle operativo se reparte entre la fila, el modal de compartir y el visor público. Antes de renderizar se ejecuta una limpieza perezosa: los links vencidos sin aprobación se borran (fila + assets) y los respaldos editables vencidos se archivan; si falla, el listado sigue funcionando.
 
-El header compartido recibe marca, logo y plan. **No recibe `priceText`, `onUnlockRequest` ni `demoUsed`**, así que un usuario free ve el chip “Demo · 1 diseño gratis” por defecto y no tiene CTA de upgrade en esta pantalla.
+El header compartido recibe marca, logo y plan. **No recibe `priceText` ni `onUnlockRequest`**, así que un usuario free no tiene CTA de upgrade en esta pantalla.
 
 ---
 

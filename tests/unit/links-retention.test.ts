@@ -5,16 +5,21 @@ import {
   BACKUP_EXPIRED_DAYS,
   BACKUP_MAX_DAYS,
   BACKUP_REJECTED_DAYS,
+  FREE_ACTIVE_LINKS_LIMIT,
+  FREE_MONTHLY_LINKS_LIMIT,
+  activeLinksLimitFor,
   backupRemainingLabel,
+  freeLinkUsageFromRow,
   linkBackupDeadlineMs,
   linkIsActive,
   linkOutcome,
+  monthKeyArgentina,
   projectBackupDeadlineMs,
   type LinkRetentionInput,
 } from '@/lib/links/retention';
 
 /* =====================================================================
- * Retención del respaldo editable + tope PRO de links activos.
+ * Retención del respaldo editable + topes de links activos por plan.
  * Módulo PURO: las mismas cuentas las usan el server y «Mis enlaces».
  * ===================================================================== */
 
@@ -34,9 +39,15 @@ function input(overrides: Partial<LinkRetentionInput> = {}): LinkRetentionInput 
   };
 }
 
-describe('tope PRO de links activos', () => {
-  it('el límite son 15 links por usuario', () => {
+describe('topes de links activos por plan', () => {
+  it('PRO conserva 15; FREE tiene 2 activos y 10 por mes', () => {
     expect(ACTIVE_LINKS_LIMIT).toBe(15);
+    expect(FREE_ACTIVE_LINKS_LIMIT).toBe(2);
+    expect(FREE_MONTHLY_LINKS_LIMIT).toBe(10);
+    expect(activeLinksLimitFor('free')).toBe(2);
+    expect(activeLinksLimitFor('pro')).toBe(15);
+    expect(activeLinksLimitFor('pro_grace')).toBe(15);
+    expect(activeLinksLimitFor(null)).toBe(15);
   });
 
   it('linkOutcome: decisión nueva > aprobación legacy > pendiente', () => {
@@ -151,5 +162,40 @@ describe('etiquetas de la ventana visible', () => {
     expect(backupRemainingLabel(NOW, NOW)).toBeNull();
     expect(backupRemainingLabel(NOW - 1, NOW)).toBeNull();
     expect(backupRemainingLabel(0, NOW)).toBeNull();
+  });
+});
+
+describe('cupo mensual FREE (America/Argentina/Buenos_Aires)', () => {
+  it('clave YYYY-MM con corte a las 00:00 argentinas (UTC-3)', () => {
+    expect(monthKeyArgentina(new Date('2026-12-10T12:00:00Z'))).toBe('2026-12');
+    // 01-ene 02:59 UTC = 31-dic 23:59 en Argentina ⇒ todavía diciembre.
+    expect(monthKeyArgentina(new Date('2027-01-01T02:59:59Z'))).toBe('2026-12');
+    // 01-ene 03:00 UTC = 01-ene 00:00 en Argentina ⇒ enero nuevo.
+    expect(monthKeyArgentina(new Date('2027-01-01T03:00:00Z'))).toBe('2027-01');
+  });
+
+  it('el contador persistente solo cuenta si la clave es del mes vigente', () => {
+    const now = new Date('2026-12-10T12:00:00Z');
+    expect(
+      freeLinkUsageFromRow(
+        { free_links_month_key: '2026-12', free_links_month_count: 3 },
+        now,
+      ),
+    ).toEqual({ monthKey: '2026-12', monthlyUsed: 3, monthlyLimit: 10 });
+    // Mes anterior (o nunca publicó): el mes arranca en 0 sin tocar la fila.
+    expect(
+      freeLinkUsageFromRow(
+        { free_links_month_key: '2026-11', free_links_month_count: 9 },
+        now,
+      ).monthlyUsed,
+    ).toBe(0);
+    expect(freeLinkUsageFromRow({}, now).monthlyUsed).toBe(0);
+    // Valores inválidos/negativos se normalizan a 0 (nunca cupo negativo).
+    expect(
+      freeLinkUsageFromRow(
+        { free_links_month_key: '2026-12', free_links_month_count: -4 },
+        now,
+      ).monthlyUsed,
+    ).toBe(0);
   });
 });

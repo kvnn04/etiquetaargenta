@@ -232,9 +232,8 @@ El cliente solo decora: el ticket y los links revalidan el plan en el servidor. 
 
 ### 5.2 Modo demo
 
-- El render lleva una banda “MODO DEMO · Suscribite para descargar en HD” cocida en el canvas WebGL, con opacidad 0.3.
+- El render lleva una banda “YunqueDeIdeas” cocida en el canvas WebGL, con opacidad 0.3.
 - El shell bloquea `contextmenu` y `dragstart`.
-- El header muestra “Demo · 1 diseño usado/gratis” según haya asset.
 - No hay countdown ni urgencia artificial.
 
 ### 5.3 Disparadores del paywall

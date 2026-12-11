@@ -17,6 +17,7 @@ import {
 import { buttonVariants } from '@/components/ui/button';
 import Notice from '@/components/ui/notice';
 import AppHeader from '@/components/layout/app-header';
+import PlanWatcher from '@/components/session/plan-watcher';
 import type { Plan } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
 import { canonicalSiteOrigin } from '@/lib/http/origin';
@@ -28,7 +29,12 @@ import {
 } from '@/lib/links/states';
 import { publicLinkPath } from '@/lib/links/path';
 import { formatLinkDate } from '@/lib/links/responses';
-import { ACTIVE_LINKS_LIMIT, backupRemainingLabel } from '@/lib/links/retention';
+import {
+  FREE_MONTHLY_LINKS_LIMIT,
+  activeLinksLimitFor,
+  backupRemainingLabel,
+  type FreeLinkUsage,
+} from '@/lib/links/retention';
 import { LINK_TITLE_MAX, normalizeLinkTitle } from '@/lib/links/title';
 import {
   filterAndSortLinks,
@@ -81,6 +87,8 @@ export default function LinksManager({
   logoThumbUrl,
   plan,
   workshopSlug,
+  userId,
+  freeUsage = null,
   editableProjects = [],
 }: {
   rows: LinkManagementRow[];
@@ -92,6 +100,10 @@ export default function LinksManager({
   plan: Plan;
   /** Slug público vigente del taller (la ruta legacy redirige igual). */
   workshopSlug: string;
+  /** Cuenta logueada: Realtime de `users` refresca el plan/cupo al instante. */
+  userId: string;
+  /** Uso mensual FREE (null en PRO): contador persistente de la cuenta. */
+  freeUsage?: FreeLinkUsage | null;
   /** Proyectos editables cuyo link ya se borró (solo queda el editor). */
   editableProjects?: Array<{ projectId: string; title: string; backupUntil: string }>;
 }) {
@@ -112,6 +124,9 @@ export default function LinksManager({
     () => rows.filter((row) => linkManagementActive(row, nowMs)).length,
     [rows, nowMs],
   );
+  const activeLimit = activeLinksLimitFor(plan);
+  const monthlyLimitReached =
+    freeUsage !== null && freeUsage.monthlyUsed >= freeUsage.monthlyLimit;
 
   const counts = useMemo(() => {
     const base: Record<LinkManagementFilter, number> = {
@@ -237,6 +252,7 @@ export default function LinksManager({
 
   return (
     <>
+      <PlanWatcher userId={userId} />
       <AppHeader baseName={baseName} logoThumbUrl={logoThumbUrl} plan={plan} />
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-8 pb-28 lg:pb-12">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -259,9 +275,33 @@ export default function LinksManager({
 
       <div className="grid grid-cols-3 gap-2">
         <Stat label="Enlaces" value={rows.length} />
-        <Stat label="Activos (esperando respuesta)" value={`${activeTotal}/${ACTIVE_LINKS_LIMIT}`} />
+        <Stat label="Activos (esperando respuesta)" value={`${activeTotal}/${activeLimit}`} />
         <Stat label="Con observación" value={counts.observacion} />
       </div>
+
+      {freeUsage && (
+        <p className="rounded-xl border border-line bg-panel px-3.5 py-2.5 text-sm leading-relaxed text-muted-strong">
+          <span className="font-semibold tabular-nums text-foreground/90">
+            {activeTotal}/{activeLimit} activos
+          </span>{' '}
+          ·{' '}
+          <span
+            className={
+              monthlyLimitReached
+                ? 'font-semibold tabular-nums text-warning'
+                : 'font-semibold tabular-nums text-foreground/90'
+            }
+          >
+            {freeUsage.monthlyUsed}/{FREE_MONTHLY_LINKS_LIMIT} usados este mes
+          </span>
+          {monthlyLimitReached && (
+            <span className="text-warning">
+              {' '}
+              · cupo FREE agotado: se renueva el 1° del mes siguiente.
+            </span>
+          )}
+        </p>
+      )}
 
       {editableProjects.length > 0 && (
         <section className="rounded-xl border border-line bg-panel p-4">
