@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { authCallbackUrl, RESTABLECER_PATH } from '@/lib/auth/urls';
 import { MIN_PASSWORD_LENGTH, validateNewPassword } from '@/lib/auth/password';
@@ -23,8 +23,10 @@ import { useToast } from '@/components/ui/toast';
  */
 type Mode = 'signin' | 'signup' | 'recover';
 
-const VALUE_PROP =
-  'Diseñá y mostrá mates 3D hiperrealistas a tus clientes en segundos. Probá tu primer diseño gratis.';
+const VALUE_TITLE = 'En Yunque de Ideas forjá tu próximo diseño.';
+const VALUE_SUBTITLE =
+  'Dale forma a tus productos en 3D antes de empezar a fabricar. Compartí la muestra interactiva con tu cliente y trabajá seguro.';
+const VALUE_FOOTER = 'Donde las ideas toman forma • Probalo gratis.';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
@@ -233,18 +235,11 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
             </span>
           </div>
           <div className="max-w-lg">
-            <h1 className="font-display text-4xl leading-[1.1] text-foreground">
-              Tu taller, mostrando mates personalizados en minutos.
-            </h1>
-            <p className="mt-5 max-w-md text-sm leading-relaxed text-muted">{VALUE_PROP}</p>
+            <h1 className="font-display text-4xl leading-[1.1] text-foreground">{VALUE_TITLE}</h1>
+            <p className="mt-5 max-w-md text-sm leading-relaxed text-muted">{VALUE_SUBTITLE}</p>
             <div className="mt-8 h-px w-16 bg-accent/40" />
-            <p className="mt-5 text-xs leading-relaxed text-muted-soft">
-              Diseñá, compartí una propuesta interactiva y cerrá la venta por WhatsApp.
-            </p>
           </div>
-          <p className="text-[11px] text-muted-soft">
-            Hecho para talleres que venden por WhatsApp.
-          </p>
+          <p className="text-[11px] text-muted-soft">{VALUE_FOOTER}</p>
         </div>
       </section>
 
@@ -269,9 +264,9 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
             </div>
           )}
 
-          <div className="mb-6 flex items-start gap-2 rounded-xl border border-accent/25 bg-foreground/[.03] p-3 lg:hidden">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-            <p className="text-xs leading-relaxed text-muted-strong">{VALUE_PROP}</p>
+          <div className="mb-6 rounded-xl border border-accent/25 bg-foreground/[.03] p-4 lg:hidden">
+            <p className="font-display text-xl leading-snug text-foreground">{VALUE_TITLE}</p>
+            <p className="mt-2 text-xs leading-relaxed text-muted-strong">{VALUE_SUBTITLE}</p>
           </div>
 
           <h2 className="text-2xl font-semibold text-foreground">{copy.heading}</h2>
@@ -426,9 +421,8 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
             </p>
           )}
 
-          <p className="mt-8 text-center text-[11px] leading-relaxed text-muted-soft">
-            El Plan Free no requiere tarjeta. El Plan PRO se contrata dentro del editor y exige
-            aceptar los Términos y la Política de Privacidad vigentes.
+          <p className="mt-8 text-center text-[11px] leading-relaxed text-muted-soft lg:hidden">
+            {VALUE_FOOTER}
           </p>
         </div>
       </section>
