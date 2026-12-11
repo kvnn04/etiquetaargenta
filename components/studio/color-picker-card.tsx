@@ -6,6 +6,8 @@ import {
   METAL_PRESETS,
   BODY_PRESETS,
   COMMERCIAL_QUICK_COLORS,
+  DEFAULT_BODY_PRESET,
+  LEATHER_BODY_PRESET,
   adaptiveLaserBurn,
   normalizeHex,
   type MetalPresetId,
@@ -17,6 +19,7 @@ import {
   resolveProduct,
   showsQuickColorPalette,
   showsRecentColors,
+  usesLeatherBody,
 } from '@/lib/catalog';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
@@ -127,6 +130,10 @@ export default function ColorPickerCard() {
    * virola del resto de los mates. */
   const product = resolveProduct(mateModel);
   const torpedo = isTorpedoProduct(product);
+  const defaultBodyPreset: BodyPresetId = usesLeatherBody(product)
+    ? LEATHER_BODY_PRESET
+    : DEFAULT_BODY_PRESET;
+  const defaultBodyLabel = BODY_PRESETS[defaultBodyPreset].label.split('/')[0]!.trim();
 
   /* Camionero, Imperial y Torpedo: sin paleta rápida ni colores recientes, ni
    * en el cuerpo ni en la virola/banda. El color personalizado sigue disponible. */
@@ -291,11 +298,11 @@ export default function ColorPickerCard() {
         {/* A5 — Restaurar */}
         <button
           type="button"
-          onClick={() => setBodyPreset('algarrobo')}
+          onClick={() => setBodyPreset(defaultBodyPreset)}
           className="flex items-center gap-1.5 text-[11px] text-muted transition-colors hover:text-foreground/90 focus:outline-none"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          Restaurar Algarrobo
+          Restaurar {defaultBodyLabel}
         </button>
       </section>
 

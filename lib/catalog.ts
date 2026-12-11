@@ -1360,6 +1360,16 @@ export function isTorpedoProduct(p: CatalogProduct | MateProduct): p is MateProd
   return p.family === 'mate' && p.id === TORPEDO_MODEL_ID && Boolean(p.fixed);
 }
 
+/** Mate Imperial: cuero + banda metálica, misma malla y cuero que el Torpedo. */
+export function isImperialProduct(p: CatalogProduct | MateProduct): p is MateProduct {
+  return p.family === 'mate' && p.id === 'imperial';
+}
+
+/** Modelos con cuerpo de cuero grabado (pipeline compartido Imperial/Torpedo). */
+export function usesLeatherBody(p: CatalogProduct | MateProduct): boolean {
+  return isImperialProduct(p) || isTorpedoProduct(p);
+}
+
 export function isThermoProduct(p: CatalogProduct): p is ThermoProduct {
   return p.family === 'thermo';
 }

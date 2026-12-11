@@ -128,8 +128,14 @@ describe('R8 — fallback a camionero', () => {
   it('normalizeState (proyecto viejo con model faltante o raro) sigue el R8', () => {
     expect(normalizeState({ mateModel: 'unknown-x' }).mateModel).toBe(DEFAULT_MATE_MODEL);
     expect(normalizeState({}).mateModel).toBe(DEFAULT_MATE_MODEL);
-    // estado válido se conserva
+    // estado válido se conserva; sin preset, Imperial/Torpedo usan cuero negro
     expect(normalizeState({ mateModel: 'imperial' }).mateModel).toBe('imperial');
+    expect(normalizeState({ mateModel: 'imperial' }).bodyPreset).toBe('cuero_negro');
+    expect(normalizeState({ mateModel: 'torpedo' }).bodyPreset).toBe('cuero_negro');
+    expect(normalizeState({ mateModel: 'camionero' }).bodyPreset).toBe('algarrobo');
+    expect(
+      normalizeState({ mateModel: 'imperial', bodyPreset: 'calabaza' }).bodyPreset,
+    ).toBe('calabaza');
     // diámetros injustificados (<= 0) ⇒ defaults de la spec geométrica
     // pos 5: el snapshot incluye los campos de color con sus defaults
     expect(normalizeState({ extDiameter: 0, intDiameter: -5 })).toEqual({
@@ -238,6 +244,22 @@ describe('store del editor (§5 — shape de projects.state)', () => {
     expect(s.mateModel).toBe(DEFAULT_MATE_MODEL);
     expect(s.extDiameter).toBe(DEFAULT_EXT_DIAMETER_MM);
     expect(s.intDiameter).toBe(DEFAULT_INT_DIAMETER_MM);
+  });
+
+  it('Imperial y Torpedo arrancan en cuero negro sin tocar a los demás mates', () => {
+    const before = useEditorStore.getState();
+    expect(before.bodyPreset).toBe('algarrobo');
+
+    useEditorStore.getState().setMateModel('imperial');
+    expect(useEditorStore.getState().bodyPreset).toBe('cuero_negro');
+
+    useEditorStore.getState().setMateModel('torpedo');
+    expect(useEditorStore.getState().bodyPreset).toBe('cuero_negro');
+
+    useEditorStore.getState().setMateModel(DEFAULT_MATE_MODEL);
+    expect(useEditorStore.getState().bodyPreset).toBe('algarrobo');
+
+    useEditorStore.getState().restoreState(before, before.projectId);
   });
 
   it('setMateModel marca dirty (disparador del autosave 2 s)', () => {

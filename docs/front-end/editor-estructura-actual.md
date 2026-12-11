@@ -401,7 +401,7 @@ Siempre presente, pero el componente cambia según la familia.
 | Eyebrow | `Materiales` |
 | Título | **“Color y terminación”** |
 | Descripción | “Elegí una terminación de la paleta o definí tu propio color.” |
-| **Cuerpo** | 3 presets: Algarrobo / Madera, Calabaza / Suela, Cuero Negro. Color personalizado (muestra + HEX + selector nativo). “Restaurar Algarrobo”. |
+| **Cuerpo** | 3 presets: Algarrobo / Madera, Calabaza / Suela, Cuero Negro. Color personalizado (muestra + HEX + selector nativo). “Restaurar” vuelve al default del producto: Algarrobo en Camionero y Cuero Negro `#141417` en Imperial/Torpedo. |
 | **Virola** (o **Banda metálica** en Torpedo) | 3 presets: Alpaca / Plata, Acero Mate, Bronce Cálido. Color personalizado. “Restaurar Alpaca / Plata”. |
 | **Indicador láser** | Recuadro con muestra de color y modo: “🔥 Quemado oscuro” o “✨ Destapado plateado”, con explicación. |
 

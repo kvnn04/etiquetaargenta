@@ -22,7 +22,6 @@ import {
   MeshStandardMaterial,
   NoColorSpace,
   RepeatWrapping,
-  SRGBColorSpace,
 } from 'three';
 import type { PbrMaterialParams } from '@/lib/color';
 import {
@@ -43,6 +42,7 @@ import {
 } from '@/lib/imperial-band-engraving';
 import type { ImperialBandMetrics } from './imperial-builder';
 import { createBandReliefMaterial } from './band-relief-material';
+import { createEngravedLeatherBodyMaterial } from './leather-body-material';
 
 /** Fuerza del Normal Map (misma referencia que el relieve del Torpedo). */
 export const IMPERIAL_BAND_NORMAL_SCALE = 1.25;
@@ -52,16 +52,6 @@ function makeCanvas(width: number, height: number): HTMLCanvasElement {
   canvas.width = width;
   canvas.height = height;
   return canvas;
-}
-
-/** Textura de color con el acabado sRGB y anisotropía razonable. */
-function colorTexture(canvas: HTMLCanvasElement): CanvasTexture {
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = ClampToEdgeWrapping;
-  texture.anisotropy = 8;
-  return texture;
 }
 
 /** Textura de datos (altura/relieve): sin conversión sRGB. */
@@ -87,31 +77,18 @@ export function createImperialBodyDesignMaterial(
   input: ImperialBodyDesignRenderInput,
   depthMmPerUnit: number,
 ): MeshStandardMaterial {
-  const colorCanvas = makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H);
-  const heightCanvas = makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H);
-  const roughnessCanvas = makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H);
-  composeImperialBodyDesign(
-    { color: colorCanvas, height: heightCanvas, roughness: roughnessCanvas },
-    input.canvas,
-    input.config,
-    pbr.color,
-  );
+  const maps = {
+    color: makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H),
+    height: makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H),
+    roughness: makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H),
+  };
+  composeImperialBodyDesign(maps, input.canvas, input.config, pbr.color);
 
-  const heightTexture = dataTexture(heightCanvas);
-  const depthMm = input.config.depth * depthMmPerUnit;
-
-  return new MeshStandardMaterial({
-    color: '#ffffff',
-    map: colorTexture(colorCanvas),
-    /* Bisel de superficie + hundido geométrico real (bias negativo). */
-    bumpMap: heightTexture,
-    bumpScale: input.config.depth * 1.65,
-    displacementMap: heightTexture,
-    displacementScale: depthMm,
-    displacementBias: -depthMm * 0.92,
-    roughnessMap: dataTexture(roughnessCanvas),
-    roughness: 1,
-    metalness: pbr.metalness,
+  return createEngravedLeatherBodyMaterial({
+    pbr,
+    maps,
+    depth: input.config.depth,
+    depthMmPerUnit,
   });
 }
 

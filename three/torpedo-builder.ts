@@ -23,7 +23,6 @@ import {
   LatheGeometry,
   MeshStandardMaterial,
   Matrix4,
-  NoColorSpace,
   Quaternion,
   RepeatWrapping,
   Shape,
@@ -35,6 +34,11 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MateProduct } from '@/lib/catalog';
 import type { PbrMaterialParams } from '@/lib/color';
+import {
+  LEATHER_BODY_LATHE_SEGMENTS,
+  LEATHER_BODY_LATHE_STEPS,
+} from '@/lib/leather-engraving';
+import { createLeatherBodyMaterial } from './leather-body-material';
 import {
   TORPEDO_UNIT,
   torpedoBodyRadiusAtY,
@@ -59,8 +63,8 @@ export {
  * Subdivisión alta del cuerpo para el displacement del grabado hundido:
  * 160 pasos verticales × 320 segmentos radiales (misma malla del prototipo).
  */
-const BODY_LATHE_STEPS = 160;
-const BODY_LATHE_SEGMENTS = 320;
+const BODY_LATHE_STEPS = LEATHER_BODY_LATHE_STEPS;
+const BODY_LATHE_SEGMENTS = LEATHER_BODY_LATHE_SEGMENTS;
 
 export function buildTorpedoBodyGeometry(dims: TorpedoDimensions): LatheGeometry {
   /* Muestreo uniforme en Y: la UV vertical del lathe queda alineada con la
@@ -334,40 +338,7 @@ export function buildTorpedoGeometries(product: MateProduct): TorpedoGeometrySet
 /* Materiales                                                                 */
 /* -------------------------------------------------------------------------- */
 
-let torpedoLeatherBumpCache: Texture | null = null;
 let torpedoGourdTextureCache: Texture | null = null;
-
-/** Grano del prototipo: 512² con 24.000 puntos (más denso que el Imperial). */
-export function torpedoLeatherBumpTexture(): Texture | null {
-  if (typeof document === 'undefined') return null;
-  if (torpedoLeatherBumpCache) return torpedoLeatherBumpCache;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  ctx.fillStyle = '#808080';
-  ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 24000; i++) {
-    const x = Math.random() * 512;
-    const y = Math.random() * 512;
-    const r = 0.6 + Math.random() * 1.4;
-    const shade = Math.random() > 0.5 ? 145 : 110;
-    ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  const texture = new CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.repeat.set(6, 4);
-  texture.colorSpace = NoColorSpace;
-  torpedoLeatherBumpCache = texture;
-  return texture;
-}
 
 /** Interior de calabaza curada del prototipo. */
 export function torpedoGourdTexture(): Texture | null {
@@ -404,15 +375,9 @@ export function torpedoGourdTexture(): Texture | null {
   return texture;
 }
 
-/** Cuero: color del preset/HEX + grano 24k; bumpScale 0.006 como el HTML. */
+/** Cuero: mismo pipeline compartido que el Imperial. */
 export function createTorpedoLeatherMaterial(pbr: PbrMaterialParams): MeshStandardMaterial {
-  return new MeshStandardMaterial({
-    color: new Color(pbr.color),
-    roughness: pbr.roughness,
-    metalness: pbr.metalness,
-    bumpMap: torpedoLeatherBumpTexture() ?? undefined,
-    bumpScale: 0.006,
-  });
+  return createLeatherBodyMaterial(pbr);
 }
 
 export function createTorpedoGourdMaterial(): MeshStandardMaterial {

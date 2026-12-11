@@ -56,6 +56,7 @@ import {
   isMateBoxProduct,
   isThermoProduct,
   resolveProduct,
+  usesLeatherBody,
   type MateModelId,
   type ThermoProduct,
 } from '@/lib/catalog';
@@ -64,6 +65,7 @@ import { DEFAULT_EXT_DIAMETER_MM, DEFAULT_INT_DIAMETER_MM } from '@/three/visual
 import {
   DEFAULT_METAL_PRESET,
   DEFAULT_BODY_PRESET,
+  LEATHER_BODY_PRESET,
   normalizeHex,
   type MetalPresetId,
   type BodyPresetId,
@@ -377,6 +379,22 @@ export const useEditorStore = create<EditorStore>((set) => ({
       const isBoard = isBoardProduct(next);
       const wasMateBox = isMateBoxProduct(previous);
       const isMateBox = isMateBoxProduct(next);
+      // Imperial y Torpedo arrancan en cuero negro profundo. Al volver a otro
+      // producto, el preset global vuelve solo si no había color libre.
+      const wasLeatherBody = usesLeatherBody(previous);
+      const isLeatherBody = usesLeatherBody(next);
+      const bodyPreset =
+        !isLeatherBody &&
+        wasLeatherBody &&
+        prev.bodyColor === null &&
+        prev.bodyPreset === LEATHER_BODY_PRESET
+          ? DEFAULT_BODY_PRESET
+          : isLeatherBody &&
+              !wasLeatherBody &&
+              prev.bodyColor === null &&
+              prev.bodyPreset === DEFAULT_BODY_PRESET
+            ? LEATHER_BODY_PRESET
+            : prev.bodyPreset;
       // Escala por producto: los rangos NO son compatibles (mate 70–110,
       // termo 10–100, botella 15–100, caja 20–100, tabla 10–100, caja bolsa
       // 12–100). Al cruzar de familia —o de geometría dentro de thermo— se
@@ -405,6 +423,7 @@ export const useEditorStore = create<EditorStore>((set) => ({
       return {
         ...prev,
         mateModel: next.id,
+        bodyPreset,
         design: {
           ...prev.design,
           // Caja, tabla y caja bolsa no tienen espejo: al entrar se apaga.

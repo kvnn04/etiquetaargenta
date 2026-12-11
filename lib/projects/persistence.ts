@@ -19,6 +19,7 @@ import {
   isMateBoxProduct,
   isThermoProduct,
   resolveProduct,
+  usesLeatherBody,
   type MateModelId,
 } from '@/lib/catalog';
 import { DEFAULT_GUIDES_STATE, normalizeGuidesState, reconcileDiameters } from '@/lib/virola';
@@ -26,6 +27,7 @@ import { DEFAULT_EXT_DIAMETER_MM, DEFAULT_INT_DIAMETER_MM } from '@/three/visual
 import {
   DEFAULT_METAL_PRESET,
   DEFAULT_BODY_PRESET,
+  LEATHER_BODY_PRESET,
   type MetalPresetId,
   type BodyPresetId,
 } from '@/lib/color';
@@ -154,12 +156,17 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
   const intRaw = typeof s.intDiameter === 'number' && s.intDiameter > 0 ? s.intDiameter : base.intDiameter;
   const reconciled = reconcileDiameters({ extDiameter: extRaw, intDiameter: intRaw });
 
-  // Pos 5: validación de bodyPreset
+  const product = resolveProduct(model);
+
+  // Pos 5: validación de bodyPreset. Sin preset (proyecto viejo) el default es
+  // el del producto: Imperial/Torpedo arrancan en cuero negro.
   const VALID_BODY_PRESETS: BodyPresetId[] = ['algarrobo', 'calabaza', 'cuero_negro'];
   const bodyPreset: BodyPresetId =
     typeof s.bodyPreset === 'string' && VALID_BODY_PRESETS.includes(s.bodyPreset as BodyPresetId)
       ? (s.bodyPreset as BodyPresetId)
-      : DEFAULT_BODY_PRESET;
+      : usesLeatherBody(product)
+        ? LEATHER_BODY_PRESET
+        : DEFAULT_BODY_PRESET;
 
   // Pos 5: validación de metalPreset
   const VALID_METAL_PRESETS: MetalPresetId[] = ['alpaca', 'acero', 'bronce'];
@@ -199,7 +206,6 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
   // Pos 6 + 7: design.rotation/scale/mirror — rotación a la R3 (módulo 360°,
   // 0.5°), escala canónica de la FAMILIA (mate [70,110] · termo [10,100]) y
   // espejo bool; el normalizador tolerante aplica defaults a los faltantes.
-  const product = resolveProduct(model);
   const rawDesign = (raw as Record<string, unknown>).design;
   const design = normalizeDesignState(rawDesign);
   if (

@@ -10,20 +10,14 @@
  * nunca pinta negro sobre el metal: lo hundido se oscurece por oclusión.
  * ============================================================================ */
 
-import {
-  CanvasTexture,
-  ClampToEdgeWrapping,
-  MeshStandardMaterial,
-  NoColorSpace,
-  RepeatWrapping,
-  SRGBColorSpace,
-} from 'three';
+import type { CanvasTexture, MeshStandardMaterial } from 'three';
 import type { PbrMaterialParams } from '@/lib/color';
 import {
   TORPEDO_BAND_AO_INTENSITY,
   TORPEDO_BAND_ROUGHNESS_SURFACE,
 } from '@/lib/torpedo-band-engraving';
 import { createBandReliefMaterial } from './band-relief-material';
+import { createEngravedLeatherBodyMaterial } from './leather-body-material';
 import {
   composeTorpedoBodyDesign,
   TORPEDO_BODY_TEXTURE_H,
@@ -36,24 +30,6 @@ function makeCanvas(width: number, height: number): HTMLCanvasElement {
   canvas.width = width;
   canvas.height = height;
   return canvas;
-}
-
-function colorTexture(canvas: HTMLCanvasElement): CanvasTexture {
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = ClampToEdgeWrapping;
-  texture.anisotropy = 8;
-  return texture;
-}
-
-function dataTexture(canvas: HTMLCanvasElement): CanvasTexture {
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = NoColorSpace;
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = ClampToEdgeWrapping;
-  texture.anisotropy = 8;
-  return texture;
 }
 
 /**
@@ -69,31 +45,18 @@ export function createTorpedoBodyDesignMaterial(
   input: TorpedoBodyDesignRenderInput,
   depthMmPerUnit: number,
 ): MeshStandardMaterial {
-  const colorCanvas = makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H);
-  const heightCanvas = makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H);
-  const roughnessCanvas = makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H);
-  composeTorpedoBodyDesign(
-    { color: colorCanvas, height: heightCanvas, roughness: roughnessCanvas },
-    input.canvas,
-    input.config,
-    pbr.color,
-  );
+  const maps = {
+    color: makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H),
+    height: makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H),
+    roughness: makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H),
+  };
+  composeTorpedoBodyDesign(maps, input.canvas, input.config, pbr.color);
 
-  const heightTexture = dataTexture(heightCanvas);
-  const depthMm = input.config.depth * depthMmPerUnit;
-
-  return new MeshStandardMaterial({
-    color: '#ffffff',
-    map: colorTexture(colorCanvas),
-    /* Bisel de superficie + hundido geométrico real (bias negativo). */
-    bumpMap: heightTexture,
-    bumpScale: input.config.depth * 1.65,
-    displacementMap: heightTexture,
-    displacementScale: depthMm,
-    displacementBias: -depthMm * 0.92,
-    roughnessMap: dataTexture(roughnessCanvas),
-    roughness: 1,
-    metalness: pbr.metalness,
+  return createEngravedLeatherBodyMaterial({
+    pbr,
+    maps,
+    depth: input.config.depth,
+    depthMmPerUnit,
   });
 }
 

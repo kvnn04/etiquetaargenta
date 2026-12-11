@@ -24,6 +24,7 @@
 
 import {
   composeLeatherBodyEngraving,
+  leatherGrainCanvas,
   type LeatherBodyEngravingTargets,
 } from '@/lib/leather-engraving';
 
@@ -291,32 +292,6 @@ function bodyRadiusUnit(y: number): number {
   const t = (y - U.bellyCenter) / (U.bodyTop - U.bellyCenter);
   const smoothClose = 0.5 - 0.5 * Math.cos(t * Math.PI);
   return U.bellyRadius - (U.bellyRadius - U.shoulderRadius) * smoothClose;
-}
-
-/** Grano de cuero compartido: se genera una vez por sesión. */
-let grainCanvasCache: HTMLCanvasElement | null = null;
-function leatherGrainCanvas(): HTMLCanvasElement {
-  if (grainCanvasCache) return grainCanvasCache;
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('canvas no disponible');
-
-  ctx.fillStyle = '#808080';
-  ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 6500; i++) {
-    const x = Math.random() * 512;
-    const y = Math.random() * 512;
-    const r = 0.6 + Math.random() * 1.4;
-    const shade = Math.random() > 0.5 ? 145 : 110;
-    ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  grainCanvasCache = canvas;
-  return canvas;
 }
 
 /**

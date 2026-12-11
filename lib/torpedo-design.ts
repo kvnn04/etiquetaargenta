@@ -16,6 +16,7 @@
 import { normalizeHex } from '@/lib/color';
 import {
   composeLeatherBodyEngraving,
+  leatherGrainCanvas,
   type LeatherBodyEngravingTargets,
 } from '@/lib/leather-engraving';
 import {
@@ -98,31 +99,6 @@ export function torpedoOverflowBannerText(check: OverflowCheck): string {
     'La escala supera el 100 %: la tira de la banda metálica se recorta ' +
     `arriba y abajo del cono. Se pierden ${lost} mm en cada borde.`
   );
-}
-
-let grainCanvasCache: HTMLCanvasElement | null = null;
-function leatherGrainCanvas(): HTMLCanvasElement {
-  if (grainCanvasCache) return grainCanvasCache;
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('canvas no disponible');
-
-  ctx.fillStyle = '#808080';
-  ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 24000; i++) {
-    const x = Math.random() * 512;
-    const y = Math.random() * 512;
-    const r = 0.6 + Math.random() * 1.4;
-    const shade = Math.random() > 0.5 ? 145 : 110;
-    ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  grainCanvasCache = canvas;
-  return canvas;
 }
 
 function buildPreparedSourceCanvas(

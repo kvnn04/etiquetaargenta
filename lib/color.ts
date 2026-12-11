@@ -4,7 +4,7 @@
  * R1 — Tabla PBR única de materiales (fuente de verdad de materiales):
  *   Algarrobo / Madera     textura preset (#5A3825)  m: 0.00  r: 0.72  Cuerpo
  *   Calabaza / Suela       textura preset (#A45D2B)  m: 0.00  r: 0.78  Cuerpo
- *   Cuero Negro            textura preset (#171311)  m: 0.00  r: 0.62  Cuerpo
+ *   Cuero Negro            textura preset (#141417)  m: 0.00  r: 0.65  Cuerpo
  *   Cuerpo color libre     HEX del usuario           m: 0.00  r: 0.82  Cuerpo
  *   Alpaca / Plata         #D8DADC                   m: 0.90  r: 0.28  Virola (3 mallas)
  *   Acero Mate             #A9ABAD                   m: 0.85  r: 0.55  Virola (3 mallas)
@@ -77,12 +77,15 @@ export const BODY_PRESETS: Record<BodyPresetId, BodyPresetConfig> = {
   cuero_negro: {
     id: 'cuero_negro',
     label: 'Cuero Negro',
-    pbr: { color: '#171311', metalness: 0.0, roughness: 0.62 },
+    pbr: { color: '#141417', metalness: 0.0, roughness: 0.65 },
   },
 };
 
 export const DEFAULT_METAL_PRESET: MetalPresetId = 'alpaca';
 export const DEFAULT_BODY_PRESET: BodyPresetId = 'algarrobo';
+
+/** Default de cuerpo de Imperial y Torpedo: negro profundo con grano marcado. */
+export const LEATHER_BODY_PRESET: BodyPresetId = 'cuero_negro';
 
 /** R1: virola anodizada/pintada con color libre */
 export const ANODIZED_VIROLA_PBR = {

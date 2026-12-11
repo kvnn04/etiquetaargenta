@@ -32,7 +32,6 @@ import {
   LatheGeometry,
   Matrix4,
   MeshStandardMaterial,
-  NoColorSpace,
   Quaternion,
   RepeatWrapping,
   Shape,
@@ -44,6 +43,11 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MateProduct } from '@/lib/catalog';
 import type { PbrMaterialParams } from '@/lib/color';
+import {
+  LEATHER_BODY_LATHE_SEGMENTS,
+  LEATHER_BODY_LATHE_STEPS,
+} from '@/lib/leather-engraving';
+import { createLeatherBodyMaterial } from './leather-body-material';
 import { LATHE_SEGMENTS } from './visual-skeleton';
 
 /* -------------------------------------------------------------------------- */
@@ -215,8 +219,8 @@ export function imperialMaxRadiusMm(dims: ImperialDimensions): number {
  * 160 pasos verticales × 320 segmentos radiales (misma malla del prototipo).
  * Las piezas metálicas conservan `LATHE_SEGMENTS`.
  */
-const BODY_LATHE_STEPS = 160;
-const BODY_LATHE_SEGMENTS = 320;
+const BODY_LATHE_STEPS = LEATHER_BODY_LATHE_STEPS;
+const BODY_LATHE_SEGMENTS = LEATHER_BODY_LATHE_SEGMENTS;
 
 /**
  * Lathe del cuerpo forrado: arranca en el polo inferior (radio 0), recorre la
@@ -571,43 +575,7 @@ export function buildImperialGeometries(
 /* Materiales                                                                 */
 /* -------------------------------------------------------------------------- */
 
-let leatherBumpCache: Texture | null = null;
 let gourdTextureCache: Texture | null = null;
-
-/**
- * Grano procedural de cuero vacuno (bumpMap). Se crea una sola vez por sesión;
- * el color del cuerpo sigue mandando desde el preset / HEX del usuario.
- */
-export function imperialLeatherBumpTexture(): Texture | null {
-  if (typeof document === 'undefined') return null;
-  if (leatherBumpCache) return leatherBumpCache;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  ctx.fillStyle = '#808080';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 6500; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
-    const r = 0.6 + Math.random() * 1.4;
-    const shade = Math.random() > 0.5 ? 145 : 110;
-    ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  const texture = new CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.repeat.set(6, 4);
-  texture.colorSpace = NoColorSpace;
-  leatherBumpCache = texture;
-  return texture;
-}
 
 /**
  * Interior de calabaza curada: degradé marrón + vetas verticales orgánicas.
@@ -647,15 +615,9 @@ export function imperialGourdTexture(): Texture | null {
   return texture;
 }
 
-/** Material de cuero: color del preset/HEX + grano procedural. */
+/** Material de cuero: mismo pipeline compartido que el Torpedo. */
 export function createImperialLeatherMaterial(pbr: PbrMaterialParams): MeshStandardMaterial {
-  return new MeshStandardMaterial({
-    color: new Color(pbr.color),
-    roughness: pbr.roughness,
-    metalness: pbr.metalness,
-    bumpMap: imperialLeatherBumpTexture() ?? undefined,
-    bumpScale: 0.28,
-  });
+  return createLeatherBodyMaterial(pbr);
 }
 
 /** Material del interior de calabaza (no depende del color del cuerpo). */

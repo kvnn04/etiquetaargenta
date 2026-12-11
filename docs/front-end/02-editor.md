@@ -78,7 +78,7 @@ Cambia por familia.
 
 | Familia | Controles |
 | --- | --- |
-| Mate | 3 presets de cuerpo (Algarrobo, Calabaza, Cuero Negro), 3 de virola (Alpaca, Acero, Bronce), HEX libre con selector nativo y “Restaurar”. Camionero, Imperial y Torpedo no muestran colores rápidos ni recientes (cuerpo y virola/banda). Indicador de quemado |
+| Mate | 3 presets de cuerpo (Algarrobo, Calabaza, Cuero Negro), 3 de virola (Alpaca, Acero, Bronce), HEX libre con selector nativo y “Restaurar”. Imperial y Torpedo arrancan en Cuero Negro `#141417`; el resto, en Algarrobo. Camionero, Imperial y Torpedo no muestran colores rápidos ni recientes (cuerpo y virola/banda). Indicador de quemado |
 | Thermo | Paleta de 8 colores según geometría, HEX, reset y 3 acabados: Mate Rugoso, Satinado, Metálico. Sin colores recientes |
 | Caja | 5 cartones, HEX, reset y tinte Auto / Dorado / Blanco / Original |
 | Tabla | 5 maderas, quemado 35–100 % (default 85), X/Y −100…100 y “Centrar” |

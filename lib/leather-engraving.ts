@@ -5,8 +5,8 @@
  *   1. Bisel suave de la máscara (blur 2 px) ⇒ intensidad del surco.
  *   2. Oclusión ambiental con un blur más amplio (5 px).
  *   3. Sombreado direccional por pendiente (gradiente a ±2 px).
- *   4. Mapa de altura con grano de cuero y surco hundido.
- *   5. Rugosidad diferenciada (surco mate vs. cuero satinado).
+ *   4. Mapa de altura con grano de cuero marcado y surco hundido.
+ *   5. Rugosidad diferenciada: cuero satinado (~0.65) vs. surco mate (~0.95).
  *   6. Color con AO + luz rasante y leve calidez en el quemado.
  *
  * Los tres mapas resultantes se consumen así:
@@ -16,11 +16,77 @@
  *
  * El diseño de entrada llega YA dibujado y enmascarado por cada modelo
  * (fondo blanco, tinta oscura); acá solo se interpreta su luminancia.
+ *
+ * Imperial y Torpedo comparten ESTE compositor, el grano y la densidad de
+ * malla: la única diferencia es el perfil y la máscara de cada cuerpo.
  * ============================================================================ */
 
 import { normalizeHex } from '@/lib/color';
 
 export type LeatherBodyFinish = 'bajorrelieve' | 'claro';
+
+/* -------------------------------------------------------------------------- */
+/* Contrato compartido del cuerpo de cuero                                    */
+/* -------------------------------------------------------------------------- */
+
+/** Malla del cuerpo: 160 pasos verticales × 320 segmentos radiales. */
+export const LEATHER_BODY_LATHE_STEPS = 160;
+export const LEATHER_BODY_LATHE_SEGMENTS = 320;
+
+/** Rugosidad del cuero intacto (satinado) y del fondo del surco (mate). */
+export const LEATHER_BODY_ROUGHNESS_SURFACE = 166; // ≈ 0.65
+export const LEATHER_BODY_ROUGHNESS_CARVED = 242; // ≈ 0.95
+
+/** Amplitud del grano en el mapa de altura (escala 0–255). */
+export const LEATHER_BODY_GRAIN_AMPLITUDE = 2.2;
+
+/** Factores del material: bump de superficie y bias del displacement. */
+export const LEATHER_BODY_BUMP_SCALE_FACTOR = 2;
+export const LEATHER_BODY_DISPLACEMENT_BIAS_FACTOR = 0.92;
+
+const LEATHER_GRAIN_SIZE = 512;
+const LEATHER_GRAIN_DOTS = 24000;
+let grainCanvasCache: HTMLCanvasElement | null = null;
+
+/**
+ * Grano procedural de cuero COMPARTIDO por Imperial y Torpedo. Se genera una
+ * sola vez por sesión. La tesela 512² se repite 4×2 sobre el mapa 2048×1024 y
+ * se dibuja con wrap en los bordes para que la costura trasera no muestre
+ * cortes de patrón.
+ */
+export function leatherGrainCanvas(): HTMLCanvasElement {
+  if (grainCanvasCache) return grainCanvasCache;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = LEATHER_GRAIN_SIZE;
+  canvas.height = LEATHER_GRAIN_SIZE;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('canvas no disponible');
+
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, LEATHER_GRAIN_SIZE, LEATHER_GRAIN_SIZE);
+
+  const size = LEATHER_GRAIN_SIZE;
+  for (let i = 0; i < LEATHER_GRAIN_DOTS; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const radius = 0.6 + Math.random() * 1.4;
+    /* Más contraste que el prototipo para que el grano se lea sobre negro. */
+    const shade = Math.random() > 0.5 ? 104 : 152;
+    ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
+
+    for (const dx of x < radius ? [0, size] : x > size - radius ? [0, -size] : [0]) {
+      for (const dy of y < radius ? [0, size] : y > size - radius ? [0, -size] : [0]) {
+        ctx.beginPath();
+        ctx.arc(x + dx, y + dy, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  grainCanvasCache = canvas;
+  return canvas;
+}
 
 /** Categoría del slider de profundidad, con los mismos cortes del prototipo. */
 export function bodyEngravingDepthLabel(depth: number): string {
@@ -40,7 +106,7 @@ export interface LeatherBodyEngravingTargets {
 export interface LeatherBodyEngravingInput {
   /** Diseño ya dibujado y enmascarado (fondo blanco + tinta oscura). */
   design: HTMLCanvasElement;
-  /** Grano de cuero 512×512 propio de cada modelo. */
+  /** Grano de cuero 512×512 compartido (`leatherGrainCanvas`). */
   grain: HTMLCanvasElement;
   /** HEX del cuero resuelto por Materiales. */
   baseColorHex: string;
@@ -182,12 +248,27 @@ export function composeLeatherBodyEngraving(
       const rimLight = slopeY * 0.42 + slopeX * 0.18;
 
       /* Grano del cuero, aplanado dentro del surco por la presión del cuño. */
-      const grainOffset =
-        ((grain[grainRow + (px % grainW) * 4] ?? 128) - 128) * (1 - ink * 0.72);
+      const grainRaw = (grain[grainRow + (px % grainW) * 4] ?? 128) - 128;
+      const grainOffset = grainRaw * (1 - ink * 0.72);
+
+      /* Rugosidad compartida: superficie satinada (~0.65) que atrapa brillos,
+       * fondo del surco bien mate (~0.95) que absorbe la luz. El grano aporta
+       * una variación mínima para que el satinado no sea plano. */
+      const roughValue = Math.max(
+        120,
+        Math.min(
+          252,
+          Math.round(
+            LEATHER_BODY_ROUGHNESS_SURFACE +
+              (LEATHER_BODY_ROUGHNESS_CARVED - LEATHER_BODY_ROUGHNESS_SURFACE) * ink +
+              grainRaw * 0.12,
+          ),
+        ),
+      );
 
       if (carved) {
         /* 1. Altura: 235 = superficie, 15 = fondo hundido. */
-        const baseSurfaceH = 235 + grainOffset * 0.45;
+        const baseSurfaceH = 235 + grainOffset * LEATHER_BODY_GRAIN_AMPLITUDE;
         const heightValue = Math.max(
           0,
           Math.min(255, Math.round(baseSurfaceH - ink * 215)),
@@ -197,8 +278,6 @@ export function composeLeatherBodyEngraving(
         heightImg.data[idx + 2] = heightValue;
         heightImg.data[idx + 3] = 255;
 
-        /* 2. Rugosidad: cuero satinado (~0.68) vs. surco quemado (~0.94). */
-        const roughValue = Math.max(120, Math.min(252, Math.round(173 + ink * 68)));
         roughImg.data[idx] = roughValue;
         roughImg.data[idx + 1] = roughValue;
         roughImg.data[idx + 2] = roughValue;
@@ -219,7 +298,7 @@ export function composeLeatherBodyEngraving(
         colorImg.data[idx + 3] = 255;
       } else {
         /* Grabado claro / dorado tenue hundido. */
-        const baseSurfaceH = 230 + grainOffset * 0.45;
+        const baseSurfaceH = 230 + grainOffset * LEATHER_BODY_GRAIN_AMPLITUDE;
         const heightValue = Math.max(
           0,
           Math.min(255, Math.round(baseSurfaceH - ink * 175)),
@@ -229,7 +308,6 @@ export function composeLeatherBodyEngraving(
         heightImg.data[idx + 2] = heightValue;
         heightImg.data[idx + 3] = 255;
 
-        const roughValue = Math.max(95, Math.min(240, Math.round(175 - ink * 55)));
         roughImg.data[idx] = roughValue;
         roughImg.data[idx + 1] = roughValue;
         roughImg.data[idx + 2] = roughValue;

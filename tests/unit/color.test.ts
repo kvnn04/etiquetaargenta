@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   METAL_PRESETS,
   BODY_PRESETS,
+  LEATHER_BODY_PRESET,
   FREE_BODY_PBR,
   ANODIZED_VIROLA_PBR,
   resolveVirolaPbr,
@@ -62,11 +63,15 @@ describe('R1 — Tabla PBR canónica', () => {
 
     it('cuero_negro tiene los parámetros PBR correctos', () => {
       expect(BODY_PRESETS.cuero_negro.pbr).toEqual({
-        color: '#171311',
+        color: '#141417',
         metalness: 0.0,
-        roughness: 0.62,
+        roughness: 0.65,
       });
     });
+  });
+
+  it('Imperial y Torpedo arrancan con el preset de cuero negro', () => {
+    expect(LEATHER_BODY_PRESET).toBe('cuero_negro');
   });
 
   it('FREE_BODY_PBR tiene los valores correctos', () => {
