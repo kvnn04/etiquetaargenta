@@ -13,7 +13,6 @@
  *    R2 de spec_auth). En el propio editor el taller siempre ve su logo.
  *  - Sin WhatsApp válido ⇒ CTA de código de aprobación (R5:
  *    APROBADA-{VARIANTE}-{LINKID}), jamás un wa.me inválido.
- *  - `location` jamás se imprime (R2: interna). Ni siquiera se devuelve.
  * ============================================================================ */
 
 import { BRAND_NAME, BRAND_FALLBACK_TITLE } from '@/lib/brand';
@@ -34,7 +33,6 @@ export interface BrandingProfile {
   logoUrl?: string | null;
   logoThumbUrl?: string | null;
   whatsappE164?: string | null;
-  instagramHandle?: string | null;
 }
 
 export interface ResolvedBranding {
@@ -46,8 +44,6 @@ export interface ResolvedBranding {
   logoThumbUrl: string | null;
   /** true ⇒ el logo del taller puede ir en ESTE output (matriz R2). */
   logoAllowed: boolean;
-  /** Handle normalizado para etiqueta de la ficha; null ⇒ fila oculta (R3). */
-  instagramHandle: string | null;
   /** CTA de aprobación según tenga o no WhatsApp (R3/R5). */
   cta: ApprovalCta;
 }
@@ -78,12 +74,6 @@ export function initialsOf(name: string | null | undefined): string {
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join('');
-}
-
-/** Instagram canónico: quita '@' y espacios, fuerza minúsculas; null si inválido (§6). */
-export function normalizeInstagram(raw: string | null | undefined): string | null {
-  const handle = (raw ?? '').trim().replace(/^@+/, '').toLowerCase();
-  return /^[a-z0-9._]{1,30}$/.test(handle) ? handle : null;
 }
 
 /** Solo dígitos — el input de WhatsApp filtra no-dígitos al pegar (§6). */
@@ -187,8 +177,6 @@ export function resolveBranding(
   const logoAllowed = gate('brand.output.white-label', plan);
   const logoThumbUrl = logoAllowed && profile.logoThumbUrl ? profile.logoThumbUrl : null;
 
-  const instagramHandle = normalizeInstagram(profile.instagramHandle);
-
   const cta: ApprovalCta = isUsableWhatsapp(profile.whatsappE164)
     ? { kind: 'whatsapp', href: `https://wa.me/${profile.whatsappE164.slice(1)}` }
     : {
@@ -198,5 +186,5 @@ export function resolveBranding(
         helper: 'Ponete en contacto con tu vendedor indicando que aprobaste la Opción B.',
       };
 
-  return { title, initials, logoThumbUrl, logoAllowed, instagramHandle, cta };
+  return { title, initials, logoThumbUrl, logoAllowed, cta };
 }

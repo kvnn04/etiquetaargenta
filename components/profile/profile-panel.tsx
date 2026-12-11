@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
@@ -10,12 +10,10 @@ import {
   FileText,
   ImageOff,
   Mail,
-  MapPin,
   RefreshCw,
   Scale,
   ShieldCheck,
   Trash2,
-  AtSign,
   Phone,
   UserMinus,
 } from 'lucide-react';
@@ -27,6 +25,7 @@ import LegalFooter from '@/components/legal/legal-footer';
 import { LEGAL_LINKS } from '@/lib/legal/links';
 import DangerConfirm from '@/components/profile/danger-confirm';
 import SecurityCard from '@/components/profile/security-card';
+import PaywallModal, { type PriceInfo } from '@/components/paywall/paywall-modal';
 import SubscriptionCard, {
   type PaymentRowView,
   type PagoBanner,
@@ -44,7 +43,8 @@ import {
   completionCopy,
   completionPct,
 } from '@/lib/profile';
-import { digitsOnly, initialsOf, normalizeInstagram, splitE164, toE164, WHATSAPP_PREFIXES } from '@/lib/branding';
+import { formatArs } from '@/lib/payments/core';
+import { digitsOnly, initialsOf, splitE164, toE164, WHATSAPP_PREFIXES } from '@/lib/branding';
 
 /* ==========================================================================
  * PANEL DE PERFIL — spec registro §4 (posición 2).
@@ -55,8 +55,6 @@ import { digitsOnly, initialsOf, normalizeInstagram, splitE164, toE164, WHATSAPP
 interface EditableFields {
   brandName: string;
   whatsappE164: string;
-  instagramHandle: string;
-  location: string;
 }
 
 interface LogoProps {
@@ -136,10 +134,6 @@ export default function ProfilePanel({
   const prefixOptions = WHATSAPP_PREFIXES.some((p) => p.code === waPrefix)
     ? WHATSAPP_PREFIXES
     : [{ code: waPrefix, label: `Otro (+${waPrefix})` }, ...WHATSAPP_PREFIXES];
-  const [instagramRaw, setInstagramRaw] = useState(
-    initial.instagramHandle ? `@${initial.instagramHandle}` : '',
-  );
-  const [location, setLocation] = useState(initial.location);
 
   const [flash, setFlash] = useState<Record<string, boolean>>({});
   const [fieldError, setFieldError] = useState<Record<string, string | null>>({});
@@ -148,21 +142,38 @@ export default function ProfilePanel({
   const [dragOver, setDragOver] = useState(false);
   const [dangerOpen, setDangerOpen] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [paywallOpen, setPaywallOpen] = useState(false);
+  const [price, setPrice] = useState<PriceInfo | null>(null);
+  const [priceError, setPriceError] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const flashTimer = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
-  const instagram = normalizeInstagram(instagramRaw);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/config/pricing')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((data: { amount: number; currency: string; updatedAt: string }) => {
+        if (alive) {
+          setPrice({ amount: data.amount, currency: data.currency, updatedAt: data.updatedAt });
+        }
+      })
+      .catch(() => {
+        if (alive) setPriceError(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const priceText = price ? formatArs(price.amount, price.currency) : null;
   const whatsappE164 = toE164(waPrefix, waDigits);
   const whatsappInvalid = waDigits.length > 0 && !whatsappE164;
-  const instagramInvalid = instagramRaw.trim().length > 0 && !instagram;
 
   const completeness = {
     logoUrl: logo.stored ? 'set' : null,
     whatsappE164: whatsappE164,
     brandName: brandName,
-    instagramHandle: instagram,
-    location: location,
   };
   const pct = completionPct(completeness);
 
@@ -336,6 +347,8 @@ export default function ProfilePanel({
         lastSyncedAtMs={billing.lastSyncedAtMs}
         accountEmail={billing.accountEmail}
         support={billing.support}
+        priceText={priceText}
+        onUpgrade={() => setPaywallOpen(true)}
       />
 
       {/* ---------------------------------------------------------------- */}
@@ -504,75 +517,6 @@ export default function ProfilePanel({
         <FieldFooter flash={flash.whatsapp} error={fieldError.whatsapp} />
       </section>
 
-      {/* Instagram (normaliza a minúsculas sin @) -------------------------- */}
-      <section className="rounded-xl border border-line bg-panel p-4">
-        <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-muted-strong">
-          <AtSign className="h-4 w-4" /> Instagram
-        </h3>
-        <p className="mt-2 text-base text-foreground/90">
-          Aparece en la ficha cuando lo completás.
-        </p>
-        <div className="mt-3 flex items-center gap-2">
-          <Input
-            value={instagramRaw}
-            onChange={(e) => setInstagramRaw(e.target.value)}
-            onBlur={(e) => setInstagramRaw((v) => (v.trim() ? `@${normalizeInstagram(v) ?? v.replace(/^@+/, '')}` : ''))}
-            placeholder="@taller.delvalle"
-            maxLength={31}
-            invalid={instagramInvalid}
-          />
-          <Button
-            variant="outline"
-            size="md"
-            disabled={instagramInvalid || instagram === initial.instagramHandle}
-            onClick={() =>
-              void saveField(
-                'instagram',
-                { instagram_handle: instagram },
-                'Instagram actualizado.',
-              )
-            }
-          >
-            Guardar
-          </Button>
-        </div>
-        {instagramInvalid && (
-          <p className="mt-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-base text-warning">
-            Usá letras, números, puntos y guion bajo.
-          </p>
-        )}
-        <FieldFooter flash={flash.instagram} error={fieldError.instagram} />
-      </section>
-
-      {/* Ubicación (R2: SOLO perfil interno) -------------------------------- */}
-      <section className="rounded-xl border border-line bg-panel p-4">
-        <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[.14em] text-muted-strong">
-          <MapPin className="h-4 w-4" /> Ubicación
-        </h3>
-        <p className="mt-2 text-base text-foreground/90">
-          Solo visible para vos. No se muestra en fichas ni enlaces.
-        </p>
-        <div className="mt-3 flex items-center gap-2">
-          <Input
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            placeholder="Ciudad, provincia"
-            maxLength={80}
-          />
-          <Button
-            variant="outline"
-            size="md"
-            disabled={location.trim() === initial.location}
-            onClick={() =>
-              void saveField('location', { location: location.trim() || null }, 'Ubicación actualizada.')
-            }
-          >
-            Guardar
-          </Button>
-        </div>
-        <FieldFooter flash={flash.location} error={fieldError.location} />
-      </section>
-
       {/* Email verificado (R7): derivado de auth, info de pago en 8–10 ----- */}
       <section className="flex items-center gap-2.5 rounded-xl border border-line bg-panel px-4 py-3.5 text-base text-foreground/90">
         <Mail className="h-5 w-5 text-muted" />
@@ -724,6 +668,14 @@ export default function ProfilePanel({
       {/* Posición 12 (R13.2): footer legal con los dos botones. */}
       <LegalFooter variant="compact" className="mt-2 rounded-xl border border-line" />
       </div>
+
+      <PaywallModal
+        open={paywallOpen}
+        price={price}
+        priceError={priceError}
+        legalVersions={legal.current}
+        onClose={() => setPaywallOpen(false)}
+      />
     </>
   );
 }

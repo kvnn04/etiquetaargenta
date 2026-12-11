@@ -41,7 +41,6 @@ function testBrand(overrides: Partial<ResolvedBranding> = {}): ResolvedBranding 
     initials: 'EA',
     logoThumbUrl: null,
     logoAllowed: false,
-    instagramHandle: 'etiqueta.argenta',
     cta: { kind: 'whatsapp', href: 'https://wa.me/5491100000000' },
     ...overrides,
   };
@@ -240,14 +239,13 @@ describe('R1/R5 — captureFichaSnapshot: grilla congelada + margen canónico', 
   it('R4: la marca va EXACTAMENTE como resolveBranding la resolvió', () => {
     const snap = captureFichaSnapshot(
       baseInput({
-        brand: testBrand({ title: 'YunqueDeIdeas · MATE PERSONALIZADO', initials: 'MT', instagramHandle: null }),
+        brand: testBrand({ title: 'YunqueDeIdeas · MATE PERSONALIZADO', initials: 'MT' }),
         whatsappE164: null,
       }),
     );
     expect(snap.brand.title).toBe('YunqueDeIdeas · MATE PERSONALIZADO');
     expect(snap.brand.initials).toBe('MT');
     expect(snap.brand.logoThumbUrl).toBeNull();
-    expect(snap.brand.instagramHandle).toBeNull(); // sin IG ⇒ pie removido
     expect(snap.brand.whatsappE164).toBeNull(); // sin WA ⇒ pie sin CTA claro
   });
 

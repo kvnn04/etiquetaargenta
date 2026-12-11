@@ -104,7 +104,6 @@ export interface PublicLinkView {
     logoUrl: string | null;
     /** E.164 SIN '+' (solo dígitos) — whatsappApprovalHref lo consume. */
     whatsapp: string | null;
-    instagram: string | null;
   };
   mate: {
     /** id del catálogo SIEMPRE válido (fallback camionero, QA/R4). */
@@ -197,13 +196,11 @@ function normalizeWorkshop(raw: unknown): PublicLinkView['workshop'] {
     name?: unknown;
     logoUrl?: unknown;
     whatsapp?: unknown;
-    instagram?: unknown;
   };
   return {
     name: typeof w.name === 'string' && w.name.trim().length > 0 ? w.name.trim() : BRAND_NAME,
     logoUrl: typeof w.logoUrl === 'string' && w.logoUrl.startsWith('http') ? w.logoUrl : null,
     whatsapp: typeof w.whatsapp === 'string' ? w.whatsapp.replace(/\D/g, '') || null : null,
-    instagram: typeof w.instagram === 'string' && w.instagram.trim().length > 0 ? w.instagram.trim() : null,
   };
 }
 

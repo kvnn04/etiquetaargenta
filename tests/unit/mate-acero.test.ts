@@ -73,7 +73,6 @@ function testBrand(): ResolvedBranding {
     initials: 'TC',
     logoThumbUrl: null,
     logoAllowed: false,
-    instagramHandle: 'taller.conico',
     cta: { kind: 'whatsapp', href: 'https://wa.me/5491100000000' },
   };
 }
@@ -350,7 +349,6 @@ describe('Mate Térmico de Acero — ficha y enlace', () => {
         name: 'Taller Cónico',
         logoUrl: null,
         whatsapp: '5491100000000',
-        instagram: null,
       },
       mateConfig,
       variants: [

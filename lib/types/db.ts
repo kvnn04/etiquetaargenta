@@ -20,8 +20,6 @@ export interface UserRecord {
   logo_url: string | null;
   logo_thumb_url: string | null;
   whatsapp_e164: string | null;
-  instagram_handle: string | null;
-  location: string | null;
   deleted_at: string | null;
 }
 

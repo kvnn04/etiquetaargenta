@@ -66,7 +66,6 @@ function brand() {
     initials: 'EA',
     logoThumbUrl: null,
     logoAllowed: false,
-    instagramHandle: 'etiqueta.argenta',
     cta: { kind: 'whatsapp' as const, href: 'https://wa.me/5491100000000' },
   };
 }
@@ -462,7 +461,7 @@ describe('payload y visor del enlace — familia matebox', () => {
       linkId: 'abc123',
       nowMs: 1_700_000_000_000,
       expiresMs: 1_700_000_000_000 + 30 * 24 * 3600_000,
-      workshop: { name: 'Taller', logoUrl: null, whatsapp: null, instagram: null },
+      workshop: { name: 'Taller', logoUrl: null, whatsapp: null },
       mateConfig: {
         model: MATEBOX_MODEL_ID,
         extDiameter: 150,
@@ -509,7 +508,7 @@ describe('payload y visor del enlace — familia matebox', () => {
       linkId: 'abc123',
       createdAt: new Date(1_700_000_000_000).toISOString(),
       expiresAt: new Date(1_700_000_000_000 + 30 * 24 * 3600_000).toISOString(),
-      workshop: { name: 'Taller', logoUrl: null, whatsapp: null, instagram: null },
+      workshop: { name: 'Taller', logoUrl: null, whatsapp: null },
       mateConfig: {
         model: MATEBOX_MODEL_ID,
         extDiameter: 150,

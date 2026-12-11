@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CircleX, Download, ExternalLink, Mail, RefreshCw } from 'lucide-react';
+import { CircleX, Download, ExternalLink, Mail, RefreshCw, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button';
@@ -171,6 +171,8 @@ export default function SubscriptionCard({
   lastSyncedAtMs,
   accountEmail,
   support,
+  priceText,
+  onUpgrade,
 }: {
   sub: SubscriptionView | null;
   payments: PaymentRowView[];
@@ -179,6 +181,10 @@ export default function SubscriptionCard({
   lastSyncedAtMs: number | null;
   accountEmail: string | null;
   support: SupportChannels;
+  /** Precio vigente para el CTA de compra (null ⇒ solo “Pasar a PRO”). */
+  priceText: string | null;
+  /** Abre el Paywall sin salir de Perfil. */
+  onUpgrade: () => void;
 }) {
   const router = useRouter();
   const planPro = sub?.plan === 'pro';
@@ -188,6 +194,12 @@ export default function SubscriptionCard({
   const nextChargeMs = !planPro && anchorDay ? nextCycleDateMs(anchorDay, nowMs) : null;
   const frozenText =
     sub?.priceFrozen != null ? formatPricePerMonth(sub.priceFrozen, sub.currency) : null;
+  /* Plan Free sin ciclo vivo: el CTA de compra va acá, no escondido en el editor.
+   * Gracia y revocada conservan sus acciones propias (tarjeta / reactivar). */
+  const canUpgrade =
+    !planPro &&
+    !planGrace &&
+    (sub == null || sub.status === 'sin_suscripcion' || sub.status === 'inactiva');
   /* Solo el pago que FINANCIA el ciclo vigente importa para el aviso parcial
    * (un parcial de un ciclo pasado queda en el historial, sin banner). */
   const fundingPayment = payments.find(
@@ -446,6 +458,21 @@ export default function SubscriptionCard({
           {badge.label}
         </span>
       </div>
+
+      {canUpgrade && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent/30 bg-accent/10 px-3.5 py-3">
+          <div>
+            <p className="text-base font-semibold text-foreground">Pasá al Plan PRO</p>
+            <p className="text-base text-muted-strong">
+              Sin marca de agua, fichas en HD y más enlaces para compartir.
+            </p>
+          </div>
+          <Button variant="primary" size="sm" onClick={onUpgrade}>
+            <Sparkles className="h-3.5 w-3.5" aria-hidden />
+            Pasar a PRO{priceText ? ` · ${priceText}` : ''}
+          </Button>
+        </div>
+      )}
 
       {/* -------------------------------------------------------------- */}
       {/* Retorno del Checkout Pro (§4): banner inline honesto            */}

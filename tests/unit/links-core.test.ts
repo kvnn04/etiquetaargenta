@@ -226,7 +226,6 @@ describe('R4 — buildLinkPayload: schemaVersion 2 congelado al publicar', () =>
         name: 'Etiqueta Argenta',
         logoUrl: 'https://cdn.example/logo.png',
         whatsapp: '5491112345678',
-        instagram: 'etiqueta.argenta',
       },
       mateConfig: {
         model: 'imperial',

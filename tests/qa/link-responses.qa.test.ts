@@ -103,7 +103,6 @@ async function seedLink(input: {
       name: 'Taller QA 14',
       logoUrl: null,
       whatsapp: input.whatsapp === undefined ? WHATSAPP : input.whatsapp,
-      instagram: null,
     },
     mateConfig: {
       model: 'camionero',

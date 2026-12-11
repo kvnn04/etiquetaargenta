@@ -27,7 +27,6 @@ const WORKSHOP = {
   name: 'Taller Karina',
   logoUrl: null,
   whatsapp: '5491100000000',
-  instagram: null,
 };
 
 const THERMO_MATE: LinkMateConfigBlock = {

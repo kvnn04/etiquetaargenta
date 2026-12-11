@@ -65,8 +65,8 @@ export default async function PrivacyPage() {
           identificador de Google si elegís OAuth, estado de verificación del email y fecha de alta.
         </li>
         <li>
-          <strong>Perfil del taller:</strong> nombre del taller, nombre de marca, logo, WhatsApp,
-          Instagram y ciudad/provincia que cargues voluntariamente.
+          <strong>Perfil del taller:</strong> nombre del taller, nombre de marca, logo y WhatsApp
+          que cargues voluntariamente.
         </li>
         <li>
           <strong>Trabajo:</strong> proyectos, diseños, medidas, colores, texturas SVG/PNG que

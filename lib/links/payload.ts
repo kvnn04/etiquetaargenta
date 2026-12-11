@@ -154,7 +154,6 @@ export interface LinkWorkshopBlock {
   name: string;
   logoUrl: string | null; // null ⇒ el visor cae a iniciales / "MI TALLER" (spec usuario)
   whatsapp: string | null; // E.164 SIN '+' (wa.me usa dígitos)
-  instagram: string | null;
 }
 
 /** Bloque mateConfig del payload (R4). */

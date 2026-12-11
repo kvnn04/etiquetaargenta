@@ -73,7 +73,6 @@ function testBrand(): ResolvedBranding {
     initials: 'TR',
     logoThumbUrl: null,
     logoAllowed: false,
-    instagramHandle: 'taller.recto',
     cta: { kind: 'whatsapp', href: 'https://wa.me/5491100000000' },
   };
 }
@@ -373,7 +372,6 @@ describe('Mate Recto — ficha y enlace', () => {
         name: 'Taller Recto',
         logoUrl: null,
         whatsapp: '5491100000000',
-        instagram: null,
       },
       mateConfig,
       variants: [

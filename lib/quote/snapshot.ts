@@ -178,8 +178,6 @@ export interface FichaBrandBlock {
   initials: string;
   /** R4: thumb del logo SOLO si el plan lo habilita (white-label PRO); null ⇒ escudo. */
   logoThumbUrl: string | null;
-  /** R4: handle normalizado sin '@'; null ⇒ la columna/ícono NO se emite. */
-  instagramHandle: string | null;
   /** R4: E.164 válido; null ⇒ pie sin CTA claro (degradación plana). */
   whatsappE164: string | null;
 }
@@ -542,7 +540,6 @@ export function captureFichaSnapshot(input: CaptureFichaInput): FichaSnapshot {
       title: brand.title,
       initials: brand.initials,
       logoThumbUrl: brand.logoThumbUrl,
-      instagramHandle: brand.instagramHandle,
       whatsappE164: input.whatsappE164 ?? null,
     },
     overflow: grabadoSinDiseno ? null : overflow,
@@ -595,7 +592,6 @@ export function hashFichaSnapshot(s: FichaSnapshot): string {
     s.observaciones,
     s.brand.title,
     s.brand.logoThumbUrl ?? 'nologo',
-    s.brand.instagramHandle ?? 'noig',
     s.brand.whatsappE164 ?? 'nowapp',
     s.hasDesign ? 'design' : 'nodesign',
     s.hasProject ? 'project' : 'noproject',

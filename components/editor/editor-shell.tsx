@@ -103,8 +103,6 @@ export interface ShellProfile {
   logoThumbUrl?: string | null;
   /** Pos 9 (R4): pie de la Ficha con CTA de WhatsApp. */
   whatsappE164: string | null;
-  /** Pos 9 (R4): pie de la Ficha con el handle de Instagram. */
-  instagramHandle: string | null;
 }
 
 /* Acciones pay-gated — pos 9: Foto HD y Ficha Técnica YA EXPORTAN (ticket R7
@@ -677,7 +675,6 @@ export default function EditorShell({
         brandName: profile.brandName,
         displayName: profile.baseName,
         logoThumbUrl: profile.logoThumbUrl ?? null,
-        instagramHandle: profile.instagramHandle,
       },
       { plan: profile.plan },
     );
@@ -1340,7 +1337,6 @@ export default function EditorShell({
           workshopSlug: profile.workshopSlug,
           logoThumbUrl: profile.logoThumbUrl ?? null,
           whatsappE164: profile.whatsappE164,
-          instagramHandle: profile.instagramHandle,
         }}
         onPaywallRequest={() => setPaywallOpen(true)}
         observaciones={obsText}

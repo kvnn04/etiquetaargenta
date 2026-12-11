@@ -132,7 +132,6 @@ interface ProfileRow {
   /** PATH guardado en la DB dentro del bucket branding (columna real: logo_url). */
   logo_url?: string | null;
   whatsapp_e164?: string | null; // E.164 (pos 9)
-  instagram_handle?: string | null;
 }
 
 /** Claves exactas del jsonb projects.state que arman el mateConfig (R4). */
@@ -367,7 +366,7 @@ export async function POST(request: NextRequest) {
   /* ── Branding del taller → workshop (cada versión congela SU marca, R1) ── */
   const profileRes = await service
     .from('users')
-    .select('base_name, brand_name, workshop_slug, logo_url, whatsapp_e164, instagram_handle')
+    .select('base_name, brand_name, workshop_slug, logo_url, whatsapp_e164')
     .eq('id', user.id)
     .maybeSingle<ProfileRow>();
   if (profileRes.error) {
@@ -598,7 +597,6 @@ export async function POST(request: NextRequest) {
       name: workshopName || 'MI TALLER',
       logoUrl,
       whatsapp: (profile?.whatsapp_e164 ?? '').replace(/[^0-9]/g, '') || null,
-      instagram: profile?.instagram_handle?.trim() || null,
     },
     mateConfig,
     variants: normalizedDrafts,

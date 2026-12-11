@@ -70,8 +70,6 @@ export interface QuoteModalProfile {
   logoThumbUrl: string | null;
   /** E.164 del Perfil (pie con CTA WhatsApp, R4). */
   whatsappE164: string | null;
-  /** Handle de Instagram del Perfil (pie, R4). */
-  instagramHandle: string | null;
 }
 
 type ExportKind = 'png' | 'pdf';
@@ -198,7 +196,6 @@ export default function QuoteModal({
         brandName: profile.brandName,
         displayName: profile.baseName,
         logoThumbUrl: profile.logoThumbUrl,
-        instagramHandle: profile.instagramHandle,
       },
       { plan },
     );

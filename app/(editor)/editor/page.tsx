@@ -69,7 +69,6 @@ export default async function EditorPage({
           graceExpiresAt: null,
           logoThumbUrl: null,
           whatsappE164: null,
-          instagramHandle: null,
         }}
       />
     );
@@ -109,7 +108,7 @@ export default async function EditorPage({
   const { data } = await supabase
     .from('users')
     .select(
-      'id, base_name, plan, grace_expires_at, brand_name, workshop_slug, logo_thumb_url, deleted_at, whatsapp_e164, instagram_handle',
+      'id, base_name, plan, grace_expires_at, brand_name, workshop_slug, logo_thumb_url, deleted_at, whatsapp_e164',
     )
     .eq('id', user.id)
     .maybeSingle<UserRecord>();
@@ -134,9 +133,8 @@ export default async function EditorPage({
     plan,
     graceExpiresAt: data?.grace_expires_at ?? null,
     logoThumbUrl,
-    // Pos 9 (R4): pie de la Ficha con CTA de WhatsApp + handle de Instagram.
+    // Pos 9 (R4): pie de la Ficha con CTA de WhatsApp.
     whatsappE164: data?.whatsapp_e164 ?? null,
-    instagramHandle: data?.instagram_handle ?? null,
   };
 
   /* ── Proyecto inicial (server-side) ────────────────────────────────────────

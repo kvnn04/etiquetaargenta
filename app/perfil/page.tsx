@@ -63,7 +63,7 @@ export default async function ProfilePage({
   const { data: row } = await supabase
     .from('users')
     .select(
-      'id, base_name, brand_name, logo_url, logo_thumb_url, whatsapp_e164, instagram_handle, location, deleted_at, plan, grace_expires_at',
+      'id, base_name, brand_name, logo_url, logo_thumb_url, whatsapp_e164, deleted_at, plan, grace_expires_at',
     )
     .eq('id', user.id)
     .maybeSingle();
@@ -232,8 +232,6 @@ export default async function ProfilePage({
         initial={{
           brandName: row.brand_name ?? '',
           whatsappE164: row.whatsapp_e164 ?? '',
-          instagramHandle: row.instagram_handle ?? '',
-          location: row.location ?? '',
         }}
         logo={{
           stored: Boolean(row.logo_url),

@@ -79,7 +79,6 @@ function testBrand(): ResolvedBranding {
     initials: 'TQ',
     logoThumbUrl: null,
     logoAllowed: false,
-    instagramHandle: 'taller.quencher',
     cta: { kind: 'whatsapp', href: 'https://wa.me/5491100000000' },
   };
 }
@@ -415,7 +414,6 @@ describe('Quencher — ficha y enlace', () => {
         name: 'Taller Quencher',
         logoUrl: null,
         whatsapp: '5491100000000',
-        instagram: null,
       },
       mateConfig,
       variants: [

@@ -5,7 +5,6 @@ import {
   approvalCode,
   digitsOnly,
   initialsOf,
-  normalizeInstagram,
   resolveBranding,
   splitE164,
   toE164,
@@ -135,51 +134,23 @@ describe('CTA de aprobación (R3/R5) — palette de degradación', () => {
   });
 });
 
-describe('Instagram (§6 normalización)', () => {
-  it('strip @ + minúsculas', () => {
-    expect(normalizeInstagram('@Taller.DelValle')).toBe('taller.delvalle');
-  });
-  it('permite letras/números/._ y bloquea lo demás', () => {
-    expect(normalizeInstagram('taller_delvalle')).toBe('taller_delvalle');
-    expect(normalizeInstagram('taller delvalle')).toBeNull();
-    expect(normalizeInstagram('hot 🔥')).toBeNull();
-  });
-  it('30 caracteres máximo', () => {
-    expect(normalizeInstagram('a'.repeat(30))).toBe('a'.repeat(30));
-    expect(normalizeInstagram('a'.repeat(31))).toBeNull();
-  });
-});
-
-describe('ubicación interna jamás impresa (R2 del módulo)', () => {
-  it('el resuelto no exponga location aunque la fila la tenga', () => {
-    const resolved = resolveBranding(
-      { brandName: 'Firma', location: 'Vicente López' } as never,
-      { plan: 'pro' },
-    );
-    expect(Object.keys(resolved)).not.toContain('location');
-    expect(JSON.stringify(resolved)).not.toContain('Vicente');
-  });
-});
-
-describe('completitud del perfil (§4: 5 campos × 20 %)', () => {
+describe('completitud del perfil (§4: 3 campos)', () => {
   const fully = {
     logoUrl: 'branding/u/logo.webp',
     whatsappE164: '+541123456789',
     brandName: 'Firma',
-    instagramHandle: 'firma.laser',
-    location: 'Bernal',
   };
   it('vacío ⇒ 0 %, completo ⇒ 100 %', () => {
-    expect(completionPct({ logoUrl: null, whatsappE164: null, brandName: null, instagramHandle: null, location: null })).toBe(0);
+    expect(completionPct({ logoUrl: null, whatsappE164: null, brandName: null })).toBe(0);
     expect(completionPct(fully)).toBe(100);
   });
-  it('+20 % por cada campo', () => {
-    expect(completionPct({ ...fully, location: null })).toBe(80);
-    expect(completionPct({ ...fully, instagramHandle: null, location: null })).toBe(60);
+  it('cada campo suma un tercio del total', () => {
+    expect(completionPct({ ...fully, brandName: null })).toBe(67);
+    expect(completionPct({ ...fully, logoUrl: null, brandName: null })).toBe(33);
   });
   it('el copy menciona porcentaje y prioriza WhatsApp primero', () => {
     const copy = completionCopy({ ...fully, whatsappE164: null });
-    expect(copy).toMatch(/^Perfil al 80 % — así se imprimirá en tus fichas\./);
+    expect(copy).toMatch(/^Perfil al 67 % — así se imprimirá en tus fichas\./);
     expect(copy).toContain('WhatsApp');
   });
   it('al 100 % el copy se compone con el caso perfecto', () => {

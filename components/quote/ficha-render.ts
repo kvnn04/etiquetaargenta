@@ -4,7 +4,7 @@
  * R6 — El ÚNICO motor es `makeQuoteCanvas`: PNG a escala 2× con lado mínimo
  *      2160 px (ancho fijo 1080 CSS × 2), alto ajustado AUTOMÁTICAMENTE al
  *      contenido (9 tarjetas + observaciones + pie del taller) sin superponer
- *      datos con el contacto de WhatsApp/Instagram. Archivo ≤ 5 MB (el render
+ *      datos con el contacto de WhatsApp. Archivo ≤ 5 MB (el render
  *      embebido pasa por un JPEG intermedio controlado: comprime la única
  *      zona fotorrealista y deja el resto como arte plano, el PNG más liviano).
  * R2 — Encabezado: marca del taller + vista previa HD del render (con las
@@ -13,9 +13,9 @@
  *      coloreada (verde / ámbar) según estado;
  * R4 — Degradación de marca heredada de `resolveBranding()` (pos 2, única
  *      implementación): sin logo ⇒ escudo con iniciales; sin nombre ⇒
- *      "YunqueDeIdeas · MATE PERSONALIZADO"; sin Instagram ⇒ columna/ícono
- *      removido; sin WhatsApp ⇒ pie sin CTA claro. La ausencia de datos
- *      opcionales jamás bloquea el export (degradación progresiva).
+ *      "YunqueDeIdeas · MATE PERSONALIZADO"; sin WhatsApp ⇒ pie sin CTA
+ *      claro. La ausencia de datos opcionales jamás bloquea el export
+ *      (degradación progresiva).
  * R5 — Observaciones: máximo 2 líneas con truncado elegante a `…` preservando
  *      palabras enteras (única vía: lib/quote/texts). Campo opcional: sin
  *      texto ⇒ el bloque NO se emite (sin bloques vacíos).
@@ -2206,12 +2206,6 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   ctx.fillStyle = P.ink;
   ctx.font = font(15, 700);
   ctx.fillText(s.brand.title, PAD, y);
-  const titleW = ctx.measureText(s.brand.title).width;
-  if (s.brand.instagramHandle) {
-    ctx.fillStyle = P.muted;
-    ctx.font = font(12, 600);
-    ctx.fillText(`· @${s.brand.instagramHandle}`, PAD + titleW + 12, y + 0.5);
-  }
   if (s.linkId) {
     ctx.fillStyle = P.muted;
     ctx.font = font(11, 600);

@@ -28,7 +28,7 @@ function payloadFixture(overrides?: Partial<LinkPayload>): LinkPayload {
     linkId: '3a8f9b',
     createdAt: '2026-01-01T00:00:00.000Z',
     expiresAt: '2026-01-31T00:00:00.000Z',
-    workshop: { name: 'Taller Karina', logoUrl: null, whatsapp: '5491100000000', instagram: null },
+    workshop: { name: 'Taller Karina', logoUrl: null, whatsapp: '5491100000000' },
     mateConfig: {
       model: 'imperial',
       extDiameter: 135,
