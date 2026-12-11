@@ -37,11 +37,20 @@ export const LEATHER_BODY_LATHE_SEGMENTS = 320;
 export const LEATHER_BODY_ROUGHNESS_SURFACE = 166; // ≈ 0.65
 export const LEATHER_BODY_ROUGHNESS_CARVED = 242; // ≈ 0.95
 
-/** Amplitud del grano en el mapa de altura (escala 0–255). */
-export const LEATHER_BODY_GRAIN_AMPLITUDE = 2.2;
+/**
+ * Amplitud del grano en el mapa de altura (escala 0–255). Mismo valor del
+ * prototipo: el relieve del cuero tiene que leerse sin tapar el bisel del
+ * grabado. Un grano más alto convierte la superficie en ruido y la vuelve
+ * borrosa bajo la luz.
+ */
+export const LEATHER_BODY_GRAIN_AMPLITUDE = 0.45;
 
-/** Factores del material: bump de superficie y bias del displacement. */
-export const LEATHER_BODY_BUMP_SCALE_FACTOR = 2;
+/**
+ * Factores del material. `LEATHER_BODY_BUMP_SCALE_FACTOR` es ADIMENSIONAL
+ * (multiplica la altura normalizada del mapa), igual que en el prototipo;
+ * no se convierte a mm como el `displacementScale`.
+ */
+export const LEATHER_BODY_BUMP_SCALE_FACTOR = 1.65;
 export const LEATHER_BODY_DISPLACEMENT_BIAS_FACTOR = 0.92;
 
 const LEATHER_GRAIN_SIZE = 512;
@@ -71,8 +80,8 @@ export function leatherGrainCanvas(): HTMLCanvasElement {
     const x = Math.random() * size;
     const y = Math.random() * size;
     const radius = 0.6 + Math.random() * 1.4;
-    /* Más contraste que el prototipo para que el grano se lea sobre negro. */
-    const shade = Math.random() > 0.5 ? 104 : 152;
+    /* Mismo contraste del prototipo: un grano más duro se ve como ruido. */
+    const shade = Math.random() > 0.5 ? 145 : 110;
     ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
 
     for (const dx of x < radius ? [0, size] : x > size - radius ? [0, -size] : [0]) {
@@ -252,16 +261,15 @@ export function composeLeatherBodyEngraving(
       const grainOffset = grainRaw * (1 - ink * 0.72);
 
       /* Rugosidad compartida: superficie satinada (~0.65) que atrapa brillos,
-       * fondo del surco bien mate (~0.95) que absorbe la luz. El grano aporta
-       * una variación mínima para que el satinado no sea plano. */
+       * fondo del surco bien mate (~0.95) que absorbe la luz. Sin ruido de
+       * grano: así el brillo especular queda limpio y define el relieve. */
       const roughValue = Math.max(
         120,
         Math.min(
           252,
           Math.round(
             LEATHER_BODY_ROUGHNESS_SURFACE +
-              (LEATHER_BODY_ROUGHNESS_CARVED - LEATHER_BODY_ROUGHNESS_SURFACE) * ink +
-              grainRaw * 0.12,
+              (LEATHER_BODY_ROUGHNESS_CARVED - LEATHER_BODY_ROUGHNESS_SURFACE) * ink,
           ),
         ),
       );

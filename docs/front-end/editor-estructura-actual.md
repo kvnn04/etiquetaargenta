@@ -489,8 +489,11 @@ El cuerpo de cuero usa el compositor compartido `lib/leather-engraving.ts`:
 bisel 2 px + oclusión 5 px + sombreado por pendiente, mapas de color, altura y
 rugosidad. La altura alimenta `bumpMap` y `displacementMap` (bias negativo) y
 la malla del cuerpo se subdivide 160×320 para que el hundimiento no facetee.
-Los ajustes (incluida la profundidad) persisten con el proyecto; la imagen es
-de sesión.
+El `bumpScale` conserva el factor adimensional del prototipo (el relieve de
+superficie no se convierte a mm) y las texturas usan anisotropía máxima: así
+el grano y el bisel del grabado no se ven blandos al mirar el cuerpo de
+perfil. Los ajustes (incluida la profundidad) persisten con el proyecto; la
+imagen es de sesión.
 
 #### 5.6.3 `TorpedoDesignCard` — “Cuerpo de cuero”
 

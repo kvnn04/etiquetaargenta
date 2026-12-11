@@ -27,15 +27,23 @@ import {
   type LeatherBodyEngravingTargets,
 } from '@/lib/leather-engraving';
 
-/** La tesela de grano (512²) se repite 4×2 en la UV del cuerpo. */
-export const LEATHER_GRAIN_REPEAT_X = 4;
-export const LEATHER_GRAIN_REPEAT_Y = 2;
+/** La tesela de grano (512²) se repite 6×4 en la UV del cuerpo, como el HTML. */
+export const LEATHER_GRAIN_REPEAT_X = 6;
+export const LEATHER_GRAIN_REPEAT_Y = 4;
 
 /**
- * Fuerza del grano en el cuero liso. Se calibra contra el bump del cuerpo
- * grabado (amplitud del grano × factor de bump) para que ambos se vean igual.
+ * Fuerza del grano en el cuero liso. Es la MISMA constante adimensional del
+ * prototipo (`bumpScale: 0.006`): un valor más alto convierte la superficie
+ * negra en una mancha de ruido blando en vez de grano fino y definido.
  */
-export const LEATHER_GRAIN_BUMP_SCALE = 0.14;
+export const LEATHER_GRAIN_BUMP_SCALE = 0.006;
+
+/**
+ * Anisotropía de las texturas del cuerpo. Three la recorta al máximo real de
+ * la GPU; el prototipo usa exactamente ese máximo para que el grabado no se
+ * deshaga en mipmaps al mirar el cuerpo de perfil.
+ */
+export const LEATHER_BODY_TEXTURE_ANISOTROPY = 16;
 
 let grainTextureCache: CanvasTexture | null = null;
 
@@ -53,7 +61,7 @@ export function leatherGrainBumpTexture(): CanvasTexture | null {
   texture.wrapT = RepeatWrapping;
   texture.repeat.set(LEATHER_GRAIN_REPEAT_X, LEATHER_GRAIN_REPEAT_Y);
   texture.colorSpace = NoColorSpace;
-  texture.anisotropy = 8;
+  texture.anisotropy = LEATHER_BODY_TEXTURE_ANISOTROPY;
   grainTextureCache = texture;
   return texture;
 }
@@ -63,7 +71,7 @@ function colorTexture(canvas: HTMLCanvasElement): CanvasTexture {
   texture.colorSpace = SRGBColorSpace;
   texture.wrapS = RepeatWrapping;
   texture.wrapT = ClampToEdgeWrapping;
-  texture.anisotropy = 8;
+  texture.anisotropy = LEATHER_BODY_TEXTURE_ANISOTROPY;
   return texture;
 }
 
@@ -72,7 +80,7 @@ function dataTexture(canvas: HTMLCanvasElement): CanvasTexture {
   texture.colorSpace = NoColorSpace;
   texture.wrapS = RepeatWrapping;
   texture.wrapT = ClampToEdgeWrapping;
-  texture.anisotropy = 8;
+  texture.anisotropy = LEATHER_BODY_TEXTURE_ANISOTROPY;
   return texture;
 }
 
@@ -111,6 +119,8 @@ export function createEngravedLeatherBodyMaterial(
     color: '#ffffff',
     map: colorTexture(input.maps.color),
     bumpMap: heightTexture,
+    /* El bump es adimensional (altura normalizada): se queda con el factor del
+     * prototipo, sin la conversión a mm que sí usa el displacement. */
     bumpScale: input.depth * LEATHER_BODY_BUMP_SCALE_FACTOR,
     displacementMap: heightTexture,
     displacementScale: depthMm,

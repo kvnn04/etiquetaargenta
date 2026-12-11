@@ -11,6 +11,7 @@
  * ============================================================================ */
 
 import { useEffect, useMemo, useRef } from 'react';
+import { useThree } from '@react-three/fiber';
 import type { MateProduct } from '@/lib/catalog';
 import type { TorpedoBodyDesignRenderInput } from '@/lib/torpedo-design';
 import {
@@ -24,6 +25,7 @@ import {
 import {
   createTorpedoBodyDesignMaterial,
   disposeTorpedoDesignMaterial,
+  setTorpedoDesignAnisotropy,
 } from '@/three/torpedo-design-material';
 
 export interface TorpedoProductViewProps {
@@ -70,6 +72,15 @@ export default function TorpedoProductView({
         : null,
     [bodyDesign, bodyColor, bodyRoughness, bodyMetalness, geometry],
   );
+
+  /* Nitidez del cuerpo en ángulos rasantes: el prototipo sube TODAS las
+   * texturas del cuero a la anisotropía máxima de la GPU. Sin esto el grano
+   * y el bisel del grabado colapsan en mipmaps al mirar el mate de perfil. */
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    if (!bodyDesignMaterial) return;
+    setTorpedoDesignAnisotropy(bodyDesignMaterial, gl.capabilities.getMaxAnisotropy());
+  }, [bodyDesignMaterial, gl]);
 
   const previousBodyMaterial = useRef<ReturnType<typeof createTorpedoBodyDesignMaterial> | null>(null);
   useEffect(() => {

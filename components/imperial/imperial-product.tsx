@@ -11,6 +11,7 @@
  * ============================================================================ */
 
 import { useEffect, useMemo, useRef } from 'react';
+import { useThree } from '@react-three/fiber';
 import type { MateProduct } from '@/lib/catalog';
 import type {
   ImperialBandDesignRenderInput,
@@ -28,6 +29,7 @@ import {
   createImperialBandDesignMaterial,
   createImperialBodyDesignMaterial,
   disposeImperialDesignMaterial,
+  setImperialDesignAnisotropy,
 } from '@/three/imperial-design-material';
 
 export interface ImperialProductViewProps {
@@ -114,6 +116,15 @@ export default function ImperialProductView({
    * conserva SOLO el vigente y libera sus texturas; el patrón "anterior ≠
    * actual" evita que el doble montaje de StrictMode dispare el material vivo.
    * El compositor se ejecuta una vez por cambio de ajuste. */
+  /* Nitidez del cuerpo en ángulos rasantes: el prototipo sube TODAS las
+   * texturas del cuero a la anisotropía máxima de la GPU. Sin esto el grano
+   * y el bisel del grabado colapsan en mipmaps al mirar el mate de perfil. */
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    if (!bodyDesignMaterial) return;
+    setImperialDesignAnisotropy(bodyDesignMaterial, gl.capabilities.getMaxAnisotropy());
+  }, [bodyDesignMaterial, gl]);
+
   const previousBodyMaterial = useRef<ReturnType<typeof createImperialBodyDesignMaterial> | null>(null);
   useEffect(() => {
     const previous = previousBodyMaterial.current;

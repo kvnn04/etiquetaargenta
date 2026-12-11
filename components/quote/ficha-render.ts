@@ -124,6 +124,7 @@ import {
 import {
   createImperialBandDesignMaterial,
   createImperialBodyDesignMaterial,
+  setImperialDesignAnisotropy,
 } from '@/three/imperial-design-material';
 import {
   buildTorpedoBandEngravingGeometry,
@@ -138,6 +139,7 @@ import {
 import {
   createTorpedoBandReliefMaterial,
   createTorpedoBodyDesignMaterial,
+  setTorpedoDesignAnisotropy,
 } from '@/three/torpedo-design-material';
 import type { TorpedoBodyDesignRenderInput } from '@/lib/torpedo-design';
 import type {
@@ -313,6 +315,9 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   });
   renderer.setPixelRatio(dpr);
   renderer.setSize(input.widthCss, input.heightCss, true);
+  /* El prototipo usa la anisotropía máxima de la GPU en todas las texturas del
+   * cuero; la Ficha HD debe verse igual que el editor. */
+  const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#f4f2ec');
@@ -404,6 +409,9 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
           torpedo.dims.scale,
         )
       : null;
+    if (bodyDesignMat) {
+      setTorpedoDesignAnisotropy(bodyDesignMat, maxAnisotropy);
+    }
 
     group.add(new THREE.Mesh(torpedo.body, bodyDesignMat ?? leatherMat));
     group.add(new THREE.Mesh(torpedo.gourd, gourdMat));
@@ -461,6 +469,9 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
           imperial.dims.scaleY,
         )
       : null;
+    if (bodyDesignMat) {
+      setImperialDesignAnisotropy(bodyDesignMat, maxAnisotropy);
+    }
     const bandDesignMat = input.imperialBandDesign
       ? createImperialBandDesignMaterial(
           virolaPbr,
@@ -578,7 +589,6 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   // de su PBR.
   if (input.designAsset) {
     const isTorpedo = torpedoEngraveGeo != null;
-    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
     let engraveMat: THREE.Material;
 
     if (isTorpedo && torpedoDims) {
