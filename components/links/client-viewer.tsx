@@ -25,6 +25,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Check, Info, Loader2, MessageCircle, MessageSquare, Repeat } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  ApprovedModal,
+  CommentSentModal,
+  WelcomeModal,
+} from '@/components/links/viewer-step-modals';
 import type { PublicLinkView, PublicVariantView } from '@/lib/links/view-shape';
 import type { PlanOrNull } from '@/lib/permissions';
 import { isLinkVariantId, type LinkVariantId } from '@/lib/links/payload';
@@ -365,6 +370,13 @@ export default function ClientViewer({
   const [commentText, setCommentText] = useState('');
   const [commentStatus, setCommentStatus] = useState<'idle' | 'sending'>('idle');
   const [commentError, setCommentError] = useState<string | null>(null);
+  /* Hitos del recorrido (solo UI): bienvenida al abrir una propuesta sin
+   * decidir, y confirmaciones centrales tras comentar/aprobar con éxito. */
+  const [welcomeOpen, setWelcomeOpen] = useState(
+    () => !initialResponse?.decision && !legacyApproval,
+  );
+  const [commentSentOpen, setCommentSentOpen] = useState(false);
+  const [approvedOpen, setApprovedOpen] = useState(false);
 
   useEffect(
     () => () => {
@@ -468,6 +480,7 @@ export default function ClientViewer({
     if (res.status === 200) {
       setDecisionStatus('idle');
       setResponse((prev) => mergeResponse(prev, res.data ?? {}));
+      setApprovedOpen(true);
       return;
     }
 
@@ -538,6 +551,7 @@ export default function ClientViewer({
       setResponse((prev) => mergeResponse(prev, res.data ?? {}));
       setCommentText('');
       setCommentOpen(false);
+      setCommentSentOpen(true);
       return;
     }
 
@@ -827,6 +841,10 @@ export default function ClientViewer({
           </div>
         )}
       </section>
+
+      <WelcomeModal open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
+      <CommentSentModal open={commentSentOpen} onClose={() => setCommentSentOpen(false)} />
+      <ApprovedModal open={approvedOpen} onClose={() => setApprovedOpen(false)} />
     </main>
   );
 }
