@@ -14,7 +14,8 @@ import { useToast } from '@/components/ui/toast';
 
 /**
  * Auth Overlay (spec_autenticacion_y_modelo_freemium.md §4):
- * - Google OAuth principal + email/contraseña + '¿Olvidaste tu contraseña?' visible.
+ * - Google OAuth desactivado por ahora con un interruptor (código intacto);
+ *   email/contraseña + '¿Olvidaste tu contraseña?' siempre visible.
  * - Registro con email, contraseña y repetición; el nombre de taller NO se pide
  *   — lo deriva el trigger `handle_new_user` en la base.
  * - Failures inline y aviso flotante en cada acción; al éxito aterriza en el editor.
@@ -26,11 +27,20 @@ const VALUE_PROP =
   'Diseñá y mostrá mates 3D hiperrealistas a tus clientes en segundos. Probá tu primer diseño gratis.';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/**
+ * Interruptor temporal del acceso con Google.
+ * En `false` se oculta el botón, pero el flujo OAuth y su callback quedan
+ * intactos: alcanza con volver a `true` para reactivarlo.
+ */
+const GOOGLE_AUTH_ENABLED = false;
+
 const CAMPOS_COPY: Record<Mode, { heading: string; submit: string; helper: string }> = {
   signin: {
     heading: 'Iniciá sesión',
     submit: 'Entrar',
-    helper: 'Entrá con Google o tu email. Sin tarjeta.',
+    helper: GOOGLE_AUTH_ENABLED
+      ? 'Entrá con Google o tu email. Sin tarjeta.'
+      : 'Entrá con tu email. Sin tarjeta.',
   },
   signup: {
     heading: 'Creá tu cuenta gratis',
@@ -267,7 +277,7 @@ export default function AuthOverlay({ banner }: { banner?: string }) {
           <h2 className="text-2xl font-semibold text-foreground">{copy.heading}</h2>
           <p className="mt-1.5 text-sm text-muted">{copy.helper}</p>
 
-          {mode !== 'recover' && (
+          {GOOGLE_AUTH_ENABLED && mode !== 'recover' && (
             <>
               <div className="mt-5">
                 <Button
