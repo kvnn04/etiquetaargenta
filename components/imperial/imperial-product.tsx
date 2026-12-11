@@ -93,9 +93,10 @@ export default function ImperialProductView({
         ? createImperialBodyDesignMaterial(
             { color: bodyColor, roughness: bodyRoughness, metalness: bodyMetalness },
             bodyDesign,
+            geometry.dims.scaleY,
           )
         : null,
-    [bodyDesign, bodyColor, bodyRoughness, bodyMetalness],
+    [bodyDesign, bodyColor, bodyRoughness, bodyMetalness, geometry],
   );
   const bandDesignMaterial = useMemo(
     () =>

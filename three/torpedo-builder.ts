@@ -55,11 +55,18 @@ export {
 /* 1. Cuerpo de cuero                                                         */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Subdivisión alta del cuerpo para el displacement del grabado hundido:
+ * 160 pasos verticales × 320 segmentos radiales (misma malla del prototipo).
+ */
+const BODY_LATHE_STEPS = 160;
+const BODY_LATHE_SEGMENTS = 320;
+
 export function buildTorpedoBodyGeometry(dims: TorpedoDimensions): LatheGeometry {
   /* Muestreo uniforme en Y: la UV vertical del lathe queda alineada con la
    * máscara del diseño de cuerpo (2048×1024) en todo el cuero, que termina en
    * el hombro (`bodyTopY`) debajo de la banda metálica. */
-  const steps = 112;
+  const steps = BODY_LATHE_STEPS;
   const points: Vector2[] = [];
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
@@ -69,7 +76,7 @@ export function buildTorpedoBodyGeometry(dims: TorpedoDimensions): LatheGeometry
   /* `phiStart = π`: la costura de la UV (u=0/1) queda en la parte TRASERA y el
    * centro del diseño (u=0.5) mira al usuario, igual que el prototipo. La base
    * en cruz tiene simetría de 90°, así que la máscara inferior sigue alineada. */
-  const geometry = new LatheGeometry(points, 128, Math.PI);
+  const geometry = new LatheGeometry(points, BODY_LATHE_SEGMENTS, Math.PI);
   geometry.computeVertexNormals();
   return geometry;
 }

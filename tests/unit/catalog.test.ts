@@ -161,6 +161,7 @@ describe('R8 — fallback a camionero', () => {
         scalePct: 100,
         rotationDeg: 0,
         mirror: false,
+        depth: 0.026,
         finish: 'bajorrelieve',
       },
       imperialBand: { mirror: false, repeat: 1, depth: 0.02, finish: 'cincelado' },
@@ -172,6 +173,7 @@ describe('R8 — fallback a camionero', () => {
         scalePct: 100,
         rotationDeg: 0,
         mirror: false,
+        depth: 0.026,
         finish: 'bajorrelieve',
       },
       linkDraft: [], // pos 10A (R8: sin borrador ⇒ sin variantes)

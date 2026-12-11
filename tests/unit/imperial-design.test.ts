@@ -48,6 +48,7 @@ describe('defaults y normalización', () => {
       scalePct: 181,
       rotationDeg: 45.7,
       mirror: 'sí',
+      depth: 0.049,
       finish: 'otro',
     });
     expect(normalized).toEqual({
@@ -58,6 +59,7 @@ describe('defaults y normalización', () => {
       scalePct: 180,
       rotationDeg: 46,
       mirror: false,
+      depth: 0.045,
       finish: 'bajorrelieve',
     });
   });

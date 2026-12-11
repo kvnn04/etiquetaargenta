@@ -398,7 +398,11 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     const gourdMat = createTorpedoGourdMaterial();
     const stitchMat = createTorpedoStitchMaterial();
     const bodyDesignMat = input.torpedoBodyDesign
-      ? createTorpedoBodyDesignMaterial(bodyPbr, input.torpedoBodyDesign)
+      ? createTorpedoBodyDesignMaterial(
+          bodyPbr,
+          input.torpedoBodyDesign,
+          torpedo.dims.scale,
+        )
       : null;
 
     group.add(new THREE.Mesh(torpedo.body, bodyDesignMat ?? leatherMat));
@@ -430,8 +434,14 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
       stitchMat,
     );
     if (bodyDesignMat) {
-      bodyDesignMat.map?.dispose();
-      bodyDesignMat.bumpMap?.dispose();
+      /* bumpMap y displacementMap comparten la MISMA textura de altura. */
+      const bodyTextures = new Set([
+        bodyDesignMat.map,
+        bodyDesignMat.bumpMap,
+        bodyDesignMat.displacementMap,
+        bodyDesignMat.roughnessMap,
+      ]);
+      for (const texture of bodyTextures) texture?.dispose();
       disposables.push(bodyDesignMat);
     }
   } else if (product.id === 'imperial') {
@@ -445,7 +455,11 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     const gourdMat = createImperialGourdMaterial();
     const stitchMat = createImperialStitchMaterial();
     const bodyDesignMat = input.imperialBodyDesign
-      ? createImperialBodyDesignMaterial(bodyPbr, input.imperialBodyDesign)
+      ? createImperialBodyDesignMaterial(
+          bodyPbr,
+          input.imperialBodyDesign,
+          imperial.dims.scaleY,
+        )
       : null;
     const bandDesignMat = input.imperialBandDesign
       ? createImperialBandDesignMaterial(
@@ -477,8 +491,14 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
       stitchMat,
     );
     if (bodyDesignMat) {
-      bodyDesignMat.map?.dispose();
-      bodyDesignMat.bumpMap?.dispose();
+      /* bumpMap y displacementMap comparten la MISMA textura de altura. */
+      const bodyTextures = new Set([
+        bodyDesignMat.map,
+        bodyDesignMat.bumpMap,
+        bodyDesignMat.displacementMap,
+        bodyDesignMat.roughnessMap,
+      ]);
+      for (const texture of bodyTextures) texture?.dispose();
       disposables.push(bodyDesignMat);
     }
     if (bandDesignMat) {

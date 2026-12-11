@@ -22,7 +22,10 @@
  * canvas 2D y los consumen el editor y la Ficha/Foto HD sin tocar three.
  * ============================================================================ */
 
-import { normalizeHex } from '@/lib/color';
+import {
+  composeLeatherBodyEngraving,
+  type LeatherBodyEngravingTargets,
+} from '@/lib/leather-engraving';
 
 /* -------------------------------------------------------------------------- */
 /* Tipos y defaults                                                           */
@@ -47,6 +50,8 @@ export interface ImperialBodyDesignConfig {
   rotationDeg: number;
   /** Espejo horizontal del dibujo. */
   mirror: boolean;
+  /** Profundidad del hundimiento (0.008–0.045, unidades del prototipo). */
+  depth: number;
   /** Acabado del grabado sobre cuero. */
   finish: ImperialBodyFinish;
 }
@@ -88,6 +93,7 @@ export const DEFAULT_IMPERIAL_BODY_DESIGN: ImperialBodyDesignConfig = {
   scalePct: 100,
   rotationDeg: 0,
   mirror: false,
+  depth: 0.026,
   finish: 'bajorrelieve',
 };
 
@@ -112,7 +118,9 @@ function clampStep(
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return fallback;
   const clamped = Math.min(max, Math.max(min, raw));
   const snapped = Math.round(clamped / step) * step;
-  return Number(snapped.toFixed(3));
+  /* El redondeo puede pasarse del máximo cuando no es múltiplo del paso
+   * (p. ej. profundidad de cuerpo 0.045 con paso 0.002). */
+  return Number(Math.min(max, Math.max(min, snapped)).toFixed(3));
 }
 
 function oneOf<T extends string>(raw: unknown, valid: readonly T[], fallback: T): T {
@@ -138,6 +146,7 @@ export function normalizeImperialBodyDesign(raw: unknown): ImperialBodyDesignCon
     scalePct: clampStep(o.scalePct, 30, 180, DEFAULT_IMPERIAL_BODY_DESIGN.scalePct, 5),
     rotationDeg: clampStep(o.rotationDeg, -180, 180, DEFAULT_IMPERIAL_BODY_DESIGN.rotationDeg),
     mirror: o.mirror === true,
+    depth: clampStep(o.depth, 0.008, 0.045, DEFAULT_IMPERIAL_BODY_DESIGN.depth, 0.002),
     finish: oneOf(o.finish, BODY_FINISHES, DEFAULT_IMPERIAL_BODY_DESIGN.finish),
   };
 }
@@ -308,13 +317,6 @@ function leatherGrainCanvas(): HTMLCanvasElement {
   }
   grainCanvasCache = canvas;
   return canvas;
-}
-
-/** HEX normalizado a componentes 0–255 (fallback blanco). */
-function baseRgb(hex: string): { r: number; g: number; b: number } {
-  const norm = normalizeHex(hex) ?? '#FFFFFF';
-  const n = parseInt(norm.slice(1), 16);
-  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
 /**
@@ -564,80 +566,28 @@ function maskBodyDesign(ctx: CanvasRenderingContext2D): void {
 }
 
 /**
- * Compone el mapa de color y el mapa de relieve del cuerpo. Ambos canvases
+ * Compone los mapas de color, altura y rugosidad del cuerpo. Los tres canvases
  * quedan con las dimensiones canónicas (2048×1024) y el color base ya horneado.
+ * La altura alimenta bumpMap + displacementMap (grabado hundido real).
  */
 export function composeImperialBodyDesign(
-  colorTarget: HTMLCanvasElement,
-  bumpTarget: HTMLCanvasElement,
+  targets: LeatherBodyEngravingTargets,
   source: HTMLCanvasElement,
   config: ImperialBodyDesignConfig,
   baseColorHex: string,
 ): void {
-  const w = IMPERIAL_BODY_TEXTURE_W;
-  const h = IMPERIAL_BODY_TEXTURE_H;
-  colorTarget.width = w;
-  colorTarget.height = h;
-  bumpTarget.width = w;
-  bumpTarget.height = h;
-
   const design = document.createElement('canvas');
-  design.width = w;
-  design.height = h;
+  design.width = IMPERIAL_BODY_TEXTURE_W;
+  design.height = IMPERIAL_BODY_TEXTURE_H;
   const designCtx = drawBodyDesign(design, source, config);
   maskBodyDesign(designCtx);
 
-  const clean = designCtx.getImageData(0, 0, w, h).data;
-  const colorCtx = colorTarget.getContext('2d', { willReadFrequently: true });
-  const bumpCtx = bumpTarget.getContext('2d', { willReadFrequently: true });
-  if (!colorCtx || !bumpCtx) throw new Error('canvas no disponible');
-
-  const colorImg = colorCtx.createImageData(w, h);
-  const bumpImg = bumpCtx.createImageData(w, h);
-  const base = baseRgb(baseColorHex);
-
-  const grainCtx = leatherGrainCanvas().getContext('2d', { willReadFrequently: true });
-  if (!grainCtx) throw new Error('canvas no disponible');
-  const grain = grainCtx.getImageData(0, 0, 512, 512).data;
-
-  for (let i = 0; i < clean.length; i += 4) {
-    const lum = 0.299 * clean[i] + 0.587 * clean[i + 1] + 0.114 * clean[i + 2];
-    const inkStrength = 1 - lum / 255;
-    const grainIdx = (((i / 4) % w) % 512) * 4 + (Math.floor(i / 4 / w) % 512) * 512 * 4;
-    const grainValue = grain[grainIdx] ?? 128;
-
-    if (config.finish === 'bajorrelieve') {
-      const factor = 1 - inkStrength * 0.72;
-      colorImg.data[i] = Math.round(base.r * factor);
-      colorImg.data[i + 1] = Math.round(base.g * factor);
-      colorImg.data[i + 2] = Math.round(base.b * factor);
-      colorImg.data[i + 3] = 255;
-
-      const bumpValue = Math.max(0, Math.round(grainValue - inkStrength * 95));
-      bumpImg.data[i] = bumpValue;
-      bumpImg.data[i + 1] = bumpValue;
-      bumpImg.data[i + 2] = bumpValue;
-      bumpImg.data[i + 3] = 255;
-    } else {
-      const targetR = Math.min(255, Math.max(195, base.r + 145));
-      const targetG = Math.min(255, Math.max(168, base.g + 125));
-      const targetB = Math.min(255, Math.max(120, base.b + 85));
-
-      colorImg.data[i] = Math.round(base.r + (targetR - base.r) * inkStrength * 0.85);
-      colorImg.data[i + 1] = Math.round(base.g + (targetG - base.g) * inkStrength * 0.85);
-      colorImg.data[i + 2] = Math.round(base.b + (targetB - base.b) * inkStrength * 0.85);
-      colorImg.data[i + 3] = 255;
-
-      const bumpValue = Math.min(255, Math.round(grainValue + inkStrength * 65));
-      bumpImg.data[i] = bumpValue;
-      bumpImg.data[i + 1] = bumpValue;
-      bumpImg.data[i + 2] = bumpValue;
-      bumpImg.data[i + 3] = 255;
-    }
-  }
-
-  colorCtx.putImageData(colorImg, 0, 0);
-  bumpCtx.putImageData(bumpImg, 0, 0);
+  composeLeatherBodyEngraving(targets, {
+    design,
+    grain: leatherGrainCanvas(),
+    baseColorHex,
+    finish: config.finish,
+  });
 }
 
 

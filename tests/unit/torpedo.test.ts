@@ -195,6 +195,7 @@ describe('Torpedo — diseño del cuerpo de cuero', () => {
       scalePct: 100,
       rotationDeg: 0,
       mirror: false,
+      depth: 0.026,
       finish: 'bajorrelieve',
     });
   });
@@ -208,6 +209,7 @@ describe('Torpedo — diseño del cuerpo de cuero', () => {
       scalePct: 175,
       rotationDeg: 45.7,
       mirror: true,
+      depth: 0.031,
       finish: 'claro',
     });
     expect(body).toEqual({
@@ -218,6 +220,7 @@ describe('Torpedo — diseño del cuerpo de cuero', () => {
       scalePct: 175,
       rotationDeg: 46,
       mirror: true,
+      depth: 0.032,
       finish: 'claro',
     });
     expect(normalizeTorpedoBodyDesign('roto')).toEqual(DEFAULT_TORPEDO_BODY_DESIGN);

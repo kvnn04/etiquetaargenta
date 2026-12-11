@@ -477,19 +477,31 @@ Notas de diseño del bloque:
 Dos sub-tarjetas internas:
 
 1. **Cuerpo de cuero**: cargar diseño, chip, error, modo (Envolvente 360° /
-   Logo central / Mosaico), suavizado de unión trasera, posición X/Y, escala,
-   rotación, espejo, “Centrar posición”, acabado (Bajorrelieve oscuro /
-   Grabado claro), “Restablecer”.
+   Logo central / Mosaico), profundidad del grabado hundido (0.008–0.045;
+   categorías Suave / Media / Media-Alta / Profunda), suavizado de unión
+   trasera, posición X/Y, escala, rotación, espejo, “Centrar posición”,
+   acabado (Bajorrelieve oscuro / Grabado claro), “Restablecer”.
 2. **Banda metálica**: cargar imagen, chip, error, espejo, acabado
    (Cincelado / Relieve limpio), repetición 1–8×, profundidad de relieve
    (0.005–0.045), “Restablecer”.
+
+El cuerpo de cuero usa el compositor compartido `lib/leather-engraving.ts`:
+bisel 2 px + oclusión 5 px + sombreado por pendiente, mapas de color, altura y
+rugosidad. La altura alimenta `bumpMap` y `displacementMap` (bias negativo) y
+la malla del cuerpo se subdivide 160×320 para que el hundimiento no facetee.
+Los ajustes (incluida la profundidad) persisten con el proyecto; la imagen es
+de sesión.
 
 #### 5.6.3 `TorpedoDesignCard` — “Cuerpo de cuero”
 
 - Cargar diseño, chip, error.
 - Modo (Envolvente 360° / Logo / Mosaico).
+- Profundidad del grabado hundido (0.008–0.045; mismas categorías que el
+  Imperial).
 - Suavizado de unión, posición X/Y, escala, rotación, espejo, “Centrar
   posición”, acabado. Sin banda: la banda se controla en `DesignCard`.
+- Comparte el compositor `lib/leather-engraving.ts` y la malla 160×320 del
+  cuerpo para el displacement del grabado.
 
 ---
 

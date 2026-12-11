@@ -4,7 +4,9 @@
  * Los compositores de `lib/imperial-design` devuelven el color del cuerpo y el
  * relieve de la banda. Este módulo los convierte en texturas three con el
  * MISMO pipeline para la escena y la exportación:
- *   · CUERPO: `map` con el HEX de Materiales horneado + `bumpMap` del trazo.
+ *   · CUERPO: `map` con el HEX de Materiales horneado + AO + luz rasante;
+ *     `bumpMap` y `displacementMap` comparten el mapa de altura (hundido
+ *     físico) y `roughnessMap` diferencia el surco mate del cuero satinado.
  *   · BANDA: sin `map` de color; `normalMap`, `aoMap` y `roughnessMap` con el
  *     relieve. El albedo, el brillo y el metalness salen del PBR de Materiales,
  *     así que el archivo NUNCA pinta negro sobre el metal.
@@ -73,23 +75,42 @@ function dataTexture(canvas: HTMLCanvasElement): CanvasTexture {
 }
 
 /**
- * Material del CUERPO con el diseño horneado. `color` queda blanco porque el
- * mapa ya trae el color base del cuero; roughness/metalness siguen al preset.
+ * Material del CUERPO con el diseño horneado y el grabado HUNDIDO:
+ *   · `map` trae el color base del cuero + AO + luz rasante.
+ *   · `height` se usa como `bumpMap` y `displacementMap` (hundido físico).
+ *   · `roughnessMap` diferencia el surco mate del cuero satinado.
+ * `depthMmPerUnit` convierte la profundidad del prototipo (unidades) a mm del
+ * Imperial para que el desplazamiento tenga la misma escala relativa.
  */
 export function createImperialBodyDesignMaterial(
   pbr: PbrMaterialParams,
   input: ImperialBodyDesignRenderInput,
+  depthMmPerUnit: number,
 ): MeshStandardMaterial {
   const colorCanvas = makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H);
-  const bumpCanvas = makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H);
-  composeImperialBodyDesign(colorCanvas, bumpCanvas, input.canvas, input.config, pbr.color);
+  const heightCanvas = makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H);
+  const roughnessCanvas = makeCanvas(IMPERIAL_BODY_TEXTURE_W, IMPERIAL_BODY_TEXTURE_H);
+  composeImperialBodyDesign(
+    { color: colorCanvas, height: heightCanvas, roughness: roughnessCanvas },
+    input.canvas,
+    input.config,
+    pbr.color,
+  );
+
+  const heightTexture = dataTexture(heightCanvas);
+  const depthMm = input.config.depth * depthMmPerUnit;
 
   return new MeshStandardMaterial({
     color: '#ffffff',
     map: colorTexture(colorCanvas),
-    bumpMap: dataTexture(bumpCanvas),
-    bumpScale: 0.28,
-    roughness: pbr.roughness,
+    /* Bisel de superficie + hundido geométrico real (bias negativo). */
+    bumpMap: heightTexture,
+    bumpScale: input.config.depth * 1.65,
+    displacementMap: heightTexture,
+    displacementScale: depthMm,
+    displacementBias: -depthMm * 0.92,
+    roughnessMap: dataTexture(roughnessCanvas),
+    roughness: 1,
     metalness: pbr.metalness,
   });
 }
@@ -138,6 +159,7 @@ export function setImperialDesignAnisotropy(
   const textures = new Set([
     material.map,
     material.bumpMap,
+    material.displacementMap,
     material.normalMap,
     material.aoMap,
     material.roughnessMap,
@@ -155,6 +177,7 @@ export function disposeImperialDesignMaterial(material: MeshStandardMaterial): v
   const textures = new Set([
     material.map,
     material.bumpMap,
+    material.displacementMap,
     material.normalMap,
     material.aoMap,
     material.roughnessMap,

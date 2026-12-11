@@ -211,12 +211,20 @@ export function imperialMaxRadiusMm(dims: ImperialDimensions): number {
 /* -------------------------------------------------------------------------- */
 
 /**
+ * Subdivisión alta del cuerpo para el displacement del grabado hundido:
+ * 160 pasos verticales × 320 segmentos radiales (misma malla del prototipo).
+ * Las piezas metálicas conservan `LATHE_SEGMENTS`.
+ */
+const BODY_LATHE_STEPS = 160;
+const BODY_LATHE_SEGMENTS = 320;
+
+/**
  * Lathe del cuerpo forrado: arranca en el polo inferior (radio 0), recorre la
  * panza y muere en el hombro bajo la banda metálica. El borde superior queda
  * abierto a propósito: la banda lo tapa y el interior lo cierra la calabaza.
  */
 export function buildImperialBodyGeometry(dims: ImperialDimensions): LatheGeometry {
-  const steps = 64;
+  const steps = BODY_LATHE_STEPS;
   const points: Vector2[] = [new Vector2(0, dims.bodyBottomY)];
 
   for (let i = 1; i <= steps; i++) {
@@ -227,7 +235,7 @@ export function buildImperialBodyGeometry(dims: ImperialDimensions): LatheGeomet
     points.push(new Vector2(Math.max(0, r), y));
   }
 
-  return new LatheGeometry(points, LATHE_SEGMENTS, Math.PI);
+  return new LatheGeometry(points, BODY_LATHE_SEGMENTS, Math.PI);
 }
 
 /* -------------------------------------------------------------------------- */

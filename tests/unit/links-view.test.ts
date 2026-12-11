@@ -262,6 +262,7 @@ describe('Imperial en el link — cuerpo y banda congelados (retrocompatible)', 
         scalePct: 175,
         rotationDeg: 46,
         mirror: true,
+        depth: 0.026,
         finish: 'claro',
       },
     });
@@ -363,6 +364,7 @@ describe('Torpedo en el link — cuerpo congelado (retrocompatible)', () => {
         scalePct: 175,
         rotationDeg: 46,
         mirror: true,
+        depth: 0.026,
         finish: 'claro',
       },
     });

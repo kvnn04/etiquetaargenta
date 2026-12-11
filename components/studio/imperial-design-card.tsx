@@ -30,6 +30,7 @@ import {
   type ImperialBodyFinish,
   type ImperialBodyMode,
 } from '@/lib/imperial-design';
+import { bodyEngravingDepthLabel } from '@/lib/leather-engraving';
 
 const FILE_ACCEPT = 'image/svg+xml,image/png,.svg,.png';
 
@@ -306,6 +307,15 @@ export default function ImperialDesignCard() {
               </select>
             </div>
 
+            <RangeRow
+              label="Profundidad grabado (Hundimiento)"
+              value={body.depth}
+              display={`${bodyEngravingDepthLabel(body.depth)} · ${body.depth.toFixed(3)}`}
+              min={0.008}
+              max={0.045}
+              step={0.002}
+              onChange={(depth) => setBody({ depth })}
+            />
             <RangeRow
               label="Suavizado unión trasera"
               value={body.blendPct}

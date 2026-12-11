@@ -2,8 +2,8 @@
  * MATERIALES DEL DISEÑO TORPEDO — escena, Ficha HD y visor
  * ----------------------------------------------------------------------------
  * Cuerpo: convierte el canvas de `lib/torpedo-design` en texturas three con el
- * mismo pipeline en editor y exportación: map + bumpMap, bumpScale 0.014
- * (prototipo).
+ * mismo pipeline en editor y exportación: map + bumpMap + displacementMap +
+ * roughnessMap (grabado hundido del prototipo `Mate_torpedo-v3.html`).
  * Banda: el diseño es SOLO relieve (Normal Map + AO/rugosidad). No hay map de
  * color: el color y el metalness salen del PBR de Materiales, y la rugosidad
  * de la superficie se conserva dividiendo por el valor del canal G. El archivo
@@ -56,20 +56,43 @@ function dataTexture(canvas: HTMLCanvasElement): CanvasTexture {
   return texture;
 }
 
+/**
+ * Material del CUERPO con el diseño horneado y el grabado HUNDIDO:
+ *   · `map` trae el color base del cuero + AO + luz rasante.
+ *   · `height` se usa como `bumpMap` y `displacementMap` (hundido físico).
+ *   · `roughnessMap` diferencia el surco mate del cuero satinado.
+ * `depthMmPerUnit` convierte la profundidad del prototipo (unidades) a mm del
+ * Torpedo para que el desplazamiento tenga la misma escala relativa.
+ */
 export function createTorpedoBodyDesignMaterial(
   pbr: PbrMaterialParams,
   input: TorpedoBodyDesignRenderInput,
+  depthMmPerUnit: number,
 ): MeshStandardMaterial {
   const colorCanvas = makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H);
-  const bumpCanvas = makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H);
-  composeTorpedoBodyDesign(colorCanvas, bumpCanvas, input.canvas, input.config, pbr.color);
+  const heightCanvas = makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H);
+  const roughnessCanvas = makeCanvas(TORPEDO_BODY_TEXTURE_W, TORPEDO_BODY_TEXTURE_H);
+  composeTorpedoBodyDesign(
+    { color: colorCanvas, height: heightCanvas, roughness: roughnessCanvas },
+    input.canvas,
+    input.config,
+    pbr.color,
+  );
+
+  const heightTexture = dataTexture(heightCanvas);
+  const depthMm = input.config.depth * depthMmPerUnit;
 
   return new MeshStandardMaterial({
     color: '#ffffff',
     map: colorTexture(colorCanvas),
-    bumpMap: dataTexture(bumpCanvas),
-    bumpScale: 0.014,
-    roughness: pbr.roughness,
+    /* Bisel de superficie + hundido geométrico real (bias negativo). */
+    bumpMap: heightTexture,
+    bumpScale: input.config.depth * 1.65,
+    displacementMap: heightTexture,
+    displacementScale: depthMm,
+    displacementBias: -depthMm * 0.92,
+    roughnessMap: dataTexture(roughnessCanvas),
+    roughness: 1,
     metalness: pbr.metalness,
   });
 }
@@ -111,6 +134,7 @@ export function setTorpedoDesignAnisotropy(
   for (const texture of [
     material.map,
     material.bumpMap,
+    material.displacementMap,
     material.normalMap,
     material.aoMap,
     material.roughnessMap,
@@ -127,6 +151,7 @@ export function disposeTorpedoDesignMaterial(material: MeshStandardMaterial): vo
   const textures = new Set([
     material.map,
     material.bumpMap,
+    material.displacementMap,
     material.normalMap,
     material.aoMap,
     material.roughnessMap,

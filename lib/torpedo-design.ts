@@ -15,6 +15,10 @@
 
 import { normalizeHex } from '@/lib/color';
 import {
+  composeLeatherBodyEngraving,
+  type LeatherBodyEngravingTargets,
+} from '@/lib/leather-engraving';
+import {
   normalizeImperialBodyDesign,
   rasterizeImperialDesignFile,
   imperialDesignAssetFromCanvas,
@@ -45,6 +49,7 @@ export const DEFAULT_TORPEDO_BODY_DESIGN: TorpedoBodyDesignConfig = {
   scalePct: 100,
   rotationDeg: 0,
   mirror: false,
+  depth: 0.026,
   finish: 'bajorrelieve',
 };
 
@@ -364,74 +369,23 @@ function maskBodyDesign(ctx: CanvasRenderingContext2D): void {
 }
 
 export function composeTorpedoBodyDesign(
-  colorTarget: HTMLCanvasElement,
-  bumpTarget: HTMLCanvasElement,
+  targets: LeatherBodyEngravingTargets,
   source: HTMLCanvasElement,
   config: TorpedoBodyDesignConfig,
   baseColorHex: string,
 ): void {
-  const w = TORPEDO_BODY_TEXTURE_W;
-  const h = TORPEDO_BODY_TEXTURE_H;
-  colorTarget.width = w;
-  colorTarget.height = h;
-  bumpTarget.width = w;
-  bumpTarget.height = h;
-
   const design = document.createElement('canvas');
-  design.width = w;
-  design.height = h;
+  design.width = TORPEDO_BODY_TEXTURE_W;
+  design.height = TORPEDO_BODY_TEXTURE_H;
   const designCtx = drawBodyDesign(design, source, config);
   maskBodyDesign(designCtx);
 
-  const clean = designCtx.getImageData(0, 0, w, h).data;
-  const colorCtx = colorTarget.getContext('2d', { willReadFrequently: true });
-  const bumpCtx = bumpTarget.getContext('2d', { willReadFrequently: true });
-  if (!colorCtx || !bumpCtx) throw new Error('canvas no disponible');
-
-  const colorImg = colorCtx.createImageData(w, h);
-  const bumpImg = bumpCtx.createImageData(w, h);
-  const base = baseRgb(baseColorHex);
-  const ink = baseRgb(torpedoLeatherInkColor(baseColorHex));
-
-  const grainCtx = leatherGrainCanvas().getContext('2d', { willReadFrequently: true });
-  if (!grainCtx) throw new Error('canvas no disponible');
-  const grain = grainCtx.getImageData(0, 0, 512, 512).data;
-
-  for (let i = 0; i < clean.length; i += 4) {
-    const lum =
-      0.299 * (clean[i] ?? 0) + 0.587 * (clean[i + 1] ?? 0) + 0.114 * (clean[i + 2] ?? 0);
-    const inkStrength = 1 - lum / 255;
-    const grainIdx = (((i / 4) % w) % 512) * 4 + (Math.floor(i / 4 / w) % 512) * 512 * 4;
-    const grainValue = grain[grainIdx] ?? 128;
-
-    if (config.finish === 'bajorrelieve') {
-      const factor = 1 - inkStrength * 0.72;
-      colorImg.data[i] = Math.round(base.r * factor);
-      colorImg.data[i + 1] = Math.round(base.g * factor);
-      colorImg.data[i + 2] = Math.round(base.b * factor);
-      colorImg.data[i + 3] = 255;
-
-      const bumpValue = Math.max(0, Math.round(grainValue - inkStrength * 95));
-      bumpImg.data[i] = bumpValue;
-      bumpImg.data[i + 1] = bumpValue;
-      bumpImg.data[i + 2] = bumpValue;
-      bumpImg.data[i + 3] = 255;
-    } else {
-      colorImg.data[i] = Math.round(base.r + (ink.r - base.r) * inkStrength * 0.85);
-      colorImg.data[i + 1] = Math.round(base.g + (ink.g - base.g) * inkStrength * 0.85);
-      colorImg.data[i + 2] = Math.round(base.b + (ink.b - base.b) * inkStrength * 0.85);
-      colorImg.data[i + 3] = 255;
-
-      const bumpValue = Math.min(255, Math.round(grainValue + inkStrength * 65));
-      bumpImg.data[i] = bumpValue;
-      bumpImg.data[i + 1] = bumpValue;
-      bumpImg.data[i + 2] = bumpValue;
-      bumpImg.data[i + 3] = 255;
-    }
-  }
-
-  colorCtx.putImageData(colorImg, 0, 0);
-  bumpCtx.putImageData(bumpImg, 0, 0);
+  composeLeatherBodyEngraving(targets, {
+    design,
+    grain: leatherGrainCanvas(),
+    baseColorHex,
+    finish: config.finish,
+  });
 }
 
 

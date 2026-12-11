@@ -65,9 +65,10 @@ export default function TorpedoProductView({
         ? createTorpedoBodyDesignMaterial(
             { color: bodyColor, roughness: bodyRoughness, metalness: bodyMetalness },
             bodyDesign,
+            geometry.dims.scale,
           )
         : null,
-    [bodyDesign, bodyColor, bodyRoughness, bodyMetalness],
+    [bodyDesign, bodyColor, bodyRoughness, bodyMetalness, geometry],
   );
 
   const previousBodyMaterial = useRef<ReturnType<typeof createTorpedoBodyDesignMaterial> | null>(null);
