@@ -9,7 +9,6 @@ import {
   ArrowRight,
   Box,
   Camera,
-  CheckCircle2,
   FileDown,
   FileEdit,
   Link2,
@@ -952,10 +951,6 @@ export default function EditorShell({
                   >
                     Paso 1
                   </span>
-                  <CheckCircle2
-                    className={cn('h-3.5 w-3.5 text-success', step !== 1 && 'opacity-60')}
-                    aria-hidden
-                  />
                 </span>
                 <span
                   className={cn(
@@ -992,12 +987,6 @@ export default function EditorShell({
                   >
                     Paso 2
                   </span>
-                  <span
-                    className={cn(
-                      'h-1.5 w-1.5 rounded-full',
-                      step === 2 ? 'bg-accent' : 'bg-foreground/20',
-                    )}
-                  />
                 </span>
                 <span
                   className={cn(
@@ -1034,12 +1023,6 @@ export default function EditorShell({
                   >
                     Paso 3
                   </span>
-                  <span
-                    className={cn(
-                      'h-1.5 w-1.5 rounded-full',
-                      step === 3 ? 'bg-accent' : 'bg-foreground/20',
-                    )}
-                  />
                 </span>
                 <span
                   className={cn(
