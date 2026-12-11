@@ -43,7 +43,7 @@ export interface PriceInfo {
 
 const BENEFITS = [
   { icon: ShieldCheck, text: 'Sin marca de agua en tus renders' },
-  { icon: Link2, text: 'Enlaces ilimitados para WhatsApp' },
+  { icon: Link2, text: 'Aumento de límites de enlaces y enlaces activos' },
   { icon: FileDown, text: 'Fichas en HD (PNG / PDF)' },
   { icon: BadgeCheck, text: 'Tu logo en la cabecera de la ficha' },
 ];
