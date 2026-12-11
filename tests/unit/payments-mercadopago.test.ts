@@ -77,7 +77,7 @@ describe('createPreapproval — contrato del payload', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const result = await createPreapproval({
-      reason: 'Simulador Mates — Plan PRO (suscripción mensual)',
+      reason: 'YunqueDeIdeas — Plan PRO (suscripción mensual)',
       payerEmail: 'taller@example.com',
       externalReference: 'ced3fa8c-41b4-4068-89c6-4007076dba07',
       amount: 20000,
@@ -172,7 +172,7 @@ describe('createPreapprovalPlan — checkout hospedado con cuenta del pagador', 
     );
 
     const result = await createPreapprovalPlan({
-      reason: 'Simulador Mates — Plan PRO (suscripción mensual)',
+      reason: 'YunqueDeIdeas — Plan PRO (suscripción mensual)',
       externalReference: 'ced3fa8c-41b4-4068-89c6-4007076dba07',
       amount: 500,
       backUrl: 'https://etiquetaargenta.vercel.app/perfil?pago=success',

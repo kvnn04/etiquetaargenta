@@ -146,7 +146,7 @@ export function mailReceipt(input: {
   return {
     kind: 'recibo_cobro',
     to: input.to,
-    subject: `Recibimos tu pago de ${monto} — Simulador Mates PRO`,
+    subject: `Recibimos tu pago de ${monto} — YunqueDeIdeas PRO`,
     html: `<div style="font-family:sans-serif;color:#1c1917"><h2 style="margin:0 0 8px">Recibo de cobro</h2><p>Pago de tu suscripción PRO por <strong>${monto}</strong> el día ${fecha} (ARS, débito automático de tarjeta).</p>${constancia.join('')}<p style="margin-top:12px;color:#78716c">La factura ARCA la emite el responsable del SaaS a mano (R6): si la necesitás, respondé este email.</p></div>`,
   };
 }
@@ -232,7 +232,7 @@ export function mailRefundPartial(input: {
   return {
     kind: 'reembolso_parcial',
     to: input.to,
-    subject: 'Registramos un reembolso parcial — Simulador Mates',
+    subject: 'Registramos un reembolso parcial — YunqueDeIdeas',
     html: `<div style="font-family:sans-serif;color:#1c1917"><h2 style="margin:0 0 8px">Reembolso parcial</h2><p>Registramos un reembolso parcial de <strong>${devuelto}</strong> sobre tu pago de ${original}.</p><p>Tu plan PRO sigue activo ${vigencia}. No se generan cobros extra por este ajuste.</p><p style="margin-top:12px;color:#78716c">Tus proyectos, assets y links se conservan. Si tenés dudas, respondé este email.</p></div>`,
   };
 }

@@ -13,7 +13,7 @@
  *      coloreada (verde / ámbar) según estado;
  * R4 — Degradación de marca heredada de `resolveBranding()` (pos 2, única
  *      implementación): sin logo ⇒ escudo con iniciales; sin nombre ⇒
- *      "MOCAP 3D · MATE PERSONALIZADO"; sin Instagram ⇒ columna/ícono
+ *      "YunqueDeIdeas · MATE PERSONALIZADO"; sin Instagram ⇒ columna/ícono
  *      removido; sin WhatsApp ⇒ pie sin CTA claro. La ausencia de datos
  *      opcionales jamás bloquea el export (degradación progresiva).
  * R5 — Observaciones: máximo 2 líneas con truncado elegante a `…` preservando
@@ -2248,7 +2248,7 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   ctx.fillStyle = 'rgba(34, 26, 16, 0.55)';
   ctx.font = font(10, 400);
   ctx.textAlign = 'center';
-  ctx.fillText(`Ficha generada con MOCAP 3D · ${formatFichaDate(s.capturedAt)}`, W / 2, H - 20);
+  ctx.fillText(`Ficha generada con YunqueDeIdeas · ${formatFichaDate(s.capturedAt)}`, W / 2, H - 20);
   ctx.textAlign = 'left';
 
   return canvas;

@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
+import { BRAND_SITE_TITLE } from '@/lib/brand';
+import { ToastProvider } from '@/components/ui/toast';
 import './globals.css';
 
 const sans = Plus_Jakarta_Sans({
@@ -16,9 +18,9 @@ const display = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: 'Simulador 3D de Mates — MOCAP',
+  title: BRAND_SITE_TITLE,
   description:
-    'Simulador 3D para talleres de grabado láser: configurá el mate, lo compartís con tu cliente y cerrás la venta.',
+    'Simulador de mates para talleres: configurá el diseño, compartí la propuesta con tu cliente y cerrá la venta.',
 };
 
 export default function RootLayout({
@@ -26,7 +28,9 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="es" className={`${sans.variable} ${display.variable}`}>
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">
+        <ToastProvider>{children}</ToastProvider>
+      </body>
     </html>
   );
 }

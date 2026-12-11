@@ -6,6 +6,7 @@
  * ============================================================================ */
 
 import type { ReactNode } from 'react';
+import { BRAND_FALLBACK_TITLE } from '@/lib/brand';
 import type { PublicLinkView } from '@/lib/links/view-shape';
 
 export function WorkshopMark({
@@ -18,7 +19,7 @@ export function WorkshopMark({
   /** Plan FREE del dueño ⇒ branding neutral: se oculta solo el logo subido. */
   logoAllowed?: boolean;
 }) {
-  const name = view?.workshop.name ?? 'MOCAP 3D · MATE PERSONALIZADO';
+  const name = view?.workshop.name ?? BRAND_FALLBACK_TITLE;
   return (
     <div className="flex items-center gap-2.5">
       {logoAllowed && view?.workshop.logoUrl ? (
@@ -36,7 +37,7 @@ export function WorkshopMark({
             .split(/\s+/)
             .slice(0, 2)
             .map((w) => w[0]?.toUpperCase() ?? '')
-            .join('') || 'MO'}
+            .join('') || 'YI'}
         </span>
       )}
       <p className="text-xs font-bold text-foreground/90">{name}</p>
@@ -65,7 +66,7 @@ export function ExpiredNotice({
     view.workshop.whatsapp && view.workshop.whatsapp.length >= 6
       ? view.workshop.whatsapp
       : null;
-  const label = view.workshop.name || 'MOCAP 3D · MATE PERSONALIZADO';
+  const label = view.workshop.name || BRAND_FALLBACK_TITLE;
   return (
     <FriendlyShell>
       <div className="flex flex-col items-center gap-3">

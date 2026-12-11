@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { Plan } from '@/lib/permissions';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/cn';
 
 /**
@@ -60,6 +61,7 @@ export default function AppHeader({
 }: AppHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const toast = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -96,6 +98,7 @@ export default function AppHeader({
   async function handleLogout() {
     const supabase = createSupabaseBrowserClient();
     await supabase.auth.signOut();
+    toast.success('Cerraste sesión. Nos vemos pronto.');
     router.replace('/auth');
     router.refresh();
   }

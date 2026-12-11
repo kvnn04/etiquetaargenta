@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = legalMetadata({
   title: 'Términos y Condiciones',
   description:
-    'Términos y Condiciones del Simulador Mates: planes demo y PRO, precio, renovación, cancelación, arrepentimiento, reembolsos, propiedad intelectual y jurisdicción.',
+    'Términos y Condiciones de YunqueDeIdeas: planes demo y PRO, precio, renovación, cancelación, arrepentimiento, reembolsos, propiedad intelectual y jurisdicción.',
   path: LEGAL_LINKS.terms,
 });
 
@@ -58,7 +58,7 @@ export default async function TermsPage() {
       <h2>2. Objeto y aceptación</h2>
       <p>
         El proveedor otorga una licencia de uso no exclusiva, revocable y no transferible del
-        Simulador Mates, una aplicación web para configurar mates, aplicar diseños y compartir
+        YunqueDeIdeas, una aplicación web para configurar mates, aplicar diseños y compartir
         propuestas 3D con clientes del taller. La licencia es para uso personal o comercial del
         taller y no incluye la reventa, sublicencia ni explotación del software como producto
         propio. La aceptación de estos términos es un requisito para contratar el Plan PRO; el

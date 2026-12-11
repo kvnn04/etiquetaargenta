@@ -95,7 +95,7 @@ async function mpErrorDetail(res: Response): Promise<string | null> {
 /* -------------------------------------------------------------------------- */
 
 export interface PreapprovalDraft {
-  /** "Simulador Mates — Plan PRO (suscripción mensual)": lo que ve el taller. */
+  /** "YunqueDeIdeas — Plan PRO (suscripción mensual)": lo que ve el taller. */
   reason: string;
   payerEmail: string;
   /** user_id — mapeo RESILIENTE pago→usuario (no depende del email). */

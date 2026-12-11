@@ -10,7 +10,7 @@
  *   contenido overflowa la hoja (fichas con observaciones muy largas).
  * · Pie del taller DEBAJO de la imagen (Helvetica/HelveticaBold — fuentes
  *   estándar del PDF, cero descarga): título + fecha + linkId opcional +
- *   placa fina "Ficha generada con MOCAP 3D" (la misma firma del PNG).
+ *   placa fina "Ficha generada con YunqueDeIdeas" (la misma firma del PNG).
  * · Sanidad WinAnsi: las fuentes estándar NO aceptan emojis ni caracteres
  *   fuera de Latin-1: `sanitizeWinAnsi` limpia (— ⇒ -, … ⇒ ..., emoji fuera)
  *   para que pdf-lib jamás lance un error de encoding a mitad del export.
@@ -115,7 +115,7 @@ function drawFooter(
 
   // Fila 2: placa fina de la plataforma (mismo copy que el pie del PNG).
   const plateY = rowY - 14;
-  const plate = sanitizeWinAnsi('Ficha generada con MOCAP 3D');
+  const plate = sanitizeWinAnsi('Ficha generada con YunqueDeIdeas');
   const plateW = fonts.regular.widthOfTextAtSize(plate, 7.5);
   page.drawText(plate, {
     x: (pageW - plateW) / 2,
@@ -186,8 +186,8 @@ export async function buildFichaPdf(
   drawFooter(pdf, { regular, bold }, imageBottomY, options);
 
   pdf.setTitle(sanitizeWinAnsi(`Ficha de producto - ${options.tallerTitle}`));
-  pdf.setProducer('MOCAP 3D - Simulador de grabado laser');
-  pdf.setCreator('MOCAP 3D');
+  pdf.setProducer('YunqueDeIdeas - Simulador de grabado laser');
+  pdf.setCreator('YunqueDeIdeas');
 
   return pdf.save();
 }

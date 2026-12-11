@@ -22,7 +22,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = legalMetadata({
   title: 'Política de Privacidad',
   description:
-    'Qué datos trata el Simulador Mates, para qué, con quién se comparten, cuánto se conservan y cómo ejercer tus derechos de acceso, rectificación, supresión y oposición (Ley 25.326).',
+    'Qué datos trata YunqueDeIdeas, para qué, con quién se comparten, cuánto se conservan y cómo ejercer tus derechos de acceso, rectificación, supresión y oposición (Ley 25.326).',
   path: LEGAL_LINKS.privacy,
 });
 

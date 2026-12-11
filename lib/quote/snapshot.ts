@@ -172,7 +172,7 @@ export function formatModeloCard(
 export type FichaMarginState = 'safe' | 'overflow' | 'none';
 
 export interface FichaBrandBlock {
-  /** R4: encabezado (nombre comercial → cuenta → "MOCAP 3D · MATE PERSONALIZADO"). */
+  /** R4: encabezado (nombre comercial → cuenta → "YunqueDeIdeas · MATE PERSONALIZADO"). */
   title: string;
   /** R4: iniciales del escudo neutro cuando no hay logo (SIEMPRE presentes). */
   initials: string;

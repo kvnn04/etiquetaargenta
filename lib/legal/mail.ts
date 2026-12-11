@@ -90,7 +90,7 @@ export function mailWithdrawalAck(input: {
   return {
     kind: 'solicitud_legal',
     to: input.to,
-    subject: `Recibimos tu solicitud de arrepentimiento (${input.code}) — Simulador Mates`,
+    subject: `Recibimos tu solicitud de arrepentimiento (${input.code}) — YunqueDeIdeas`,
     html: shell(
       'Recibimos tu solicitud de arrepentimiento',
       `<p>Hola ${nombre}: tu solicitud quedó registrada con el código <strong>${escapeHtml(input.code)}</strong>.</p>
@@ -113,7 +113,7 @@ export function mailBajaConfirmation(input: {
   return {
     kind: 'solicitud_legal',
     to: input.to,
-    subject: `Confirmá tu solicitud de baja (${input.code}) — Simulador Mates`,
+    subject: `Confirmá tu solicitud de baja (${input.code}) — YunqueDeIdeas`,
     html: shell(
       'Confirmá tu solicitud de baja',
       `<p>Recibimos un pedido de baja con el código <strong>${escapeHtml(input.code)}</strong>. Para cuidar tu cuenta, todavía <strong>no cancelamos nada</strong>: falta confirmar desde este email.</p>
@@ -138,7 +138,7 @@ export function mailBajaDone(input: {
   return {
     kind: 'solicitud_legal',
     to: input.to,
-    subject: `Baja confirmada (${input.code}) — Simulador Mates`,
+    subject: `Baja confirmada (${input.code}) — YunqueDeIdeas`,
     html: shell(
       'Baja de servicio',
       `<p>Tu solicitud <strong>${escapeHtml(input.code)}</strong> fue procesada.</p>${estado}
@@ -157,7 +157,7 @@ export function mailPrivacyAck(input: {
   return {
     kind: 'solicitud_legal',
     to: input.to,
-    subject: `Recibimos tu solicitud de datos (${input.code}) — Simulador Mates`,
+    subject: `Recibimos tu solicitud de datos (${input.code}) — YunqueDeIdeas`,
     html: shell(
       'Solicitud de derechos de datos',
       `<p>Registramos tu pedido de <strong>${derecho}</strong> con el código <strong>${escapeHtml(input.code)}</strong>.</p>
@@ -177,7 +177,7 @@ export function mailPrivacyResponse(input: {
   return {
     kind: 'solicitud_legal',
     to: input.to,
-    subject: `Respondimos tu solicitud de datos (${input.code}) — Simulador Mates`,
+    subject: `Respondimos tu solicitud de datos (${input.code}) — YunqueDeIdeas`,
     html: shell(
       'Respuesta a tu solicitud de datos',
       `<p>Respondemos tu pedido de <strong>${LEGAL_DATA_RIGHT_LABEL[input.dataRight]}</strong> (código <strong>${escapeHtml(input.code)}</strong>).</p>

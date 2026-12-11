@@ -7,7 +7,7 @@
  * canónico y único.
  *
  * reglas clave:
- *  - Sin datos ⇒ neutralidad elegante (iniciales / "MOCAP 3D · MATE
+ *  - Sin datos ⇒ neutralidad elegante (iniciales / "YunqueDeIdeas · MATE
  *    PERSONALIZADO"), nunca una exportación rota.
  *  - El logo cargado SOLO sale en outputs con plan PRO (white-label, matriz
  *    R2 de spec_auth). En el propio editor el taller siempre ve su logo.
@@ -16,13 +16,14 @@
  *  - `location` jamás se imprime (R2: interna). Ni siquiera se devuelve.
  * ============================================================================ */
 
+import { BRAND_NAME, BRAND_FALLBACK_TITLE } from '@/lib/brand';
 import { gate, type PlanOrNull } from '@/lib/permissions';
 
 /** Nombre de plataforma cuando el taller no definió nada (R3). */
-export const MOCAP_FALLBACK_TITLE = 'MOCAP 3D · MATE PERSONALIZADO';
+export { BRAND_FALLBACK_TITLE };
 
 /** Marca de agua del plan FREE (decisión dic-2026): única fuente del texto. */
-export const WATERMARK_TEXT = 'YunqueDeIdeas';
+export const WATERMARK_TEXT = BRAND_NAME;
 
 /** Datos del taller tal como salen de public.users (vías legibles para el resolver). */
 export interface BrandingProfile {
@@ -178,7 +179,7 @@ export function resolveBranding(
   const title =
     brandName ||
     (displayName && displayName !== 'MI TALLER' ? displayName : '') ||
-    MOCAP_FALLBACK_TITLE;
+    BRAND_FALLBACK_TITLE;
   const initials = initialsOf(brandName || displayName);
 
   // Logo: solo si el plan lo habilita y existe el archivo (lazy-check del

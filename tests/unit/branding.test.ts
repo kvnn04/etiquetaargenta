@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   APPROVAL_LEGEND,
-  MOCAP_FALLBACK_TITLE,
+  BRAND_FALLBACK_TITLE,
   approvalCode,
   digitsOnly,
   initialsOf,
@@ -33,7 +33,7 @@ describe('initialsOf (escudo de iniciales R3)', () => {
 describe('fallback de nombre (R3)', () => {
   it('sin nada ⇒ título de plataforma', () => {
     const resolved = resolveBranding({}, { plan: 'free' });
-    expect(resolved.title).toBe(MOCAP_FALLBACK_TITLE);
+    expect(resolved.title).toBe(BRAND_FALLBACK_TITLE);
     expect(resolved.initials).toBe('MT');
   });
   it('displayName (derivado útil) actúa como fallback del nombre comercial', () => {
@@ -42,7 +42,7 @@ describe('fallback de nombre (R3)', () => {
   });
   it("el derivado genérico 'MI TALLER' NO se imprime: va el fallback de plataforma", () => {
     const resolved = resolveBranding({ displayName: 'MI TALLER' }, { plan: 'free' });
-    expect(resolved.title).toBe(MOCAP_FALLBACK_TITLE);
+    expect(resolved.title).toBe(BRAND_FALLBACK_TITLE);
     expect(resolved.initials).toBe('MT'); // escudo sí lo usa
   });
   it('brandName pisa al derivado', () => {

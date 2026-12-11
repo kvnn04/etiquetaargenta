@@ -563,7 +563,7 @@ describe.sequential('QA posición 13 — DB, MP TEST, webhook, UI y checkout', (
     expect(String(adjustments[0].mp_source_id)).toBe(partialRefundSourceId);
     expect(Number(adjustments[0].amount)).toBe(5000);
 
-    expect(subjectList()).toContain('Registramos un reembolso parcial — Simulador Mates');
+    expect(subjectList()).toContain('Registramos un reembolso parcial — YunqueDeIdeas');
     expect(subjectList()).toContain(`[PAGOS] Reembolso parcial · pago ${SEED_PAYMENTS.current}`);
     expect(customerEmails()).toHaveLength(1);
     expect(customerEmails()[0].html).toContain('Tu plan PRO sigue activo');

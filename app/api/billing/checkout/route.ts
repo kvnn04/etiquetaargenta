@@ -63,7 +63,7 @@ import { legalRequestContext, recordCheckoutAcceptances } from '@/lib/legal/serv
 export const dynamic = 'force-dynamic';
 
 const PRO_PRICE_KEY = 'pro_monthly_ars';
-const CHECKOUT_REASON = 'Simulador Mates — Plan PRO (suscripción mensual)';
+const CHECKOUT_REASON = 'YunqueDeIdeas — Plan PRO (suscripción mensual)';
 
 export async function POST(request: NextRequest) {
   /* 1 — sesión */

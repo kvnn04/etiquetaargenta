@@ -26,10 +26,10 @@ export default function LegalLayout({ children }: { children: ReactNode }) {
         <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-4 px-5 py-4">
           <Link href="/editor" className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent/30 bg-foreground/[.04] font-bold text-accent">
-              M
+              Y
             </span>
-            <span className="text-[11px] font-bold uppercase tracking-[.22em] text-accent">
-              MOCAP 3D
+            <span className="text-[11px] font-bold tracking-[.22em] text-accent">
+              YunqueDeIdeas
             </span>
           </Link>
           <Link

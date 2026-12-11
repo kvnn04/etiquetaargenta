@@ -21,7 +21,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Mis enlaces · MOCAP',
+  title: 'Mis enlaces · YunqueDeIdeas',
   description: 'Todos los enlaces comerciales del taller en un solo lugar.',
 };
 

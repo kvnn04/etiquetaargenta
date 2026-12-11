@@ -20,7 +20,11 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
    * login/registro quedan inaccesibles mientras dure el desarrollo. */
   if (isAuthBypassEnabled()) {
     const bypassPath = request.nextUrl.pathname;
-    if (bypassPath.startsWith('/auth') && !bypassPath.startsWith('/auth/callback')) {
+    if (
+      bypassPath.startsWith('/auth') &&
+      !bypassPath.startsWith('/auth/callback') &&
+      !bypassPath.startsWith('/auth/restablecer')
+    ) {
       const url = request.nextUrl.clone();
       url.pathname = '/editor';
       url.search = '';
@@ -79,7 +83,11 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     return NextResponse.redirect(url);
   }
 
-  if (user && path.startsWith('/auth') && !path.startsWith('/auth/callback')) {
+  /* La pantalla de nueva contraseña necesita la sesión temporal de
+   * recuperación: no la mandamos al editor como al resto de /auth. */
+  const authAllowedWithSession =
+    path.startsWith('/auth/callback') || path.startsWith('/auth/restablecer');
+  if (user && path.startsWith('/auth') && !authAllowedWithSession) {
     const url = request.nextUrl.clone();
     url.pathname = '/editor';
     url.search = '';

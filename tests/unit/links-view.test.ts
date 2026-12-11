@@ -11,6 +11,7 @@
  * ============================================================================ */
 
 import { describe, expect, it } from 'vitest';
+import { BRAND_NAME } from '@/lib/brand';
 import { buildPublicView } from '@/lib/links/view-shape';
 import { approvalCode, whatsappApprovalHref, whatsappApprovalText } from '@/lib/links/states';
 import { LINK_LABEL_MAX, LINK_SCHEMA_VERSION, type LinkPayload } from '@/lib/links/payload';
@@ -71,20 +72,20 @@ describe('R5 (spec usuario) — código de aprobación sin WhatsApp', () => {
 
 describe('R6 — cierre por WhatsApp nombrando la opción EXACTA', () => {
   it('el texto incluye el label congelado, jamás una etiqueta genérica', () => {
-    const text = whatsappApprovalText('https://mocap.app/v/3a8f9b', 'Bandera Titular');
+    const text = whatsappApprovalText('https://yunquedeideas.app/v/3a8f9b', 'Bandera Titular');
     expect(text).toContain('Bandera Titular');
-    expect(text).toContain('https://mocap.app/v/3a8f9b');
+    expect(text).toContain('https://yunquedeideas.app/v/3a8f9b');
   });
 
   it('wa.me con SOLO dígitos y texto URL-encodeado (E.164 con + se pelan símbolos)', () => {
-    const href = whatsappApprovalHref('+54 9 11 5555-0000', 'https://mocap.app/v/3a8f9b', 'Opción X');
+    const href = whatsappApprovalHref('+54 9 11 5555-0000', 'https://yunquedeideas.app/v/3a8f9b', 'Opción X');
     expect(href).toContain('https://wa.me/5491155550000?text=');
     expect(href).toContain(encodeURIComponent('"Opción X"'));
   });
 
   it('aprobación sin número válido ⇒ null (nunca wa.me inválido; el share ya no depende del Perfil)', () => {
-    expect(whatsappApprovalHref(null, 'https://mocap.app/v/3a8f9b', 'Opción A')).toBeNull();
-    expect(whatsappApprovalHref('+123', 'https://mocap.app/v/3a8f9b', 'Opción A')).toBeNull();
+    expect(whatsappApprovalHref(null, 'https://yunquedeideas.app/v/3a8f9b', 'Opción A')).toBeNull();
+    expect(whatsappApprovalHref('+123', 'https://yunquedeideas.app/v/3a8f9b', 'Opción A')).toBeNull();
   });
 });
 
@@ -181,7 +182,7 @@ describe('buildPublicView — re-arbitra los contratos del payload (§6/QA1)', (
     expect(view.workshop.whatsapp).toBeNull();
 
     const broken = buildPublicView({ variants: [{ id: 'Z' }], workshop: undefined } as unknown);
-    expect(broken.workshop.name.length).toBeGreaterThan(0); // "MOCAP 3D" tolito
+    expect(broken.workshop.name).toBe(BRAND_NAME); // fallback de plataforma, nunca vacío
     expect(broken.variants.filter((v) => v.healthy).length).toBe(0);
   });
 

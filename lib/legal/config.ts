@@ -33,7 +33,7 @@ export const LEGAL_DEFAULT_HOURS = 'Lunes a viernes de 9:00 a 18:00 (hora de Arg
 export const LEGAL_ATTENTION_AREA = 'Atención al consumidor y protección de datos';
 
 export const LEGAL_ENTITY = {
-  name: process.env.LEGAL_ENTITY_NAME?.trim() || 'MOCAP 3D',
+  name: process.env.LEGAL_ENTITY_NAME?.trim() || 'YunqueDeIdeas',
   legalName: process.env.LEGAL_ENTITY_LEGAL_NAME?.trim() || '',
   cuit: process.env.LEGAL_ENTITY_CUIT?.trim() || '',
   taxCondition: process.env.LEGAL_ENTITY_TAX_CONDITION?.trim() || '',
@@ -82,7 +82,7 @@ export function legalMetadata(input: {
   noindex?: boolean;
 }): Metadata {
   return {
-    title: `${input.title} · Simulador Mates`,
+    title: `${input.title} · YunqueDeIdeas`,
     description: input.description,
     robots: input.noindex
       ? { index: false, follow: false }

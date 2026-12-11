@@ -15,6 +15,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useToast } from '@/components/ui/toast';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { formatArs } from '@/lib/payments/core';
 import { LEGAL_LINKS } from '@/lib/legal/links';
@@ -85,6 +86,7 @@ export default function PaywallModal({
   /* R13.12: checkbox SIEMPRE vacío y nunca premarcado. */
   const [legalAccepted, setLegalAccepted] = useState(false);
   const router = useRouter();
+  const toast = useToast();
   const dialogRef = useDialogFocus<HTMLDivElement>(open, onClose);
 
   /* Reabrir limpio: cada intento de pago arranca desde idle y sin aceptación. */
@@ -99,8 +101,10 @@ export default function PaywallModal({
 
   const startCheckout = useCallback(async () => {
     if (!legalAccepted) {
-      setErrorMsg(ERROR_BY_CODE.LEGAL_NOT_ACCEPTED ?? null);
+      const message = ERROR_BY_CODE.LEGAL_NOT_ACCEPTED;
+      setErrorMsg(message);
       setPhase('error');
+      toast.error(message);
       return;
     }
     setPhase('starting');
@@ -130,37 +134,46 @@ export default function PaywallModal({
       if (res.status === 409) {
         if (body?.error === 'EMAIL_NOT_VERIFIED') {
           setPhase('email'); // paso intermedio inline (§4)
+          toast.info('Confirmá tu email para continuar con el pago.');
           return;
         }
         if (body?.error === 'SUSCRIPCION_VIVA') {
           setPhase('already_active'); // webhook tarde o página vieja
+          toast.info('Ya tenés una suscripción en curso. Actualizá el estado para verla.');
           return;
         }
         if (body?.error === 'LEGAL_VERSION_CHANGED') {
           /* R13.13: la versión cambió ⇒ hay que volver a aceptar la nueva,
              nunca reutilizar el tilde de la versión anterior. */
+          const message = ERROR_BY_CODE.LEGAL_VERSION_CHANGED;
           setLegalAccepted(false);
-          setErrorMsg(ERROR_BY_CODE.LEGAL_VERSION_CHANGED ?? null);
+          setErrorMsg(message);
           setPhase('error');
+          toast.error(message);
           router.refresh(); // trae las versiones vigentes del server
           return;
         }
         if (body?.error === 'LEGAL_NOT_ACCEPTED') {
+          const message = ERROR_BY_CODE.LEGAL_NOT_ACCEPTED;
           setLegalAccepted(false);
-          setErrorMsg(ERROR_BY_CODE.LEGAL_NOT_ACCEPTED ?? null);
+          setErrorMsg(message);
           setPhase('error');
+          toast.error(message);
           return;
         }
       }
-      setErrorMsg(
-        (body?.error && ERROR_BY_CODE[body.error]) ?? 'No pudimos iniciar el pago — reintentá.',
-      );
+      const message =
+        (body?.error && ERROR_BY_CODE[body.error]) ?? 'No pudimos iniciar el pago — reintentá.';
+      setErrorMsg(message);
       setPhase('error');
+      toast.error(message);
     } catch {
-      setErrorMsg('No pudimos contactar la caja — revisá tu conexión y reintentá.');
+      const message = 'No pudimos contactar la caja — revisá tu conexión y reintentá.';
+      setErrorMsg(message);
       setPhase('error');
+      toast.error(message);
     }
-  }, [legalAccepted, legalVersions, router]);
+  }, [legalAccepted, legalVersions, router, toast]);
 
   const resendVerification = useCallback(async () => {
     setResendState('sending');
@@ -169,15 +182,22 @@ export default function PaywallModal({
       data: { user },
     } = await supabase.auth.getUser();
     if (!user?.email) {
+      const message = 'No encontramos el email de tu sesión — volvé a entrar y reintentá.';
       setResendState('failed');
-      setErrorMsg('No encontramos el email de tu sesión — volvé a entrar y reintentá.');
+      setErrorMsg(message);
+      toast.error(message);
       return;
     }
     // Token de 24 h (spec usuario R7). Con confirm OFF en Supabase el envío
     // real solo ocurre si la dirección quedó sin confirmar (QA: seed NULL).
     const { error } = await supabase.auth.resend({ type: 'signup', email: user.email });
     setResendState(error ? 'failed' : 'sent');
-  }, []);
+    if (error) {
+      toast.error('No pudimos reenviar el email. Esperá un momento y reintentá.');
+    } else {
+      toast.success('Te reenviamos el email de confirmación.');
+    }
+  }, [toast]);
 
   if (!open) return null;
   const priceText = price ? formatArs(price.amount, price.currency) : null;
@@ -279,6 +299,7 @@ export default function PaywallModal({
               variant="primary"
               className="mt-3 w-full"
               onClick={() => {
+                toast.info('Actualizando el estado de tu suscripción…');
                 onClose();
                 router.refresh();
               }}

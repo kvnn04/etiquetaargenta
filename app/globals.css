@@ -112,6 +112,28 @@ input[type='checkbox'] {
   background: rgba(244, 241, 234, 0.34);
 }
 
+/* Aparición de los avisos flotantes. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.toast-enter {
+  animation: toast-in 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-enter {
+    animation: none;
+  }
+}
+
 /* Superficie base reutilizable: una sola receta para todas las tarjetas. */
 .surface {
   border: 1px solid var(--line);

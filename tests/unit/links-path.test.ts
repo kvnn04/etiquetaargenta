@@ -81,8 +81,8 @@ describe('publicLinkPath / canonicalLinkUrl', () => {
   });
 
   it('la URL canónica conserva el origin base y aplica el slug', () => {
-    expect(canonicalLinkUrl('3a8f9b', 'https://mocap.app/', 'khantani')).toBe(
-      'https://mocap.app/v/khantani/hecho-para-vos/3a8f9b',
+    expect(canonicalLinkUrl('3a8f9b', 'https://yunquedeideas.app/', 'khantani')).toBe(
+      'https://yunquedeideas.app/v/khantani/hecho-para-vos/3a8f9b',
     );
     expect(canonicalLinkUrl('3a8f9b', 'http://localhost:3000', null)).toBe(
       'http://localhost:3000/v/taller/hecho-para-vos/3a8f9b',

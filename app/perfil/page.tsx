@@ -80,6 +80,16 @@ export default async function ProfilePage({
   ]);
 
   const emailConfirmedAt = (user as unknown as { email_confirmed_at?: string | null }).email_confirmed_at;
+  /* Identidad email ⇒ existe contraseña (o se puede crear). Google-only no
+   * tiene contraseña actual que pedir. */
+  const identities =
+    (user as unknown as { identities?: Array<{ provider?: string }> }).identities ?? [];
+  const hasPassword =
+    identities.some((identity) => identity.provider === 'email') ||
+    (user as unknown as { app_metadata?: { provider?: string } }).app_metadata?.provider ===
+      'email' ||
+    (user as unknown as { user_metadata?: { has_password?: boolean } }).user_metadata
+      ?.has_password === true;
 
   /* ------------------------------------------------------------------
    * CENTRO DE SUSCRIPCIÓN (10B): `subscriptions` + `payments` leídas con
@@ -199,6 +209,7 @@ export default async function ProfilePage({
         userId={user.id}
         displayName={row.base_name ?? ''}
         emailVerified={Boolean(emailConfirmedAt)}
+        hasPassword={hasPassword}
         plan={planView}
         legal={{
           current: LEGAL_VERSIONS,

@@ -1,4 +1,4 @@
-# 🧉 PROYECTO.md — Simulador Mates 3D (ubicación: *"leeme primero"*)
+# 🧉 PROYECTO.md — YunqueDeIdeas · Simulador de mates (ubicación: *"leeme primero"*)
 
 > **Este archivo es la puerta de entrada al repo.** Resume qué es este proyecto, qué quedó
 > implementado hasta ahora y por qué, sin necesidad de leer las specs ni el código primero.
@@ -221,7 +221,7 @@ q .92 con escalada .8/.6/.45 si excede la cota): paleta clara premium, **placa d
 re-proyectada con las 4 luces EXACTAS de la escena** (sin guías, sin pulso, sin watermark) vía
 `renderMateView` three offscreen con el **compositor compartido** `lib/compose-engraving.ts`
 (pipeline Escala→Espejo→Rotación idéntico a la escena; grabado re-proyectado ≥2048² R8), escudo
-logo/iniciales R4 (`resolveBranding` único: white-label SOLO PRO, fallback "MOCAP 3D · MATE
+logo/iniciales R4 (`resolveBranding` único: white-label SOLO PRO, fallback "YunqueDeIdeas · MATE
 PERSONALIZADO", IG/WA removidos si faltan) y pie del taller con IG/WhatsApp pill/linkId/firma.
 El **PDF A4** (`ficha-pdf.ts` + pdf-lib) es un **envoltorio 595.28×841.89 pt del MISMO PNG** con
 pie del taller (fuentes estándar + saneo WinAnsi) — jamás re-comprime la imagen. La **Foto HD**
@@ -625,7 +625,7 @@ diseño.
 | R1 | Snapshot inmutable al abrir (badge "Actualizado a las HH:MM" + Actualizar re-captura); JAMÁS en `projects.state` | `captureFichaSnapshot` (`lib/quote/snapshot.ts`) en `quote-modal.tsx` — transitorio en memoria + hash f1: del contenido | ✅ |
 | R2 | Grilla 9 tarjetas / 3 secciones con formatos EXACTOS (`123.0 mm` SIEMPRE 1 dec; `92%`/`92.5%`; `45°`/`45.5°`; bandería auto W=(Dext−Dint)/2; faltante ⇒ `—`) | formatos en `snapshot.ts` + grilla React espejo + las MISMAS tarjetas dibujadas en `makeQuoteCanvas` (medición en pasada 1, dibujo en pasada 2) | ✅ (40 tests) |
 | R3 | Descriptores FIJOS (`#2A2A2A · Anodizado Personalizado` / `#E6C48E · Color Libre`); presets por su nombre; NUNCA auto-nombres | `stripZonePrefix` + `formatColorDescriptor` único consumido por grilla y canvas | ✅ |
-| R4 | Degradación de marca via `resolveBranding()` (white-label SOLO PRO; sin logo ⇒ escudo iniciales; título fallback MOCAP 3D; IG/WA removidos si faltan); jamás bloquea el export | `captureFichaSnapshot` con `brand` resuelto; canvas: escudo logo/iniciales + pie condicional (IG en línea + pill WhatsApp solo con E.164) | ✅ |
+| R4 | Degradación de marca via `resolveBranding()` (white-label SOLO PRO; sin logo ⇒ escudo iniciales; título fallback YunqueDeIdeas; IG/WA removidos si faltan); jamás bloquea el export | `captureFichaSnapshot` con `brand` resuelto; canvas: escudo logo/iniciales + pie condicional (IG en línea + pill WhatsApp solo con E.164) | ✅ |
 | R5 | Observaciones máx 280 + contador; canvas ≤ 2 líneas con `…` preservando palabras; sin texto ⇒ sin bloque; el texto de sesión sobrevive re-abrir | `wrapObservations` (`lib/quote/texts.ts`, inyectable) + textarea en modal con obsText en la shell + chip "sin capturar" | ✅ |
 | R6 | Único motor `makeQuoteCanvas`: PNG 2× lado mínimo 2160 px ≤ 5 MB; PDF = envoltorio A4 del MISMO PNG con pie del taller + linkId si corresponde | `ficha-render.ts` (2 pasadas; JPEG intermedio del render con escalada .8/.6/.45) + `ficha-pdf.ts` (A4 595.28×841.89, `embedPng`, fuentes estándar + WinAnsi) | ✅ |
 | R7 | Export con ticket server-side: FREE ⇒ 402 + Paywall; PRO ⇒ descarga; ticket 5 min ligado al hash; verificar antes de adjuntar | `ensureVerifiedTicket` (`export-flow.ts`): `/ticket` → `/ticket/verificar` (403 TICKET_INVALIDO) + UNA re-emisión; FREE entra a la grilla y al export — el server decide (candado decorativo) | ✅ |

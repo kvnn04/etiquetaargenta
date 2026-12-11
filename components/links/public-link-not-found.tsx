@@ -18,7 +18,7 @@ export default function PublicLinkNotFound() {
           correcto de tu mate personalizado.
         </p>
         <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-soft">
-          MOCAP 3D · Mate Personalizado
+          YunqueDeIdeas · Mate Personalizado
         </p>
       </div>
     </main>

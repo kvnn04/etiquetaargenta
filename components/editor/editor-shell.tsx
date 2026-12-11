@@ -1318,7 +1318,7 @@ export default function EditorShell({
         <div className="mx-auto max-w-3xl">
           <LegalFooter variant="compact" />
           <p className="mt-4 text-center text-[11px] text-muted-soft">
-            MOCAP 3D · Simulador de mates
+            YunqueDeIdeas · Simulador de mates
           </p>
         </div>
       </footer>

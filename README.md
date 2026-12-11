@@ -1,6 +1,6 @@
-# Simulador Mates 3D — SaaS MVP
+# YunqueDeIdeas — Simulador de mates (SaaS MVP)
 
-Simulador 3D para talleres de grabado láser: configuran el mate, lo comparten con su
+Simulador de mates para talleres de grabado láser: configuran el mate, lo comparten con su
 cliente por enlace y cierran la venta. Implementación del paquete de especificaciones
 `../simulador_Mates/` (15 specs + guía de stack + orden de construcción).
 

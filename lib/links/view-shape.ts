@@ -24,6 +24,7 @@ import {
   type LinkProductFamily,
   type LinkVariantId,
 } from '@/lib/links/payload';
+import { BRAND_NAME } from '@/lib/brand';
 import { normalizeScale } from '@/lib/overflow';
 import { normalizeRotation } from '@/lib/design';
 import {
@@ -199,7 +200,7 @@ function normalizeWorkshop(raw: unknown): PublicLinkView['workshop'] {
     instagram?: unknown;
   };
   return {
-    name: typeof w.name === 'string' && w.name.trim().length > 0 ? w.name.trim() : 'MOCAP 3D',
+    name: typeof w.name === 'string' && w.name.trim().length > 0 ? w.name.trim() : BRAND_NAME,
     logoUrl: typeof w.logoUrl === 'string' && w.logoUrl.startsWith('http') ? w.logoUrl : null,
     whatsapp: typeof w.whatsapp === 'string' ? w.whatsapp.replace(/\D/g, '') || null : null,
     instagram: typeof w.instagram === 'string' && w.instagram.trim().length > 0 ? w.instagram.trim() : null,

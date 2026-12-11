@@ -26,12 +26,14 @@ import type { Plan } from '@/lib/permissions';
 import LegalFooter from '@/components/legal/legal-footer';
 import { LEGAL_LINKS } from '@/lib/legal/links';
 import DangerConfirm from '@/components/profile/danger-confirm';
+import SecurityCard from '@/components/profile/security-card';
 import SubscriptionCard, {
   type PaymentRowView,
   type PagoBanner,
   type SubscriptionView,
   type SupportChannels,
 } from '@/components/profile/subscription-card';
+import { useToast } from '@/components/ui/toast';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import {
   encodeLogo,
@@ -46,7 +48,7 @@ import { digitsOnly, initialsOf, normalizeInstagram, splitE164, toE164, WHATSAPP
 
 /* ==========================================================================
  * PANEL DE PERFIL — spec registro §4 (posición 2).
- * Tarjetas con guardado inline (sin toasts persistentes), indicador 5×20 %
+ * Tarjetas con guardado inline + aviso flotante, indicador 5×20 %
  * calculado en cliente, pipeline de logo client-side y Zona de peligra R8.
  * ========================================================================== */
 
@@ -86,6 +88,7 @@ export default function ProfilePanel({
   userId,
   displayName,
   emailVerified,
+  hasPassword,
   plan,
   billing,
   legal,
@@ -95,6 +98,8 @@ export default function ProfilePanel({
   userId: string;
   displayName: string;
   emailVerified: boolean;
+  /** true ⇒ la cuenta tiene identidad email/contraseña (no solo Google). */
+  hasPassword: boolean;
   plan: Plan;
   /** Ciclo de cobro (10B): la CARD renderiza badges/banners; acá solo passthrough. */
   billing: {
@@ -120,6 +125,7 @@ export default function ProfilePanel({
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  const toast = useToast();
 
   const [brandName, setBrandName] = useState(initial.brandName);
   const W = splitE164(initial.whatsappE164);
@@ -169,14 +175,20 @@ export default function ProfilePanel({
     );
   }
 
-  async function saveField(key: string, patch: Record<string, string | null>) {
+  async function saveField(
+    key: string,
+    patch: Record<string, string | null>,
+    successMessage = 'Cambios guardados.',
+  ) {
     setFieldError((prev) => ({ ...prev, [key]: null }));
     const { error } = await supabase.from('users').update(patch).eq('id', userId);
     if (error) {
       setFieldError((prev) => ({ ...prev, [key]: error.message }));
+      toast.error('No pudimos guardar los cambios. Revisá el mensaje y reintentá.');
       return;
     }
     doFlash(key);
+    toast.success(successMessage);
     router.refresh();
   }
 
@@ -193,9 +205,12 @@ export default function ProfilePanel({
       const payload = await res.json().catch(() => ({}) as { error?: string; reason?: string });
       if (!res.ok) throw new Error(reasonToMessage(res.status, payload));
       doFlash('logo');
+      toast.success('Logo actualizado.');
       router.refresh();
     } catch (err) {
-      setLogoError(err instanceof Error ? err.message : LOGO_INLINE_MESSAGES.decode);
+      const message = err instanceof Error ? err.message : LOGO_INLINE_MESSAGES.decode;
+      setLogoError(message);
+      toast.error(message);
     } finally {
       setLogoBusy(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -209,9 +224,12 @@ export default function ProfilePanel({
       const res = await fetch('/api/profile/logo', { method: 'DELETE' });
       if (!res.ok) throw new Error('No pudimos quitar el logo — reintentá.');
       doFlash('logo');
+      toast.success('Logo eliminado.');
       router.refresh();
     } catch (err) {
-      setLogoError(err instanceof Error ? err.message : 'No pudimos quitar el logo.');
+      const message = err instanceof Error ? err.message : 'No pudimos quitar el logo.';
+      setLogoError(message);
+      toast.error(message);
     } finally {
       setLogoBusy(false);
     }
@@ -222,10 +240,13 @@ export default function ProfilePanel({
     try {
       const res = await fetch('/api/profile/delete', { method: 'POST' });
       if (!res.ok) throw new Error('No pudimos ejecutar la eliminación — reintentá.');
-      // cold path: unlockedsession ya se mató server-side
-      setTimeout(() => router.replace('/auth?cuenta=eliminada'), 400);
+      toast.success('Cuenta eliminada. Cerramos tu sesión y te llevamos al acceso.');
+      // cold path: la sesión ya se mató server-side
+      setTimeout(() => router.replace('/auth?cuenta=eliminada'), 700);
     } catch (err) {
-      setFieldError((prev) => ({ ...prev, delete: err instanceof Error ? err.message : String(err) }));
+      const message = err instanceof Error ? err.message : String(err);
+      setFieldError((prev) => ({ ...prev, delete: message }));
+      toast.error(message);
       setDeleteBusy(false);
       setDangerOpen(true);
     }
@@ -417,7 +438,11 @@ export default function ProfilePanel({
             size="md"
             disabled={brandName.trim() === initial.brandName}
             onClick={() =>
-              void saveField('brandName', { brand_name: brandName.trim() || null })
+              void saveField(
+                'brandName',
+                { brand_name: brandName.trim() || null },
+                'Nombre comercial actualizado.',
+              )
             }
           >
             Guardar
@@ -460,7 +485,12 @@ export default function ProfilePanel({
             size="md"
             disabled={!whatsappE164 || whatsappE164 === initial.whatsappE164}
             onClick={() =>
-              whatsappE164 && void saveField('whatsapp', { whatsapp_e164: whatsappE164 })
+              whatsappE164 &&
+              void saveField(
+                'whatsapp',
+                { whatsapp_e164: whatsappE164 },
+                'WhatsApp actualizado.',
+              )
             }
           >
             Guardar
@@ -495,7 +525,13 @@ export default function ProfilePanel({
             variant="outline"
             size="md"
             disabled={instagramInvalid || instagram === initial.instagramHandle}
-            onClick={() => void saveField('instagram', { instagram_handle: instagram })}
+            onClick={() =>
+              void saveField(
+                'instagram',
+                { instagram_handle: instagram },
+                'Instagram actualizado.',
+              )
+            }
           >
             Guardar
           </Button>
@@ -527,7 +563,9 @@ export default function ProfilePanel({
             variant="outline"
             size="md"
             disabled={location.trim() === initial.location}
-            onClick={() => void saveField('location', { location: location.trim() || null })}
+            onClick={() =>
+              void saveField('location', { location: location.trim() || null }, 'Ubicación actualizada.')
+            }
           >
             Guardar
           </Button>
@@ -546,6 +584,9 @@ export default function ProfilePanel({
           <span>Sin verificar. Te lo pediremos al contratar PRO.</span>
         )}
       </section>
+
+      {/* Seguridad: cambio de contraseña con verificación de la actual. */}
+      <SecurityCard email={billing.accountEmail} hasPassword={hasPassword} />
 
       {/* ---------------------------------------------------------------- */}
       {/* Posición 12: derechos del consumidor (R13.2/R13.10)              */}

@@ -22,7 +22,7 @@ export const dynamic = 'force-dynamic'; // vigencia/slug en vivo: cache prohibid
 export const runtime = 'nodejs';
 
 export const metadata = {
-  title: 'Propuesta 3D · MOCAP 3D',
+  title: 'Propuesta 3D · YunqueDeIdeas',
   robots: { index: false, follow: false },
 };
 

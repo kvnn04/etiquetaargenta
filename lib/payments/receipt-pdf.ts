@@ -222,7 +222,7 @@ export async function buildPaymentReceiptPdf(
     font: bold,
     color: INK,
   });
-  page.drawText(sanitizeWinAnsi('Suscripción PRO - Simulador Mates'), {
+  page.drawText(sanitizeWinAnsi('Suscripción PRO - YunqueDeIdeas'), {
     x: MARGIN_PT,
     y: A4_HEIGHT_PT - MARGIN_PT - 36,
     size: 10,
@@ -349,8 +349,8 @@ export async function buildPaymentReceiptPdf(
   pdf.setTitle(sanitizeWinAnsi(`Constancia de pago ${input.mpPaymentId}`));
   pdf.setAuthor(sanitizeWinAnsi(LEGAL_ENTITY.name));
   pdf.setSubject('Constancia de pago - Suscripción PRO');
-  pdf.setCreator('Simulador Mates');
-  pdf.setProducer('Simulador Mates - MOCAP 3D');
+  pdf.setCreator('YunqueDeIdeas');
+  pdf.setProducer('YunqueDeIdeas - Simulador de mates');
 
   return pdf.save();
 }

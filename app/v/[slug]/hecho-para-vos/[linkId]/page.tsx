@@ -29,7 +29,7 @@ export const dynamic = 'force-dynamic'; // vigencia en vivo: cache prohibida
 export const runtime = 'nodejs';
 
 export const metadata = {
-  title: 'Propuesta 3D · MOCAP 3D',
+  title: 'Propuesta 3D · YunqueDeIdeas',
   robots: { index: false, follow: false },
 };
 

@@ -5,6 +5,7 @@ import { CircleX, Download, ExternalLink, Mail, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button';
+import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/cn';
 import {
   formatArs,
@@ -211,6 +212,7 @@ export default function SubscriptionCard({
   const [verify, setVerify] = useState<VerifyState>({ kind: 'idle' });
   const [cancel, setCancel] = useState<CancelState>({ kind: 'idle' });
   const [failedChecks, setFailedChecks] = useState(0);
+  const toast = useToast();
   const [clockMs, setClockMs] = useState(nowMs);
   const [cooldownUntilMs, setCooldownUntilMs] = useState<number | null>(() =>
     lastSyncedAtMs != null ? lastSyncedAtMs + MANUAL_COOLDOWN_MS : null,
@@ -265,32 +267,31 @@ export default function SubscriptionCard({
         const seconds = Math.max(1, Number(data?.retryAfterSeconds ?? MANUAL_COOLDOWN_MS / 1000));
         setCooldownUntilMs(Date.now() + seconds * 1000);
         setVerify({ kind: 'idle' });
+        toast.info('Esperá unos segundos antes de verificar de nuevo.');
         return;
       }
       if (res.status === 401) {
-        setVerify({
-          kind: 'error',
-          message: 'Tu sesión venció. Recargá la página para verificar de nuevo.',
-        });
+        const message = 'Tu sesión venció. Recargá la página para verificar de nuevo.';
+        setVerify({ kind: 'error', message });
+        toast.error(message);
         return;
       }
       if (res.status === 409) {
-        setVerify({
-          kind: 'error',
-          message: 'Tu cuenta no está disponible para verificar el pago.',
-        });
+        const message = 'Tu cuenta no está disponible para verificar el pago.';
+        setVerify({ kind: 'error', message });
+        toast.error(message);
         return;
       }
       if (res.status === 503) {
-        setVerify({
-          kind: 'error',
-          message: 'Los pagos no están configurados en este entorno.',
-        });
+        const message = 'Los pagos no están configurados en este entorno.';
+        setVerify({ kind: 'error', message });
+        toast.error(message);
         return;
       }
       if (!res.ok) {
         setFailedChecks((n) => n + 1);
         setVerify({ kind: 'mp_down' });
+        toast.error('Mercado Pago no respondió. Probá de nuevo en unos minutos.');
         return;
       }
 
@@ -306,17 +307,24 @@ export default function SubscriptionCard({
         });
         setCooldownUntilMs(Date.now() + MANUAL_COOLDOWN_MS);
         setFailedChecks(0);
+        toast.success(
+          data?.plan === 'pro'
+            ? 'Pago verificado: tu Plan PRO está activo.'
+            : 'Verificamos tu suscripción.',
+        );
         router.refresh();
         return;
       }
 
       setFailedChecks((n) => n + 1);
       setVerify({ kind: 'empty' });
+      toast.info('Todavía no encontramos un pago nuevo.');
       const retry = Number(data?.retryAfterSeconds ?? MANUAL_COOLDOWN_MS / 1000);
       setCooldownUntilMs(Date.now() + Math.max(1, retry) * 1000);
     } catch {
       setFailedChecks((n) => n + 1);
       setVerify({ kind: 'mp_down' });
+      toast.error('No pudimos conectar con Mercado Pago. Probá de nuevo en unos minutos.');
     }
   }
 
@@ -343,10 +351,9 @@ export default function SubscriptionCard({
       } | null;
 
       if (res.status === 401) {
-        setCancel({
-          kind: 'error',
-          message: 'Tu sesión venció. Recargá la página para cancelar.',
-        });
+        const message = 'Tu sesión venció. Recargá la página para cancelar.';
+        setCancel({ kind: 'error', message });
+        toast.error(message);
         return;
       }
       if (res.status === 409) {
@@ -363,37 +370,41 @@ export default function SubscriptionCard({
           message,
           periodEndMs: data?.periodEndMs ?? null,
         });
+        toast.error(message);
         router.refresh();
         return;
       }
       if (res.status === 502) {
+        const message =
+          'Mercado Pago no respondió en este momento. Probá de nuevo en unos minutos.';
         setCancel({
           kind: 'error',
-          message:
-            'Mercado Pago no respondió en este momento. Probá de nuevo en unos minutos.',
+          message,
           periodEndMs: data?.periodEndMs ?? null,
         });
+        toast.error(message);
         router.refresh();
         return;
       }
       if (res.status === 503) {
+        const message = data?.periodEndMs
+          ? `Cancelamos la renovación, pero no pudimos guardar el estado local. Tu PRO sigue hasta el ${formatDateAR(
+              data.periodEndMs,
+            )}; recargá en unos minutos o escribinos.`
+          : 'La cancelación no está disponible en este momento. Probá más tarde o usá Mercado Pago.';
         setCancel({
           kind: 'error',
-          message: data?.periodEndMs
-            ? `Cancelamos la renovación, pero no pudimos guardar el estado local. Tu PRO sigue hasta el ${formatDateAR(
-                data.periodEndMs,
-              )}; recargá en unos minutos o escribinos.`
-            : 'La cancelación no está disponible en este momento. Probá más tarde o usá Mercado Pago.',
+          message,
           periodEndMs: data?.periodEndMs ?? null,
         });
+        toast.error(message);
         router.refresh();
         return;
       }
       if (!res.ok || !data?.ok) {
-        setCancel({
-          kind: 'error',
-          message: 'No pudimos cancelar la suscripción. Probá de nuevo.',
-        });
+        const message = 'No pudimos cancelar la suscripción. Probá de nuevo.';
+        setCancel({ kind: 'error', message });
+        toast.error(message);
         return;
       }
 
@@ -407,12 +418,12 @@ export default function SubscriptionCard({
         warning:
           data.warning === 'LOCAL_SYNC_PENDING' ? 'LOCAL_SYNC_PENDING' : null,
       });
+      toast.success('Cancelamos la renovación. Tu PRO sigue activo hasta el fin del ciclo pago.');
       router.refresh();
     } catch {
-      setCancel({
-        kind: 'error',
-        message: 'No pudimos conectar. Probá de nuevo.',
-      });
+      const message = 'No pudimos conectar. Probá de nuevo.';
+      setCancel({ kind: 'error', message });
+      toast.error(message);
     }
   }
 
@@ -916,7 +927,7 @@ function statusMessage(sub: SubscriptionView | null, hasPayments: boolean, nowMs
  * email de la cuenta alcanza para que soporte cruce el pago.
  */
 function supportMailto(email: string, accountEmail: string | null): string {
-  const subject = encodeURIComponent('Ayuda con mi pago — Simulador Mates');
+  const subject = encodeURIComponent('Ayuda con mi pago — YunqueDeIdeas');
   const body = encodeURIComponent(
     'Hola, necesito ayuda con mi pago.\n\n' +
       `Cuenta: ${accountEmail ?? '—'}\n` +

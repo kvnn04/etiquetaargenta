@@ -1,4 +1,4 @@
-# Front-end de Simulador Mates — índice
+# Front-end de YunqueDeIdeas — índice
 
 **Estado del código:** `main` @ `f8435ba` (04-dic-2026)  
 **Auditoría:** 05-dic-2026  

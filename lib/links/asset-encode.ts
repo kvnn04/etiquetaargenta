@@ -8,7 +8,7 @@
  * PNG (preserva el alpha para la máscara anular) → si excede los 300 KB,
  * re-escalo a 768² → 512² (la escalera baja el peso SIN atajar por formatos
  * con pérdida: el alpha del resize directo PNG es el resultado más predecible
- * para el mocap del visor).
+ * para el visor interactivo).
  * El ORIGINAL persistido (decisión 10A: regenerar en sesiones futuras) es un
  * PNG SIN pérdida a 1024² — el snapshot de pos 6 ya rasteriza SVG/PNG a su
  * resolución FINAL y una re-creación fiel de un SVG original (vectores)

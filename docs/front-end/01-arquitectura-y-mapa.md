@@ -1,6 +1,6 @@
 # Arquitectura y mapa del front-end
 
-**Proyecto:** Simulador 3D de Mates — MOCAP  
+**Proyecto:** YunqueDeIdeas — Simulador de mates<br>
 **Estado del código:** `main` @ `f8435ba` (04-dic-2026) · **Auditoría:** 05-dic-2026  
 **Alcance:** superficie visible del producto (pantallas, componentes, navegación, estados y funcionalidades). No documenta la lógica interna de pagos, base de datos ni 3D más allá de lo necesario para entender la UI.
 
