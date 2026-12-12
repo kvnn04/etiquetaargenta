@@ -270,10 +270,18 @@ export function torpedoCrossBaseMetrics(
   return torpedoBaseMetalMetrics(dims, 'plate');
 }
 
+/**
+ * Fleje cincelado de las variantes metálicas del Torpedo: las cuatro U se
+ * unen con el mismo aro central que envuelve el nudo de cuero.
+ */
 export function buildTorpedoBaseTrimGeometry(
   dims: TorpedoDimensions,
 ): BufferGeometry {
-  return buildMetalBaseTrimGeometry(torpedoBaseMetalMetrics(dims), dims.scale);
+  return buildMetalBaseTrimGeometry(
+    torpedoBaseMetalMetrics(dims),
+    dims.scale,
+    dims.hubRadius,
+  );
 }
 
 export function buildTorpedoBasePlateGeometry(

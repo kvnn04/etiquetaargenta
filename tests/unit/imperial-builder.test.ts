@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import {
+  Mesh,
+  MeshBasicMaterial,
+  Raycaster,
+  Vector3,
+  type BufferGeometry,
+} from 'three';
 import { getProduct } from '@/lib/catalog';
 import {
   buildImperialBaseGeometry,
@@ -7,7 +13,6 @@ import {
   buildImperialBaseRegatonsGeometry,
   buildImperialBaseTrimGeometry,
   buildImperialBodyGeometry,
-  buildImperialCrossBaseTrimGeometry,
   buildImperialGeometries,
   buildImperialGourdGeometry,
   buildImperialStitchesGeometry,
@@ -32,6 +37,41 @@ function expectFiniteGeometry(geometry: { getAttribute(name: string): { count: n
   const position = geometry.getAttribute('position');
   expect(position).toBeDefined();
   expect(position!.count).toBeGreaterThan(0);
+}
+
+/** Verifica que el aro central da la vuelta completa y deja hueco el nudo. */
+function expectHubBandCoverage(
+  geometry: BufferGeometry,
+  metrics: {
+    trimBottomY: number;
+    trimTopY: number;
+    trimThicknessMm: number;
+  },
+  hubRadiusMm: number,
+): void {
+  geometry.computeBoundingBox();
+  expect(geometry.boundingBox!.min.y).toBeCloseTo(metrics.trimBottomY, 2);
+  expect(geometry.boundingBox!.max.y).toBeCloseTo(metrics.trimTopY, 2);
+
+  const material = new MeshBasicMaterial({ side: 2 });
+  const mesh = new Mesh(geometry, material);
+  const covered = (x: number, z: number): boolean => {
+    const ray = new Raycaster(
+      new Vector3(x, metrics.trimTopY + 1, z),
+      new Vector3(0, -1, 0),
+    );
+    return ray.intersectObject(mesh).length > 0;
+  };
+
+  const ringRadius = hubRadiusMm + metrics.trimThicknessMm * 0.5;
+  for (let i = 0; i < 16; i++) {
+    const angle = (i / 16) * Math.PI * 2;
+    expect(
+      covered(Math.cos(angle) * ringRadius, Math.sin(angle) * ringRadius),
+    ).toBe(true);
+  }
+  expect(covered(0, 0)).toBe(false);
+  material.dispose();
 }
 
 describe('Imperial — dimensiones D_ext/D_int', () => {
@@ -273,6 +313,13 @@ describe('Imperial base metálica — cotas del prototipo', () => {
     material.dispose();
   });
 
+  it('el fleje envuelve el nudo central también con redonditos', () => {
+    const geometry = buildImperialBaseTrimGeometry(dims);
+    expectFiniteGeometry(geometry);
+    expectHubBandCoverage(geometry, metrics, dims.hubRadius);
+    geometry.dispose();
+  });
+
   it('la tapa inferior cierra la cruz por debajo del cuero', () => {
     const geometry = buildImperialBasePlateGeometry(dims);
     expectFiniteGeometry(geometry);
@@ -374,45 +421,10 @@ describe('Imperial base metálica en cruz — sin redonditos', () => {
   });
 
   it('envuelve el nudo central con el mismo fleje y cierra la intersección', () => {
-    const trim = buildImperialCrossBaseTrimGeometry(dims);
-    const withFeetTrim = buildImperialBaseTrimGeometry(dims);
+    const trim = buildImperialBaseTrimGeometry(dims);
     expectFiniteGeometry(trim);
-    trim.computeBoundingBox();
-    expect(trim.boundingBox!.min.y).toBeCloseTo(metrics.trimBottomY, 2);
-    expect(trim.boundingBox!.max.y).toBeCloseTo(metrics.trimTopY, 2);
-
-    const material = new MeshBasicMaterial({ side: 2 });
-    const mesh = new Mesh(trim, material);
-    const covered = (x: number, z: number): boolean => {
-      const ray = new Raycaster(
-        new Vector3(x, metrics.trimTopY + 1, z),
-        new Vector3(0, -1, 0),
-      );
-      return ray.intersectObject(mesh).length > 0;
-    };
-
-    /* El aro central rodea todo el nudo: hay metal en cualquier dirección,
-     * no sólo frente a las cuatro patas. El centro sigue hueco para que el
-     * cuero del nudo quede dentro del aro, no tapado por una chapa maciza. */
-    const ringRadius = dims.hubRadius + metrics.trimThicknessMm * 0.5;
-    for (let i = 0; i < 16; i++) {
-      const angle = (i / 16) * Math.PI * 2;
-      expect(
-        covered(Math.cos(angle) * ringRadius, Math.sin(angle) * ringRadius),
-      ).toBe(true);
-    }
-    expect(covered(0, 0)).toBe(false);
-
-    /* La variante con redonditos conserva la abertura central original. */
-    const oldMesh = new Mesh(withFeetTrim, material);
-    const oldRay = new Raycaster(
-      new Vector3(ringRadius, metrics.trimTopY + 1, 0),
-      new Vector3(0, -1, 0),
-    );
-    expect(oldRay.intersectObject(oldMesh).length).toBe(0);
-
+    /* El aro central rodea todo el nudo y deja hueco el centro. */
+    expectHubBandCoverage(trim, metrics, dims.hubRadius);
     trim.dispose();
-    withFeetTrim.dispose();
-    material.dispose();
   });
 });

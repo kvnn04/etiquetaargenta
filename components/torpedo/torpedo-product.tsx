@@ -59,9 +59,9 @@ export default function TorpedoProductView({
   /* Medidas fijas: no depende de D_ext/D_int. */
   const geometry = useMemo(() => buildTorpedoGeometries(product), [product]);
 
-  /* Variantes de base metálica: fleje y tapa extra; los regatones sólo existen
-   * en la variante con redonditos. El Torpedo original conserva exactamente
-   * sus 7 mallas. */
+  /* Variantes de base metálica: fleje con aro del nudo y tapa extra; los
+   * regatones sólo existen en la variante con redonditos. El Torpedo original
+   * conserva exactamente sus 7 mallas. */
   const metalBase = useMemo(() => {
     const withFeet = isTorpedoMetalBaseProduct(product);
     const crossBase = isTorpedoCrossBaseProduct(product);

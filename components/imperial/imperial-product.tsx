@@ -25,7 +25,6 @@ import {
   buildImperialBasePlateGeometry,
   buildImperialBaseRegatonsGeometry,
   buildImperialBaseTrimGeometry,
-  buildImperialCrossBaseTrimGeometry,
   buildImperialGeometries,
   createImperialGourdMaterial,
   createImperialLeatherMaterial,
@@ -76,17 +75,15 @@ export default function ImperialProductView({
     [product, intDiameterMm, extDiameterMm],
   );
   const bandMetrics = useMemo(() => imperialBandMetrics(geometry.dims), [geometry]);
-  /* Variantes de base metálica: fleje y tapa extra; los regatones sólo existen
-   * en la variante con redonditos y el aro del nudo sólo en la variante en
-   * cruz. El Imperial original conserva exactamente sus 7 mallas. */
+  /* Variantes de base metálica: fleje, tapa y aro del nudo extra; los
+   * regatones sólo existen en la variante con redonditos. El Imperial original
+   * conserva exactamente sus 7 mallas. */
   const metalBase = useMemo(() => {
     const withFeet = isImperialMetalBaseProduct(product);
     const crossBase = isImperialCrossBaseProduct(product);
     if (!withFeet && !crossBase) return null;
     return {
-      trim: crossBase
-        ? buildImperialCrossBaseTrimGeometry(geometry.dims)
-        : buildImperialBaseTrimGeometry(geometry.dims),
+      trim: buildImperialBaseTrimGeometry(geometry.dims),
       plate: buildImperialBasePlateGeometry(geometry.dims),
       regatons: withFeet ? buildImperialBaseRegatonsGeometry(geometry.dims) : null,
     };

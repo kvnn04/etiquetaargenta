@@ -123,7 +123,6 @@ import {
   buildImperialBasePlateGeometry,
   buildImperialBaseRegatonsGeometry,
   buildImperialBaseTrimGeometry,
-  buildImperialCrossBaseTrimGeometry,
   buildImperialGeometries,
   createImperialGourdMaterial,
   createImperialLeatherMaterial,
@@ -522,9 +521,7 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     const metalBase =
       withFeet || crossBase
         ? {
-            trim: crossBase
-              ? buildImperialCrossBaseTrimGeometry(imperial.dims)
-              : buildImperialBaseTrimGeometry(imperial.dims),
+            trim: buildImperialBaseTrimGeometry(imperial.dims),
             plate: buildImperialBasePlateGeometry(imperial.dims),
             regatons: withFeet ? buildImperialBaseRegatonsGeometry(imperial.dims) : null,
           }

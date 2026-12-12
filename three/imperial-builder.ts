@@ -459,22 +459,16 @@ export function imperialCrossBaseMetrics(
   return imperialBaseMetalMetrics(dims, 'plate');
 }
 
+/**
+ * Fleje cincelado de las variantes metálicas: las cuatro U se unen con un aro
+ * central que envuelve el nudo de cuero, sin dejar cuero a la vista en la
+ * intersección de la cruz. La pieza es la misma con o sin redonditos.
+ */
 export function buildImperialBaseTrimGeometry(
   dims: ImperialDimensions,
 ): BufferGeometry {
-  return buildMetalBaseTrimGeometry(imperialBaseMetalMetrics(dims), dims.scaleR);
-}
-
-/**
- * Fleje de la variante sin redonditos: a las cuatro U se suma un aro central
- * que envuelve el nudo de cuero y empalma las patas en una sola pieza
- * continua, sin dejar cuero a la vista en la intersección de la cruz.
- */
-export function buildImperialCrossBaseTrimGeometry(
-  dims: ImperialDimensions,
-): BufferGeometry {
   return buildMetalBaseTrimGeometry(
-    imperialCrossBaseMetrics(dims),
+    imperialBaseMetalMetrics(dims),
     dims.scaleR,
     dims.hubRadius,
   );

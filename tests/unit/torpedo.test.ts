@@ -70,6 +70,33 @@ function expectFiniteGeometry(geometry: {
   expect(position!.count).toBeGreaterThan(0);
 }
 
+/** El aro central da la vuelta completa y deja hueco el nudo de cuero. */
+function expectHubBandCoverage(
+  geometry: ReturnType<typeof buildTorpedoBaseTrimGeometry>,
+  metrics: { trimTopY: number; trimThicknessMm: number },
+  hubRadiusMm: number,
+): void {
+  const material = new MeshBasicMaterial({ side: 2 });
+  const mesh = new Mesh(geometry, material);
+  const covered = (x: number, z: number): boolean => {
+    const ray = new Raycaster(
+      new Vector3(x, metrics.trimTopY + 1, z),
+      new Vector3(0, -1, 0),
+    );
+    return ray.intersectObject(mesh).length > 0;
+  };
+
+  const ringRadius = hubRadiusMm + metrics.trimThicknessMm * 0.5;
+  for (let i = 0; i < 16; i++) {
+    const angle = (i / 16) * Math.PI * 2;
+    expect(
+      covered(Math.cos(angle) * ringRadius, Math.sin(angle) * ringRadius),
+    ).toBe(true);
+  }
+  expect(covered(0, 0)).toBe(false);
+  material.dispose();
+}
+
 describe('Torpedo — contrato fijo del catálogo', () => {
   it('declara las medidas del prototipo y no depende de D_ext/D_int', () => {
     expect(isTorpedoProduct(torpedo)).toBe(true);
@@ -274,6 +301,17 @@ describe('Torpedo base metálica — cotas del prototipo', () => {
 
     geometry.dispose();
     material.dispose();
+  });
+
+  it('el fleje envuelve el nudo central en ambas variantes metálicas', () => {
+    for (const product of [torpedoBase, torpedoCrossBase]) {
+      const d = torpedoDimensions(product);
+      const m = torpedoBaseMetalMetrics(d);
+      const trim = buildTorpedoBaseTrimGeometry(d);
+      expectFiniteGeometry(trim);
+      expectHubBandCoverage(trim, m, d.hubRadius);
+      trim.dispose();
+    }
   });
 
   it('la tapa inferior cierra la cruz por debajo del cuero', () => {
