@@ -40,6 +40,7 @@ import {
   resolveProduct,
   isBoardProduct,
   isBoxProduct,
+  isImperialProduct,
   isMateBoxProduct,
   isThermoProduct,
   isTorpedoProduct,
@@ -130,6 +131,7 @@ import {
   ENGRAVING_VIEW_FIT_MARGIN,
   engravingViewPoseMm,
   fitCameraDistanceMm,
+  productBaseLiftMm,
   productFramingMm,
   thermoFramingMm,
 } from '@/three/framing';
@@ -971,6 +973,11 @@ function CameraDirector({
   const matebox = isMateBoxProduct(catalogProduct) ? catalogProduct : null;
   const product = useMemo(() => resolveMateModel(mateModel), [mateModel]);
   const aspect = size.height > 0 ? size.width / size.height : 1;
+  /* La variante de base metálica sube el grupo entero para que las bolitas
+   * apoyen en Y=0: el punto de mira la acompaña para conservar el encuadre. */
+  const productLift = product.fixed
+    ? 0
+    : productBaseLiftMm(product, intDiameter, extDiameter);
   const productTargetY = box
     ? boxFramingMm(box.box).centerYMm
     : board
@@ -982,7 +989,7 @@ function CameraDirector({
           : /* Torpedo: alto fijo del prototipo (los sliders no participan). */
             product.fixed
             ? product.fixed.totalHeightMm / 2
-            : CAMERA_TARGET_Y_MM;
+            : CAMERA_TARGET_Y_MM + productLift;
 
   /* Distancia de producto: centro visual de la FAMILIA (mate, termo, caja, tabla o caja bolsa). */
   const productDistance = useMemo(() => {
@@ -1276,11 +1283,16 @@ export default function StudioScene({
     () => (thermo || box || board || matebox ? null : resolveMateModel(mateModel)),
     [thermo, box, board, matebox, mateModel],
   );
-  /* Imperial y Torpedo comparten el cuero: luz rasante dedicada y mínimo de
-   * zoom. El resto de los productos conserva la escena tal cual. */
+  /* Imperial (y su variante de base metálica) y Torpedo comparten el cuero:
+   * luz rasante dedicada y mínimo de zoom. El resto conserva la escena. */
   const leatherMate =
-    mateProduct?.id === 'imperial' ||
+    (mateProduct ? isImperialProduct(mateProduct) : false) ||
     (mateProduct ? isTorpedoProduct(mateProduct) : false);
+  /* Las bolitas de la variante son el apoyo: se eleva TODO el grupo (producto,
+   * grabado y guías) lo mismo que el punto de mira y el encuadre. */
+  const productLift = mateProduct
+    ? productBaseLiftMm(mateProduct, intDiameter, extDiameter)
+    : 0;
   /* El escenario escala con la silueta real (ancho + alto) del producto
    * elegido: la misma mesa y el mismo pedestal, proporcionados a cada pieza. */
   const stageSubject = useMemo(() => {
@@ -1323,7 +1335,7 @@ export default function StudioScene({
             ? thermoFramingMm(thermo.thermo).centerYMm
             : mateProduct?.fixed
               ? mateProduct.fixed.totalHeightMm / 2
-              : CAMERA_TARGET_Y_MM;
+              : CAMERA_TARGET_Y_MM + productLift;
   }
   const initialTargetY = initialTargetYRef.current;
   /* Cada familia arranca con la dirección que lee mejor su zona de diseño. */
@@ -1379,7 +1391,7 @@ export default function StudioScene({
 
       {/* El producto (cuerpo + 3 mallas de virola + guías) es UN grupo: el auto-giro (R7) y
           el re-anclaje R3 comparten él — las guías giran con la virola (R4). */}
-      <group ref={groupRef}>
+      <group ref={groupRef} position={[0, productLift, 0]}>
         {box ? (
           <BoxStudioProduct product={box} />
         ) : board ? (
@@ -1390,7 +1402,7 @@ export default function StudioScene({
           <ThermoStudioProduct product={thermo} />
         ) : (
           <>
-            {mateProduct?.id === 'imperial' ? (
+            {mateProduct && isImperialProduct(mateProduct) ? (
               <ImperialStudioProduct product={mateProduct} />
             ) : mateProduct && isTorpedoProduct(mateProduct) ? (
               <TorpedoStudioProduct product={mateProduct} />

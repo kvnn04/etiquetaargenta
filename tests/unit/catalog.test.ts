@@ -4,6 +4,8 @@ import {
   DEFAULT_MATE_MODEL,
   bodyTopRadiusMm,
   getProduct,
+  isImperialMetalBaseProduct,
+  isImperialProduct,
   maxRadiusMm,
   radiusAtHeightMm,
   resolveMateModel,
@@ -11,6 +13,7 @@ import {
   showsQuickColorPalette,
   showsRecentColors,
   silhouetteOf,
+  usesLeatherBody,
   validateCatalog,
 } from '@/lib/catalog';
 import { DEFAULT_EXT_DIAMETER_MM, DEFAULT_INT_DIAMETER_MM } from '@/three/visual-skeleton';
@@ -27,6 +30,7 @@ describe('catálogo R1 (registro central)', () => {
     expect(CATALOG.map((p) => p.id)).toEqual([
       'camionero',
       'imperial',
+      'imperial-base-metalica',
       'torpedo',
       'mate-recto-termico',
       'mate-acero-inoxidable',
@@ -47,11 +51,25 @@ describe('catálogo R1 (registro central)', () => {
     expect(getProduct('camionero')!.shape.totalHeightMm).toBe(132);
     expect(getProduct('imperial')!.shape.totalHeightMm).toBe(120);
   });
+
+  it('la base metálica con redonditos es un producto INDEPENDIENTE', () => {
+    const original = getProduct('imperial')!;
+    const variant = getProduct('imperial-base-metalica')!;
+    expect(original.label).toBe('Imperial');
+    expect(variant.label).toBe('Imperial con base metálica con redonditos');
+    expect(variant.pro).toBe(false);
+    expect(variant.shape).toEqual(original.shape);
+    expect(isImperialProduct(original)).toBe(true);
+    expect(isImperialProduct(variant)).toBe(true);
+    expect(isImperialMetalBaseProduct(original)).toBe(false);
+    expect(isImperialMetalBaseProduct(variant)).toBe(true);
+    expect(usesLeatherBody(variant)).toBe(true);
+  });
 });
 
 describe('visibilidad de colores por producto', () => {
   it('Camionero, Imperial y Torpedo no muestran paleta rápida ni recientes', () => {
-    for (const id of ['camionero', 'imperial', 'torpedo']) {
+    for (const id of ['camionero', 'imperial', 'imperial-base-metalica', 'torpedo']) {
       const product = resolveProduct(id);
       expect(showsQuickColorPalette(product), id).toBe(false);
       expect(showsRecentColors(product), id).toBe(false);

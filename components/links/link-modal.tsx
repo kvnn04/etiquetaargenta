@@ -53,7 +53,7 @@ import {
   type LinkDecision,
 } from '@/lib/links/responses';
 import { useEditorStore } from '@/lib/store/editor';
-import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, isTorpedoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isImperialProduct, isMateBoxProduct, isThermoProduct, isTorpedoProduct, resolveProduct } from '@/lib/catalog';
 import { torpedoDimensions } from '@/lib/torpedo-geometry';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { boxAssetAspect } from '@/lib/compose-box-print';
@@ -370,7 +370,7 @@ export default function LinkModal({
             band?: { base64: string; mime: string; config: typeof s.imperialBand };
           }
         | undefined;
-      if (activeProduct.id === 'imperial') {
+      if (isImperialProduct(activeProduct)) {
         const bodyCanvas = s.imperialBodyAsset?.canvas ?? null;
         const bandCanvas = s.imperialBandAsset?.canvas ?? null;
         if (bodyCanvas || bandCanvas) {

@@ -4,7 +4,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { planOf, type ExportsPlan } from '@/lib/exports/ticket-server';
 import { normalizeScale } from '@/lib/overflow';
 import { normalizeThermoConfig, normalizeThermoScale, normalizeThermoScaleFor } from '@/lib/thermo';
-import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, isTorpedoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isImperialProduct, isMateBoxProduct, isThermoProduct, isTorpedoProduct, resolveProduct } from '@/lib/catalog';
 import {
   normalizeBoardConfig,
   normalizeBoardScale,
@@ -213,8 +213,8 @@ function buildMateConfigFromState(
     box: box ? { ...boxConfig } : null,
     board: board ? { ...boardConfig } : null,
     matebox: matebox ? { ...mateboxConfig } : null,
-    imperialBody: product.id === 'imperial' ? (imperialDesigns?.body ?? null) : null,
-    imperialBand: product.id === 'imperial' ? (imperialDesigns?.band ?? null) : null,
+    imperialBody: isImperialProduct(product) ? (imperialDesigns?.body ?? null) : null,
+    imperialBand: isImperialProduct(product) ? (imperialDesigns?.band ?? null) : null,
     torpedoBody: product.id === 'torpedo' ? (torpedoDesigns?.body ?? null) : null,
   };
 }
@@ -443,7 +443,7 @@ export async function POST(request: NextRequest) {
   let imperialBandBlock: LinkImperialBandDesignBlock | null = null;
   const stateRow = owned.data.state as ProjectStateRow;
   const stateModel = typeof stateRow.mateModel === 'string' ? stateRow.mateModel : null;
-  if (resolveProduct(stateModel).id === 'imperial') {
+  if (isImperialProduct(resolveProduct(stateModel))) {
     const bodyUpload = body.imperialDesigns?.body;
     if (bodyUpload) {
       const bytes = decodeBase64(bodyUpload.base64);

@@ -30,6 +30,7 @@ import { normalizeRotation } from '@/lib/design';
 import {
   isBoardProduct,
   isBoxProduct,
+  isImperialProduct,
   isMateBoxProduct,
   isThermoProduct,
   isTorpedoProduct,
@@ -334,7 +335,7 @@ function fromModernPayload(payload: LinkPayload): PublicLinkView {
   const boxConfig = normalizeBoxConfig(mc.box);
   const boardConfig = normalizeBoardConfig(mc.board);
   const mateboxConfig = normalizeMateBoxConfig(mc.matebox);
-  const isImperial = product.id === 'imperial';
+  const isImperial = isImperialProduct(product);
   const isTorpedo = fixed !== null;
 
   return {

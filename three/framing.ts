@@ -12,8 +12,17 @@
  * ============================================================================ */
 
 import type { MateProduct, ThermoSpec } from '@/lib/catalog';
-import { THERMO_MM_PER_UNIT, hasFixedFrontGeometry } from '@/lib/catalog';
-import { imperialDimensions, imperialMaxRadiusMm } from './imperial-builder';
+import {
+  THERMO_MM_PER_UNIT,
+  hasFixedFrontGeometry,
+  isImperialMetalBaseProduct,
+  isImperialProduct,
+} from '@/lib/catalog';
+import {
+  imperialBaseMetalMetrics,
+  imperialDimensions,
+  imperialMaxRadiusMm,
+} from './imperial-builder';
 import { camioneroDimensions, camioneroMaxRadiusMm } from './camionero-builder';
 import { torpedoDimensions, torpedoMaxRadiusMm } from './torpedo-builder';
 
@@ -53,12 +62,28 @@ export const TOP_VIEW_FIT_MARGIN = 1.12;
 export const ENGRAVING_VIEW_FIT_MARGIN = 1.18;
 
 export interface ProductFramingMm {
-  /** Radio máximo real del conjunto cuerpo + virola. */
+  /** Radio máximo real del conjunto cuerpo + virola (+ base metálica). */
   maxRadiusMm: number;
   /** Altura de la boca (el labio R4 incluido). */
   heightTopMm: number;
   /** Radio de la esfera que contiene al producto respecto del punto de mira. */
   sphereRadiusMm: number;
+}
+
+/**
+ * Altura de elevación de la variante «base metálica con redonditos»: las
+ * bolitas cuelgan por debajo de la base de cuero y son el único apoyo. El
+ * grupo completo se sube lo justo para que la esfera más baja toque Y=0.
+ * El Imperial original devuelve 0 (no cambia ni un milímetro).
+ */
+export function productBaseLiftMm(
+  product: MateProduct,
+  intDiameterMm: number,
+  extDiameterMm: number,
+): number {
+  if (!isImperialMetalBaseProduct(product)) return 0;
+  const dims = imperialDimensions(product, intDiameterMm, extDiameterMm);
+  return imperialBaseMetalMetrics(dims).productLiftMm;
 }
 
 export function productFramingMm(
@@ -69,11 +94,19 @@ export function productFramingMm(
   /* El Imperial, el Camionero y el Torpedo tienen cuerpos propios: encuadran
    * con su radio real, no con el perfil del torno del catálogo. El Torpedo
    * además ignora los sliders: usa sus cotas fijas del prototipo. */
+  const imperialDims = isImperialProduct(product)
+    ? imperialDimensions(product, intDiameterMm, extDiameterMm)
+    : null;
+  const metalBase = imperialDims && isImperialMetalBaseProduct(product)
+    ? imperialBaseMetalMetrics(imperialDims)
+    : null;
+  const baseLiftMm = metalBase?.productLiftMm ?? 0;
   const maxRadiusMm = product.fixed
     ? torpedoMaxRadiusMm(torpedoDimensions(product))
-    : product.id === 'imperial'
-      ? imperialMaxRadiusMm(
-          imperialDimensions(product, intDiameterMm, extDiameterMm),
+    : imperialDims
+      ? Math.max(
+          imperialMaxRadiusMm(imperialDims),
+          metalBase?.footOuterRadiusMm ?? 0,
         )
       : product.id === 'camionero'
         ? camioneroMaxRadiusMm(
@@ -83,12 +116,17 @@ export function productFramingMm(
             extDiameterMm / 2, // la virola crece sólo hacia fuera (R1: Dext ≥ Dint+8)
             ...product.shape.points.map((p) => Math.max(0, p.x) * (intDiameterMm / 2)),
           );
-  const heightTopMm = product.fixed
-    ? product.fixed.totalHeightMm
-    : product.shape.totalHeightMm + product.shape.sealOverlapMm;
+  const heightTopMm =
+    (product.fixed
+      ? product.fixed.totalHeightMm
+      : product.shape.totalHeightMm + product.shape.sealOverlapMm) + baseLiftMm;
   // Se mide contra el punto de mira para cubrir también el pequeño desfase
   // entre el centro geométrico del producto y el centro visual de cámara.
-  const halfSpanY = Math.max(heightTopMm - CAMERA_TARGET_Y_MM, CAMERA_TARGET_Y_MM);
+  // La variante eleva también el punto de mira con el grupo (productBaseLift).
+  const halfSpanY = Math.max(
+    heightTopMm - CAMERA_TARGET_Y_MM,
+    CAMERA_TARGET_Y_MM + baseLiftMm,
+  );
   return {
     maxRadiusMm,
     heightTopMm,
@@ -180,7 +218,12 @@ export function engravingViewPoseMm(
     };
   }
 
-  const targetY = product.shape.totalHeightMm + product.shape.sealOverlapMm;
+  const targetY =
+    product.shape.totalHeightMm +
+    product.shape.sealOverlapMm +
+    /* La variante sube el grupo completo para apoyar las bolitas en Y=0.
+     * La elevación sólo depende de D_ext: D_int no participa. */
+    productBaseLiftMm(product, extDiameterMm, extDiameterMm);
   const ringExtMm = extDiameterMm;
   const distance = fitCameraDistanceMm(
     ringExtMm / 2,

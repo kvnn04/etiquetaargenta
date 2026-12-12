@@ -6,7 +6,10 @@ import {
   TOP_VIEW_OFFSET_MM,
   engravingViewPoseMm,
   fitCameraDistanceMm,
+  productBaseLiftMm,
+  productFramingMm,
 } from '@/three/framing';
+import { imperialBaseMetalMetrics, imperialDimensions } from '@/three/imperial-builder';
 
 describe('engravingViewPoseMm — vista de grabado del editor', () => {
   const product = resolveMateModel('camionero');
@@ -36,5 +39,39 @@ describe('engravingViewPoseMm — vista de grabado del editor', () => {
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
     const halfWidthMm = pose.distance * Math.sin(hFov / 2);
     expect(halfWidthMm).toBeGreaterThanOrEqual(123 / 2);
+  });
+});
+
+describe('productBaseLiftMm — variante «base metálica con redonditos»', () => {
+  it('el Imperial original no se eleva ni cambia su encuadre', () => {
+    const original = resolveMateModel('imperial');
+    expect(productBaseLiftMm(original, 95, 123)).toBe(0);
+    const framing = productFramingMm(original, 95, 123);
+    expect(framing.heightTopMm).toBe(
+      original.shape.totalHeightMm + original.shape.sealOverlapMm,
+    );
+  });
+
+  it('la variante se eleva lo justo para que la bolita más baja apoye en Y=0', () => {
+    const variant = resolveMateModel('imperial-base-metalica');
+    const dims = imperialDimensions(variant, 95, 123);
+    const expected = imperialBaseMetalMetrics(dims).productLiftMm;
+    expect(expected).toBeGreaterThan(0);
+    expect(productBaseLiftMm(variant, 95, 123)).toBeCloseTo(expected, 6);
+    /* El alto de encuadre suma la elevación completa. */
+    expect(productFramingMm(variant, 95, 123).heightTopMm).toBeCloseTo(
+      variant.shape.totalHeightMm + variant.shape.sealOverlapMm + expected,
+      6,
+    );
+  });
+
+  it('la vista de grabado apunta a la corona elevada', () => {
+    const variant = resolveMateModel('imperial-base-metalica');
+    const lift = productBaseLiftMm(variant, 95, 123);
+    const pose = engravingViewPoseMm(variant, 123, 0.84);
+    expect(pose.target[1]).toBeCloseTo(
+      variant.shape.totalHeightMm + variant.shape.sealOverlapMm + lift,
+      6,
+    );
   });
 });

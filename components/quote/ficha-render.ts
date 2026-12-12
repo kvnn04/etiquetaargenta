@@ -35,6 +35,8 @@ import * as THREE from 'three';
 import {
   isBoardProduct,
   isBoxProduct,
+  isImperialMetalBaseProduct,
+  isImperialProduct,
   isMateBoxProduct,
   isMateThermoGeometry,
   isQuencherGeometry,
@@ -114,6 +116,9 @@ import {
   camioneroDimensions,
 } from '@/three/camionero-builder';
 import {
+  buildImperialBasePlateGeometry,
+  buildImperialBaseRegatonsGeometry,
+  buildImperialBaseTrimGeometry,
   buildImperialGeometries,
   createImperialGourdMaterial,
   createImperialLeatherMaterial,
@@ -181,6 +186,7 @@ import {
   TOP_VIEW_FIT_MARGIN,
   TOP_VIEW_OFFSET_MM,
   fitCameraDistanceMm,
+  productBaseLiftMm,
   productFramingMm,
   thermoFramingMm,
 } from '@/three/framing';
@@ -305,6 +311,9 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   const totalHeightMm = product.shape.totalHeightMm;
   const sealOverlapMm = product.shape.sealOverlapMm;
   const topY = fixed ? fixed.totalHeightMm : totalHeightMm + sealOverlapMm;
+  /* Variante de base metálica: el grupo entero sube para que las bolitas
+   * apoyen en Y=0, igual que en el editor y el visor. */
+  const baseLiftMm = productBaseLiftMm(product, intDiameter, extDiameter);
   const skirtBottomY = totalHeightMm - VIROLA_SKIRT_HEIGHT_MM + VIROLA_COVER_BELOW_SEAM_MM;
   const innerBottomY = topY - VIROLA_INNER_DROP_MM;
 
@@ -338,7 +347,7 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     0,
     torpedoDims
       ? (torpedoDims.bandEngravingBaseY + torpedoDims.bandEngravingTopY) / 2
-      : topY,
+      : topY + baseLiftMm,
     0,
   );
   const dir = torpedoDims
@@ -368,7 +377,7 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
 
   /* Cuero Imperial/Torpedo: direccional baja y lateral que raspa el grano y el
    * bisel. El resto de los mates conserva exactamente las cuatro luces. */
-  if (fixed || product.id === 'imperial') {
+  if (fixed || isImperialProduct(product)) {
     const rake = new THREE.DirectionalLight(
       LEATHER_RAKING_LIGHT.color,
       LEATHER_RAKING_LIGHT.intensity,
@@ -388,6 +397,9 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   pmrem.dispose();
 
   const group = new THREE.Group();
+  /* La variante de base metálica sube con su grupo: las bolitas apoyan en el
+   * piso y el encuadre/target ya se calculan con la misma elevación. */
+  group.position.y = baseLiftMm;
   scene.add(group);
 
   const disposables: Array<{ dispose(): void }> = [];
@@ -466,12 +478,20 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
       for (const texture of bodyTextures) texture?.dispose();
       disposables.push(bodyDesignMat);
     }
-  } else if (product.id === 'imperial') {
+  } else if (isImperialProduct(product)) {
     /* Imperial: 7 mallas del prototipo (cuerpo, calabaza, virola, banda, base,
      * disco y costuras) con los mismos presets/HEX del editor. Los diseños de
      * cuerpo/banda usan materiales DEDICADOS: el cuerpo no tiñe base ni disco y
-     * la banda no tiñe la virola. */
+     * la banda no tiñe la virola. La variante agrega fleje, tapa y regatones
+     * con la MISMA instancia `metalMat` de la virola. */
     const imperial = buildImperialGeometries(product, intDiameter, extDiameter);
+    const metalBase = isImperialMetalBaseProduct(product)
+      ? {
+          trim: buildImperialBaseTrimGeometry(imperial.dims),
+          plate: buildImperialBasePlateGeometry(imperial.dims),
+          regatons: buildImperialBaseRegatonsGeometry(imperial.dims),
+        }
+      : null;
     const leatherMat = createImperialLeatherMaterial(bodyPbr);
     const metalMat = createImperialMetalMaterial(virolaPbr);
     const gourdMat = createImperialGourdMaterial();
@@ -501,6 +521,11 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     group.add(new THREE.Mesh(imperial.stitches, stitchMat));
     group.add(new THREE.Mesh(imperial.virola, metalMat));
     group.add(new THREE.Mesh(imperial.band, bandDesignMat ?? metalMat));
+    if (metalBase) {
+      group.add(new THREE.Mesh(metalBase.trim, metalMat));
+      group.add(new THREE.Mesh(metalBase.plate, metalMat));
+      group.add(new THREE.Mesh(metalBase.regatons, metalMat));
+    }
 
     disposables.push(
       imperial.body,
@@ -510,6 +535,7 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
       imperial.base,
       imperial.hub,
       imperial.stitches,
+      ...(metalBase ? [metalBase.trim, metalBase.plate, metalBase.regatons] : []),
       leatherMat,
       metalMat,
       gourdMat,
@@ -1780,8 +1806,9 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   const isMateBox = s.family === 'matebox' && s.matebox !== null;
   /* Torpedo: la pieza metálica se rotula "Banda" (cono sobre el hombro). */
   const isTorpedo = s.productId === 'torpedo';
-  /* Imperial y Camionero: la ficha no muestra la tarjeta Margen. */
-  const hideMargen = s.productId === 'imperial' || s.productId === 'camionero';
+  /* Imperial (y su variante metálica) y Camionero: sin tarjeta Margen. */
+  const hideMargen =
+    s.productId === 'camionero' || isImperialProduct(resolveProduct(s.productId));
   const prodValues: Array<string | null> = isMateBox
     ? [
         s.matebox!.medidasEtiqueta,

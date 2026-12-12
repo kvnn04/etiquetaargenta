@@ -22,6 +22,7 @@ import {
   isBoardProduct,
   isBoxProduct,
   isMateBoxProduct,
+  isImperialProduct,
   isThermoProduct,
   isTorpedoProduct,
   resolveProduct,
@@ -286,7 +287,7 @@ export default function EditorShell({
   /* Pos 10A: projectId del store — el modal publica el diseño vigente. */
   const projectId = useEditorStore((s) => s.projectId);
   const freeDemo = profile.plan === 'free';
-  const imperial = product.id === 'imperial';
+  const imperial = isImperialProduct(product);
   const needsDimensions = !thermo && !box && !board && !matebox;
 
   /* Acciones pay-gated del dock inferior (mismos contratos y permisos que la

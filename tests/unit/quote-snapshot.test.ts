@@ -141,6 +141,13 @@ describe('R2/R8 — tarjeta Modelo', () => {
     expect(formatModeloCard('imperial')).toEqual({ etiqueta: 'Mate Imperial', modelId: 'imperial' });
   });
 
+  it('variante de base metálica ⇒ nombre propio en la ficha', () => {
+    expect(formatModeloCard('imperial-base-metalica')).toEqual({
+      etiqueta: 'Mate Imperial con base metálica con redonditos',
+      modelId: 'imperial-base-metalica',
+    });
+  });
+
   it('modelo desconocido/ausente ⇒ "Mate Camionero" (R8)', () => {
     expect(formatModeloCard(null).etiqueta).toBe('Mate Camionero');
     expect(formatModeloCard('inventado').etiqueta).toBe('Mate Camionero');

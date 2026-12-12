@@ -19,7 +19,7 @@
 
 import { mateBoxDetailScale, mateBoxLayout, mateBoxVisualTopMm } from '@/lib/matebox';
 
-export const CATALOG_VERSION = 12;
+export const CATALOG_VERSION = 13;
 
 export type ProductFamily = 'mate' | 'thermo' | 'box' | 'board' | 'matebox';
 
@@ -1017,6 +1017,10 @@ const TORPEDO_SHAPE: MateShape = {
   ],
 };
 
+/** Ids del Imperial original y de la variante de base metálica con bolitas. */
+export const IMPERIAL_MODEL_ID = 'imperial';
+export const IMPERIAL_METAL_BASE_MODEL_ID = 'imperial-base-metalica';
+
 const RAW_CATALOG: MateCatalog = {
   catalogVersion: CATALOG_VERSION,
   products: [
@@ -1030,9 +1034,21 @@ const RAW_CATALOG: MateCatalog = {
       shape: CAMIONERO_SHAPE,
     },
     {
-      id: 'imperial',
+      id: IMPERIAL_MODEL_ID,
       label: 'Imperial',
       description: 'Panza amplia, cuello corto y pie asentado',
+      pro: false,
+      family: 'mate',
+      category: 'mates',
+      shape: IMPERIAL_SHAPE,
+    },
+    {
+      /* Variante INDEPENDIENTE: reusa el cuerpo/virola Imperial, pero la base
+       * de cuero se envuelve con fleje cincelado, tapa inferior y regatones
+       * con bolitas. El Imperial original conserva su malla intacta. */
+      id: IMPERIAL_METAL_BASE_MODEL_ID,
+      label: 'Imperial con base metálica con redonditos',
+      description: 'Fleje cincelado, tapa inferior y cuatro bolitas de apoyo',
       pro: false,
       family: 'mate',
       category: 'mates',
@@ -1360,9 +1376,38 @@ export function isTorpedoProduct(p: CatalogProduct | MateProduct): p is MateProd
   return p.family === 'mate' && p.id === TORPEDO_MODEL_ID && Boolean(p.fixed);
 }
 
-/** Mate Imperial: cuero + banda metálica, misma malla y cuero que el Torpedo. */
-export function isImperialProduct(p: CatalogProduct | MateProduct): p is MateProduct {
-  return p.family === 'mate' && p.id === 'imperial';
+/** Mate que corre el pipeline Imperial (original o variante metálica). */
+export type ImperialProduct = MateProduct & {
+  id: typeof IMPERIAL_MODEL_ID | typeof IMPERIAL_METAL_BASE_MODEL_ID;
+};
+
+/** Variante «base metálica con redonditos». */
+export type ImperialMetalBaseProduct = MateProduct & {
+  id: typeof IMPERIAL_METAL_BASE_MODEL_ID;
+};
+
+/**
+ * Mate Imperial: cuero + banda metálica, misma malla y cuero que el Torpedo.
+ * Incluye la variante de base metálica con bolitas: comparten cuerpo, virola,
+ * banda, grabado y todos los contratos del pipeline Imperial.
+ *
+ * El predicado acota el ID (no sólo `MateProduct`) para que la rama negativa
+ * siga siendo útil cuando el producto ya es un mate.
+ */
+export function isImperialProduct(
+  p: CatalogProduct | MateProduct,
+): p is ImperialProduct {
+  return (
+    p.family === 'mate' &&
+    (p.id === IMPERIAL_MODEL_ID || p.id === IMPERIAL_METAL_BASE_MODEL_ID)
+  );
+}
+
+/** Variante «base metálica con redonditos» (fleje, tapa y regatones). */
+export function isImperialMetalBaseProduct(
+  p: CatalogProduct | MateProduct,
+): p is ImperialMetalBaseProduct {
+  return p.family === 'mate' && p.id === IMPERIAL_METAL_BASE_MODEL_ID;
 }
 
 /** Modelos con cuerpo de cuero grabado (pipeline compartido Imperial/Torpedo). */
@@ -1425,7 +1470,8 @@ export const MATEBOX_21_MODEL_ID = 'caja-bolsa-mate-21x21x12';
  */
 const PRODUCTS_WITHOUT_QUICK_COLORS = new Set<string>([
   'camionero',
-  'imperial',
+  IMPERIAL_MODEL_ID,
+  IMPERIAL_METAL_BASE_MODEL_ID,
   TORPEDO_MODEL_ID,
 ]);
 
@@ -1435,7 +1481,8 @@ const PRODUCTS_WITHOUT_QUICK_COLORS = new Set<string>([
  */
 const PRODUCTS_WITHOUT_RECENT_COLORS = new Set<string>([
   'camionero',
-  'imperial',
+  IMPERIAL_MODEL_ID,
+  IMPERIAL_METAL_BASE_MODEL_ID,
   TORPEDO_MODEL_ID,
   RECTO_MATE_MODEL_ID,
   ACERO_MATE_MODEL_ID,

@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { getProduct } from '@/lib/catalog';
 import {
   buildImperialBaseGeometry,
+  buildImperialBasePlateGeometry,
+  buildImperialBaseRegatonsGeometry,
+  buildImperialBaseTrimGeometry,
   buildImperialBodyGeometry,
   buildImperialGeometries,
   buildImperialGourdGeometry,
   buildImperialStitchesGeometry,
   buildImperialVirolaGeometry,
+  imperialBaseMetalMetrics,
   imperialBodyRadiusAtY,
   imperialDimensions,
   imperialMaxRadiusMm,
@@ -18,6 +23,7 @@ import {
  * ===================================================================== */
 
 const imperial = getProduct('imperial')!;
+const imperialBase = getProduct('imperial-base-metalica')!;
 
 function expectFiniteGeometry(geometry: { getAttribute(name: string): { count: number } | undefined }) {
   const position = geometry.getAttribute('position');
@@ -165,5 +171,157 @@ describe('Imperial — mallas del prototipo', () => {
     ]) {
       expectFiniteGeometry(geometry);
     }
+    expect(Object.keys(set).sort()).toEqual([
+      'band',
+      'base',
+      'body',
+      'dims',
+      'gourd',
+      'hub',
+      'stitches',
+      'virola',
+    ]);
+  });
+});
+
+describe('Imperial base metálica — cotas del prototipo', () => {
+  const dims = imperialDimensions(imperialBase, 95, 123);
+  const metrics = imperialBaseMetalMetrics(dims);
+  const s = dims.scaleR;
+
+  it('respeta las alturas relativas a yBottom pedidas', () => {
+    expect(metrics.yBottomMm).toBe(0);
+    expect(metrics.footGroupY).toBeCloseTo(-0.004 * s, 6);
+    expect(metrics.trimHeightMm).toBeCloseTo(0.105 * s, 6);
+    expect(metrics.trimBottomY).toBeCloseTo(-0.004 * s, 6);
+    expect(metrics.trimCenterY).toBeCloseTo((0.105 / 2 - 0.004) * s, 6);
+    expect(metrics.trimTopY).toBeCloseTo((0.105 - 0.004) * s, 6);
+    expect(metrics.collarHeightMm).toBeCloseTo(0.068 * s, 6);
+    expect(metrics.collarRadiusMm).toBeCloseTo(0.072 * s, 6);
+    expect(metrics.collarBottomY).toBeCloseTo((-0.004 - 0.068) * s, 6);
+    expect(metrics.ringYs[0]).toBeCloseTo((-0.004 - 0.016) * s, 6);
+    expect(metrics.ringYs[1]).toBeCloseTo((-0.004 - 0.048) * s, 6);
+    expect(metrics.ballRadiusMm).toBeCloseTo(0.092 * s, 6);
+    expect(metrics.ballCenterY).toBeCloseTo(
+      (-0.004 - 0.068 - 0.092 * 0.62) * s,
+      6,
+    );
+    expect(metrics.ballBottomY).toBeCloseTo(
+      (-0.004 - 0.068 - 0.092 * 1.62) * s,
+      6,
+    );
+    expect(metrics.productLiftMm).toBeCloseTo(-metrics.ballBottomY, 6);
+  });
+
+  it('el fleje mide 0.105 u de alto y deja abiertos los huecos entre patas', () => {
+    const geometry = buildImperialBaseTrimGeometry(dims);
+    expectFiniteGeometry(geometry);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.y).toBeCloseTo(metrics.trimBottomY, 2);
+    expect(box.max.y).toBeCloseTo(metrics.trimTopY, 2);
+
+    const position = geometry.getAttribute('position') as unknown as {
+      count: number;
+      getX(index: number): number;
+      getZ(index: number): number;
+    };
+    let minRadial = Infinity;
+    let maxRadial = 0;
+    for (let i = 0; i < position.count; i++) {
+      const r = Math.hypot(position.getX(i), position.getZ(i));
+      if (r < minRadial) minRadial = r;
+      if (r > maxRadial) maxRadial = r;
+    }
+    /* La U deja libre el hueco central (el disco de cuero lo tapa) y su cara
+     * exterior queda por fuera de las patas. */
+    expect(minRadial).toBeGreaterThan(metrics.legHalfThicknessMm);
+    expect(maxRadial).toBeGreaterThan(metrics.legRadiusMm + metrics.trimThicknessMm);
+    expect(maxRadial).toBeLessThan(
+      metrics.legRadiusMm + metrics.trimThicknessMm + 1,
+    );
+
+    const material = new MeshBasicMaterial({ side: 2 });
+    const mesh = new Mesh(geometry, material);
+    const covered = (x: number, z: number): boolean => {
+      const ray = new Raycaster(
+        new Vector3(x, metrics.trimTopY + 1, z),
+        new Vector3(0, -1, 0),
+      );
+      return ray.intersectObject(mesh).length > 0;
+    };
+
+    /* El fleje abraza cada pata a 45°: hay metal en las puntas... */
+    for (let i = 0; i < 4; i++) {
+      const angle = Math.PI / 4 + i * (Math.PI / 2);
+      const r = metrics.legRadiusMm + metrics.trimThicknessMm * 0.5;
+      expect(covered(Math.cos(angle) * r, Math.sin(angle) * r)).toBe(true);
+    }
+
+    /* ...y los huecos entre los cuatro brazos quedan completamente abiertos:
+     * ninguna superficie metálica los cruza. */
+    for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      for (const r of [20, 30, 40, 50]) {
+        expect(covered(Math.cos(angle) * r, Math.sin(angle) * r)).toBe(false);
+      }
+    }
+
+    geometry.dispose();
+    material.dispose();
+  });
+
+  it('la tapa inferior cierra la cruz por debajo del cuero', () => {
+    const geometry = buildImperialBasePlateGeometry(dims);
+    expectFiniteGeometry(geometry);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.y).toBeCloseTo(metrics.plateBottomY, 2);
+    expect(box.max.y).toBeCloseTo(metrics.plateTopY, 2);
+
+    /* Las cuatro patas se solapan: un rayo vertical por el centro encuentra
+     * la cara superior de la tapa (no hay hueco). */
+    const material = new MeshBasicMaterial({ side: 2 });
+    const mesh = new Mesh(geometry, material);
+    const ray = new Raycaster(
+      new Vector3(0, metrics.plateTopY + 1, 0),
+      new Vector3(0, -1, 0),
+    );
+    expect(ray.intersectObject(mesh).length).toBeGreaterThan(0);
+    geometry.dispose();
+    material.dispose();
+  });
+
+  it('los regatones cuelgan de la base y la bolita más baja apoya en Y=0 al elevar', () => {
+    const geometry = buildImperialBaseRegatonsGeometry(dims);
+    expectFiniteGeometry(geometry);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.y).toBeCloseTo(metrics.ballBottomY, 2);
+    expect(box.max.y).toBeCloseTo(metrics.footGroupY, 2);
+
+    const position = geometry.getAttribute('position') as unknown as {
+      count: number;
+      getX(index: number): number;
+      getZ(index: number): number;
+    };
+    let maxRadial = 0;
+    for (let i = 0; i < position.count; i++) {
+      maxRadial = Math.max(maxRadial, Math.hypot(position.getX(i), position.getZ(i)));
+    }
+    expect(maxRadial).toBeCloseTo(metrics.footOuterRadiusMm, 1);
+
+    geometry.translate(0, metrics.productLiftMm, 0);
+    geometry.computeBoundingBox();
+    expect(geometry.boundingBox!.min.y).toBeCloseTo(0, 3);
+  });
+
+  it('la variante conserva las 7 mallas originales y suma sólo la base metálica', () => {
+    const original = buildImperialGeometries(imperial, 95, 123);
+    const variant = buildImperialGeometries(imperialBase, 95, 123);
+    expect(Object.keys(variant).sort()).toEqual(Object.keys(original).sort());
+    expect(imperialBaseMetalMetrics(variant.dims).productLiftMm).toBeGreaterThan(0);
+    /* Las métricas del Imperial original no cambian: la variante es otro ID. */
+    expect(original.dims.scaleR).toBe(variant.dims.scaleR);
+    expect(original.dims.topY).toBe(variant.dims.topY);
   });
 });

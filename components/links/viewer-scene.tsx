@@ -31,6 +31,7 @@ import {
   resolveProduct,
   isBoardProduct,
   isBoxProduct,
+  isImperialProduct,
   isMateBoxProduct,
   isThermoProduct,
   isTorpedoProduct,
@@ -82,6 +83,7 @@ import {
   CAMERA_OFFSET_MM,
   CAMERA_TARGET_Y_MM,
   fitCameraDistanceMm,
+  productBaseLiftMm,
   productFramingMm,
   thermoFramingMm,
 } from '@/three/framing';
@@ -700,8 +702,14 @@ export default function ViewerScene({
     () => (thermo || box || board || matebox ? null : resolveMateModel(view.mate.modelId)),
     [thermo, box, board, matebox, view.mate.modelId],
   );
-  /* Imperial y Torpedo: misma luz rasante y mismo mínimo de zoom que el editor. */
-  const leatherMate = !!torpedo || mateProduct?.id === 'imperial';
+  /* Imperial (y su variante de base metálica) y Torpedo: misma luz rasante y
+   * mismo mínimo de zoom que el editor. */
+  const leatherMate =
+    !!torpedo || (mateProduct ? isImperialProduct(mateProduct) : false);
+  /* La variante con redonditos eleva el grupo para apoyar las bolitas en Y=0. */
+  const productLift = mateProduct
+    ? productBaseLiftMm(mateProduct, view.mate.intDiameter, view.mate.extDiameter)
+    : 0;
   const thermoConfig = useMemo(() => normalizeThermoConfig(view.mate.thermo), [view.mate.thermo]);
   const boardConfig = useMemo(() => normalizeBoardConfig(view.mate.board), [view.mate.board]);
   const mateboxConfig = useMemo(
@@ -776,17 +784,18 @@ export default function ViewerScene({
       view.mate.intDiameter,
       view.mate.extDiameter,
     );
-    /* Torpedo: centro visual = mitad de su alto fijo (no el centro genérico). */
+    /* Torpedo: centro visual = mitad de su alto fijo (no el centro genérico).
+     * Variante metálica: el grupo sube y el punto de mira lo acompaña. */
     const targetY = mateProduct?.fixed
       ? mateProduct.fixed.totalHeightMm / 2
-      : CAMERA_TARGET_Y_MM;
+      : CAMERA_TARGET_Y_MM + productLift;
     return {
       sphereRadiusMm: f.sphereRadiusMm,
       targetY,
       subjectRadiusMm: f.maxRadiusMm,
       subjectHeightMm: f.heightTopMm,
     };
-  }, [board, box, thermo, matebox, mateProduct, view.mate.intDiameter, view.mate.extDiameter]);
+  }, [board, box, thermo, matebox, mateProduct, productLift, view.mate.intDiameter, view.mate.extDiameter]);
 
   const orbitTarget = useMemo(
     () => [0, framing.targetY, 0] as [number, number, number],
@@ -840,7 +849,7 @@ export default function ViewerScene({
         />
       )}
 
-      <group ref={groupRef} rotation={groupRotation}>
+      <group ref={groupRef} rotation={groupRotation} position={[0, productLift, 0]}>
         {matebox ? (
           <MateBoxProductView
             product={matebox}
@@ -954,7 +963,7 @@ export default function ViewerScene({
           <>
             {torpedo ? (
               <ViewerTorpedo view={view} bodyCanvas={torpedoBodyCanvas} />
-            ) : mateProduct?.id === 'imperial' ? (
+            ) : mateProduct && isImperialProduct(mateProduct) ? (
               <ViewerImperial
                 view={view}
                 bodyCanvas={imperialBodyCanvas}

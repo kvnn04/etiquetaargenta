@@ -33,7 +33,7 @@ import { canonicalSiteOrigin } from '@/lib/http/origin';
 import { gate, type Plan } from '@/lib/permissions';
 import { resolveBranding, WATERMARK_TEXT } from '@/lib/branding';
 import { useEditorStore } from '@/lib/store/editor';
-import { isBoardProduct, isBoxProduct, isMateBoxProduct, isThermoProduct, isTorpedoProduct, resolveProduct } from '@/lib/catalog';
+import { isBoardProduct, isBoxProduct, isImperialProduct, isMateBoxProduct, isThermoProduct, isTorpedoProduct, resolveProduct } from '@/lib/catalog';
 import { torpedoDimensions } from '@/lib/torpedo-geometry';
 import { thermoAssetAspect } from '@/lib/compose-thermo-engraving';
 import { boxAssetAspect } from '@/lib/compose-box-print';
@@ -493,9 +493,11 @@ export default function QuoteModal({
   if (!open) return null;
 
   const freeLocked = plan === 'free';
-  /* Imperial y Camionero: la ficha no muestra la tarjeta Margen. */
-  const hideMargen =
-    snapshot?.productId === 'imperial' || snapshot?.productId === 'camionero';
+  /* Imperial (y su variante metálica) y Camionero: sin tarjeta Margen. */
+  const hideMargen = snapshot
+    ? snapshot.productId === 'camionero' ||
+      isImperialProduct(resolveProduct(snapshot.productId))
+    : false;
   const obsCanonical = observaciones.replace(/\s+/g, ' ').trim();
   const obsSinCapturar = snapshot ? obsCanonical !== snapshot.observaciones : false;
   const showConfirm = snapshot?.overflow?.status === 'overflow' && confirmKind !== null;

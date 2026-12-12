@@ -12,12 +12,15 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
-import type { MateProduct } from '@/lib/catalog';
+import { isImperialMetalBaseProduct, type MateProduct } from '@/lib/catalog';
 import type {
   ImperialBandDesignRenderInput,
   ImperialBodyDesignRenderInput,
 } from '@/lib/imperial-design';
 import {
+  buildImperialBasePlateGeometry,
+  buildImperialBaseRegatonsGeometry,
+  buildImperialBaseTrimGeometry,
   buildImperialGeometries,
   createImperialGourdMaterial,
   createImperialLeatherMaterial,
@@ -68,6 +71,19 @@ export default function ImperialProductView({
     [product, intDiameterMm, extDiameterMm],
   );
   const bandMetrics = useMemo(() => imperialBandMetrics(geometry.dims), [geometry]);
+  /* Variante «base metálica con redonditos»: piezas extra SOLO para ese
+   * producto. El Imperial original conserva exactamente sus 7 mallas. */
+  const metalBase = useMemo(
+    () =>
+      isImperialMetalBaseProduct(product)
+        ? {
+            trim: buildImperialBaseTrimGeometry(geometry.dims),
+            plate: buildImperialBasePlateGeometry(geometry.dims),
+            regatons: buildImperialBaseRegatonsGeometry(geometry.dims),
+          }
+        : null,
+    [product, geometry],
+  );
 
   const leather = useMemo(
     () =>
@@ -166,6 +182,17 @@ export default function ImperialProductView({
       <mesh geometry={geometry.base} material={leather} castShadow receiveShadow />
       <mesh geometry={geometry.hub} material={leather} castShadow receiveShadow />
       <mesh geometry={geometry.stitches} material={stitches} castShadow />
+
+      {/* 6. Variante «base metálica con redonditos»: fleje, tapa y regatones.
+          Las TRES mallas usan la MISMA instancia `metal` de la virola: si el
+          usuario cambia el color/material de arriba, toda la base cambia. */}
+      {metalBase && (
+        <>
+          <mesh geometry={metalBase.trim} material={metal} castShadow receiveShadow />
+          <mesh geometry={metalBase.plate} material={metal} castShadow receiveShadow />
+          <mesh geometry={metalBase.regatons} material={metal} castShadow receiveShadow />
+        </>
+      )}
     </group>
   );
 }
