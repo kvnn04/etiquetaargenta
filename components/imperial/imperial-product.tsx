@@ -12,7 +12,11 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
-import { isImperialMetalBaseProduct, type MateProduct } from '@/lib/catalog';
+import {
+  isImperialCrossBaseProduct,
+  isImperialMetalBaseProduct,
+  type MateProduct,
+} from '@/lib/catalog';
 import type {
   ImperialBandDesignRenderInput,
   ImperialBodyDesignRenderInput,
@@ -71,19 +75,19 @@ export default function ImperialProductView({
     [product, intDiameterMm, extDiameterMm],
   );
   const bandMetrics = useMemo(() => imperialBandMetrics(geometry.dims), [geometry]);
-  /* Variante «base metálica con redonditos»: piezas extra SOLO para ese
-   * producto. El Imperial original conserva exactamente sus 7 mallas. */
-  const metalBase = useMemo(
-    () =>
-      isImperialMetalBaseProduct(product)
-        ? {
-            trim: buildImperialBaseTrimGeometry(geometry.dims),
-            plate: buildImperialBasePlateGeometry(geometry.dims),
-            regatons: buildImperialBaseRegatonsGeometry(geometry.dims),
-          }
-        : null,
-    [product, geometry],
-  );
+  /* Variantes de base metálica: fleje y tapa extra; los regatones sólo existen
+   * en la variante con redonditos. El Imperial original conserva exactamente
+   * sus 7 mallas. */
+  const metalBase = useMemo(() => {
+    const withFeet = isImperialMetalBaseProduct(product);
+    const crossBase = isImperialCrossBaseProduct(product);
+    if (!withFeet && !crossBase) return null;
+    return {
+      trim: buildImperialBaseTrimGeometry(geometry.dims),
+      plate: buildImperialBasePlateGeometry(geometry.dims),
+      regatons: withFeet ? buildImperialBaseRegatonsGeometry(geometry.dims) : null,
+    };
+  }, [product, geometry]);
 
   const leather = useMemo(
     () =>
@@ -183,14 +187,17 @@ export default function ImperialProductView({
       <mesh geometry={geometry.hub} material={leather} castShadow receiveShadow />
       <mesh geometry={geometry.stitches} material={stitches} castShadow />
 
-      {/* 6. Variante «base metálica con redonditos»: fleje, tapa y regatones.
-          Las TRES mallas usan la MISMA instancia `metal` de la virola: si el
-          usuario cambia el color/material de arriba, toda la base cambia. */}
+      {/* 6. Variantes de base metálica: fleje en U y tapa; la variante con
+          redonditos suma los regatones. Todas las mallas usan la MISMA
+          instancia `metal` de la virola: si el usuario cambia el color/material
+          de arriba, toda la base cambia. */}
       {metalBase && (
         <>
           <mesh geometry={metalBase.trim} material={metal} castShadow receiveShadow />
           <mesh geometry={metalBase.plate} material={metal} castShadow receiveShadow />
-          <mesh geometry={metalBase.regatons} material={metal} castShadow receiveShadow />
+          {metalBase.regatons && (
+            <mesh geometry={metalBase.regatons} material={metal} castShadow receiveShadow />
+          )}
         </>
       )}
     </group>

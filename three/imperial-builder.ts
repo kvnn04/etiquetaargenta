@@ -431,7 +431,7 @@ export function buildImperialHubGeometry(dims: ImperialDimensions): CylinderGeom
 }
 
 /* -------------------------------------------------------------------------- */
-/* 4b. Variante «base metálica con redonditos»                                */
+/* 4b. Variantes de base metálica (con redonditos y en cruz sin ellos)        */
 /* -------------------------------------------------------------------------- */
 
 /** Métricas de la base metálica del Imperial (radio de pata y espesor). */
@@ -439,12 +439,24 @@ export type ImperialBaseMetalMetrics = MetalBaseMetrics;
 
 export function imperialBaseMetalMetrics(
   dims: ImperialDimensions,
+  support: 'feet' | 'plate' = 'feet',
 ): ImperialBaseMetalMetrics {
   return metalBaseMetrics({
     scaleR: dims.scaleR,
     legRadiusMm: imperialBodyRadiusAtY(dims, dims.baseTopContactY),
     legHalfThicknessMm: dims.baseThickness / 2,
+    support,
   });
+}
+
+/**
+ * Variante sin redonditos: mismas piezas (fleje + tapa) pero apoya sobre la
+ * cara inferior de la tapa metálica en lugar de las bolitas.
+ */
+export function imperialCrossBaseMetrics(
+  dims: ImperialDimensions,
+): ImperialBaseMetalMetrics {
+  return imperialBaseMetalMetrics(dims, 'plate');
 }
 
 export function buildImperialBaseTrimGeometry(

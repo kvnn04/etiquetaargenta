@@ -9,7 +9,12 @@ import {
   productBaseLiftMm,
   productFramingMm,
 } from '@/three/framing';
-import { imperialBaseMetalMetrics, imperialDimensions } from '@/three/imperial-builder';
+import {
+  imperialBaseMetalMetrics,
+  imperialCrossBaseMetrics,
+  imperialDimensions,
+  imperialMaxRadiusMm,
+} from '@/three/imperial-builder';
 import {
   torpedoBaseMetalMetrics,
   torpedoCrossBaseMetrics,
@@ -73,6 +78,35 @@ describe('productBaseLiftMm — variantes de base metálica', () => {
 
   it('la vista de grabado apunta a la corona elevada', () => {
     const variant = resolveMateModel('imperial-base-metalica');
+    const lift = productBaseLiftMm(variant, 95, 123);
+    const pose = engravingViewPoseMm(variant, 123, 0.84);
+    expect(pose.target[1]).toBeCloseTo(
+      variant.shape.totalHeightMm + variant.shape.sealOverlapMm + lift,
+      6,
+    );
+  });
+
+  it('el Imperial sin redonditos apoya la tapa metálica y conserva D_ext/D_int', () => {
+    const variant = resolveMateModel('imperial-base-metalica-sin-redonditos');
+    const dims = imperialDimensions(variant, 95, 123);
+    const expected = imperialCrossBaseMetrics(dims).productLiftMm;
+    expect(expected).toBeGreaterThan(0);
+    expect(productBaseLiftMm(variant, 95, 123)).toBeCloseTo(expected, 6);
+    /* El Imperial sí escala: otro D_ext ⇒ otra elevación. */
+    expect(productBaseLiftMm(variant, 50, 70)).not.toBeCloseTo(expected, 6);
+    expect(productFramingMm(variant, 95, 123).heightTopMm).toBeCloseTo(
+      variant.shape.totalHeightMm + variant.shape.sealOverlapMm + expected,
+      6,
+    );
+    /* Sin regatones el encuadre usa el cuerpo/virola, no el radio de las bolitas. */
+    expect(productFramingMm(variant, 95, 123).maxRadiusMm).toBeCloseTo(
+      imperialMaxRadiusMm(dims),
+      6,
+    );
+  });
+
+  it('la vista de grabado del Imperial sin redonditos sube con la tapa', () => {
+    const variant = resolveMateModel('imperial-base-metalica-sin-redonditos');
     const lift = productBaseLiftMm(variant, 95, 123);
     const pose = engravingViewPoseMm(variant, 123, 0.84);
     expect(pose.target[1]).toBeCloseTo(

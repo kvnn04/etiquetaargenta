@@ -273,6 +273,17 @@ describe('Imperial en el link — cuerpo y banda congelados (retrocompatible)', 
     });
   });
 
+  it('acepta la variante sin redonditos y conserva cuerpo y banda congelados', () => {
+    const view = buildPublicView(
+      imperialPayload({ model: 'imperial-base-metalica-sin-redonditos' }),
+    );
+    expect(view.mate.modelId).toBe('imperial-base-metalica-sin-redonditos');
+    expect(view.mate.extDiameter).toBe(135);
+    expect(view.mate.intDiameter).toBe(108);
+    expect(view.mate.imperialBody).not.toBeNull();
+    expect(view.mate.imperialBand).not.toBeNull();
+  });
+
   it('sin URL válida o con config basura ⇒ null / defaults (nunca lanza)', () => {
     const sinUrl = buildPublicView(
       imperialPayload({ body: { assetUrl: 'data:image/png;base64,AAAA' }, band: null }),

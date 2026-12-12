@@ -13,6 +13,7 @@ import {
   buildImperialVirolaGeometry,
   imperialBaseMetalMetrics,
   imperialBodyRadiusAtY,
+  imperialCrossBaseMetrics,
   imperialDimensions,
   imperialMaxRadiusMm,
 } from '@/three/imperial-builder';
@@ -24,6 +25,7 @@ import {
 
 const imperial = getProduct('imperial')!;
 const imperialBase = getProduct('imperial-base-metalica')!;
+const imperialCrossBase = getProduct('imperial-base-metalica-sin-redonditos')!;
 
 function expectFiniteGeometry(geometry: { getAttribute(name: string): { count: number } | undefined }) {
   const position = geometry.getAttribute('position');
@@ -323,5 +325,50 @@ describe('Imperial base metálica — cotas del prototipo', () => {
     /* Las métricas del Imperial original no cambian: la variante es otro ID. */
     expect(original.dims.scaleR).toBe(variant.dims.scaleR);
     expect(original.dims.topY).toBe(variant.dims.topY);
+  });
+});
+
+describe('Imperial base metálica en cruz — sin redonditos', () => {
+  const dims = imperialDimensions(imperialCrossBase, 95, 123);
+  const metrics = imperialCrossBaseMetrics(dims);
+  const withFeet = imperialBaseMetalMetrics(dims);
+
+  it('apoya la cara inferior de la tapa metálica en Y=0, no la bolita', () => {
+    expect(metrics.productLiftMm).toBeCloseTo(-metrics.plateBottomY, 6);
+    expect(metrics.productLiftMm).toBeGreaterThan(0);
+    /* Sin regatones la elevación es menor que la de la variante con bolitas. */
+    expect(metrics.productLiftMm).toBeLessThan(withFeet.productLiftMm);
+
+    const plate = buildImperialBasePlateGeometry(dims);
+    plate.translate(0, metrics.productLiftMm, 0);
+    plate.computeBoundingBox();
+    expect(plate.boundingBox!.min.y).toBeCloseTo(0, 3);
+    plate.dispose();
+  });
+
+  it('escala la elevación con D_ext (el Imperial no tiene cotas fijas)', () => {
+    const chico = imperialCrossBaseMetrics(imperialDimensions(imperialCrossBase, 50, 70));
+    const grande = imperialCrossBaseMetrics(imperialDimensions(imperialCrossBase, 150, 180));
+    expect(grande.productLiftMm).toBeGreaterThan(chico.productLiftMm);
+  });
+
+  it('mantiene el fleje en U y la tapa en cruz como únicas piezas extra', () => {
+    const trim = buildImperialBaseTrimGeometry(dims);
+    const plate = buildImperialBasePlateGeometry(dims);
+    expectFiniteGeometry(trim);
+    expectFiniteGeometry(plate);
+    trim.computeBoundingBox();
+    plate.computeBoundingBox();
+    expect(trim.boundingBox!.min.y).toBeCloseTo(metrics.trimBottomY, 2);
+    expect(trim.boundingBox!.max.y).toBeCloseTo(metrics.trimTopY, 2);
+    expect(plate.boundingBox!.min.y).toBeCloseTo(metrics.plateBottomY, 2);
+    expect(plate.boundingBox!.max.y).toBeCloseTo(metrics.plateTopY, 2);
+    trim.dispose();
+    plate.dispose();
+
+    const original = buildImperialGeometries(imperial, 95, 123);
+    const variant = buildImperialGeometries(imperialCrossBase, 95, 123);
+    expect(Object.keys(variant).sort()).toEqual(Object.keys(original).sort());
+    expect(variant.dims).toEqual(original.dims);
   });
 });

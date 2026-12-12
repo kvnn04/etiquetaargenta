@@ -35,6 +35,7 @@ import * as THREE from 'three';
 import {
   isBoardProduct,
   isBoxProduct,
+  isImperialCrossBaseProduct,
   isImperialMetalBaseProduct,
   isImperialProduct,
   isMateBoxProduct,
@@ -511,16 +512,20 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     /* Imperial: 7 mallas del prototipo (cuerpo, calabaza, virola, banda, base,
      * disco y costuras) con los mismos presets/HEX del editor. Los diseños de
      * cuerpo/banda usan materiales DEDICADOS: el cuerpo no tiñe base ni disco y
-     * la banda no tiñe la virola. La variante agrega fleje, tapa y regatones
-     * con la MISMA instancia `metalMat` de la virola. */
+     * la banda no tiñe la virola. Las variantes agregan fleje y tapa; la
+     * variante con redonditos suma los regatones, todo con la MISMA instancia
+     * `metalMat` de la virola. */
     const imperial = buildImperialGeometries(product, intDiameter, extDiameter);
-    const metalBase = isImperialMetalBaseProduct(product)
-      ? {
-          trim: buildImperialBaseTrimGeometry(imperial.dims),
-          plate: buildImperialBasePlateGeometry(imperial.dims),
-          regatons: buildImperialBaseRegatonsGeometry(imperial.dims),
-        }
-      : null;
+    const withFeet = isImperialMetalBaseProduct(product);
+    const crossBase = isImperialCrossBaseProduct(product);
+    const metalBase =
+      withFeet || crossBase
+        ? {
+            trim: buildImperialBaseTrimGeometry(imperial.dims),
+            plate: buildImperialBasePlateGeometry(imperial.dims),
+            regatons: withFeet ? buildImperialBaseRegatonsGeometry(imperial.dims) : null,
+          }
+        : null;
     const leatherMat = createImperialLeatherMaterial(bodyPbr);
     const metalMat = createImperialMetalMaterial(virolaPbr);
     const gourdMat = createImperialGourdMaterial();
@@ -553,7 +558,9 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     if (metalBase) {
       group.add(new THREE.Mesh(metalBase.trim, metalMat));
       group.add(new THREE.Mesh(metalBase.plate, metalMat));
-      group.add(new THREE.Mesh(metalBase.regatons, metalMat));
+      if (metalBase.regatons) {
+        group.add(new THREE.Mesh(metalBase.regatons, metalMat));
+      }
     }
 
     disposables.push(
@@ -564,7 +571,8 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
       imperial.base,
       imperial.hub,
       imperial.stitches,
-      ...(metalBase ? [metalBase.trim, metalBase.plate, metalBase.regatons] : []),
+      ...(metalBase ? [metalBase.trim, metalBase.plate] : []),
+      ...(metalBase?.regatons ? [metalBase.regatons] : []),
       leatherMat,
       metalMat,
       gourdMat,

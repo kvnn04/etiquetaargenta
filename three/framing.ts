@@ -15,6 +15,7 @@ import type { MateProduct, ThermoSpec } from '@/lib/catalog';
 import {
   THERMO_MM_PER_UNIT,
   hasFixedFrontGeometry,
+  isImperialCrossBaseProduct,
   isImperialMetalBaseProduct,
   isImperialProduct,
   isTorpedoCrossBaseProduct,
@@ -22,6 +23,7 @@ import {
 } from '@/lib/catalog';
 import {
   imperialBaseMetalMetrics,
+  imperialCrossBaseMetrics,
   imperialDimensions,
   imperialMaxRadiusMm,
 } from './imperial-builder';
@@ -93,6 +95,11 @@ export function productBaseLiftMm(
     const dims = imperialDimensions(product, intDiameterMm, extDiameterMm);
     return imperialBaseMetalMetrics(dims).productLiftMm;
   }
+  if (isImperialCrossBaseProduct(product)) {
+    /* Sin redonditos: apoya la tapa metálica, no las bolitas. */
+    const dims = imperialDimensions(product, intDiameterMm, extDiameterMm);
+    return imperialCrossBaseMetrics(dims).productLiftMm;
+  }
   if (isTorpedoMetalBaseProduct(product)) {
     /* Medidas fijas: D_ext/D_int no participan en la elevación. */
     return torpedoBaseMetalMetrics(torpedoDimensions(product)).productLiftMm;
@@ -118,6 +125,9 @@ export function productFramingMm(
   const metalBase = imperialDims && isImperialMetalBaseProduct(product)
     ? imperialBaseMetalMetrics(imperialDims)
     : null;
+  const imperialCrossBase = imperialDims && isImperialCrossBaseProduct(product)
+    ? imperialCrossBaseMetrics(imperialDims)
+    : null;
   const torpedoDims = product.fixed ? torpedoDimensions(product) : null;
   const torpedoMetalBase = torpedoDims && isTorpedoMetalBaseProduct(product)
     ? torpedoBaseMetalMetrics(torpedoDims)
@@ -127,6 +137,7 @@ export function productFramingMm(
     : null;
   const baseLiftMm =
     metalBase?.productLiftMm ??
+    imperialCrossBase?.productLiftMm ??
     torpedoMetalBase?.productLiftMm ??
     torpedoCrossBase?.productLiftMm ??
     0;
@@ -139,6 +150,7 @@ export function productFramingMm(
     : imperialDims
       ? Math.max(
           imperialMaxRadiusMm(imperialDims),
+          /* Sólo la variante con redonditos suma el radio de las bolitas. */
           metalBase?.footOuterRadiusMm ?? 0,
         )
       : product.id === 'camionero'

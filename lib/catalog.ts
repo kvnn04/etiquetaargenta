@@ -19,7 +19,7 @@
 
 import { mateBoxDetailScale, mateBoxLayout, mateBoxVisualTopMm } from '@/lib/matebox';
 
-export const CATALOG_VERSION = 15;
+export const CATALOG_VERSION = 16;
 
 export type ProductFamily = 'mate' | 'thermo' | 'box' | 'board' | 'matebox';
 
@@ -1017,9 +1017,11 @@ const TORPEDO_SHAPE: MateShape = {
   ],
 };
 
-/** Ids del Imperial original y de la variante de base metálica con bolitas. */
+/** Ids del Imperial original y de sus variantes de base metálica. */
 export const IMPERIAL_MODEL_ID = 'imperial';
 export const IMPERIAL_METAL_BASE_MODEL_ID = 'imperial-base-metalica';
+/** Variante de base metálica en cruz, SIN redonditos. */
+export const IMPERIAL_CROSS_BASE_MODEL_ID = 'imperial-base-metalica-sin-redonditos';
 /** Id de la variante de base metálica del Torpedo (medidas fijas, Ø90). */
 export const TORPEDO_METAL_BASE_MODEL_ID = 'torpedo-base-metalica';
 /** Id de la variante de base metálica en cruz, SIN redonditos. */
@@ -1053,6 +1055,19 @@ const RAW_CATALOG: MateCatalog = {
       id: IMPERIAL_METAL_BASE_MODEL_ID,
       label: 'Imperial con base metálica con redonditos',
       description: 'Fleje cincelado, tapa inferior y cuatro bolitas de apoyo',
+      pro: false,
+      family: 'mate',
+      category: 'mates',
+      shape: IMPERIAL_SHAPE,
+    },
+    {
+      /* Variante INDEPENDIENTE sin redonditos: conserva el cuerpo, la banda,
+       * la virola y el grabado Imperial. Mantiene el fleje en U y la tapa
+       * inferior en cruz, pero elimina los cuatro regatones; apoya sobre la
+       * cara inferior de la tapa metálica. */
+      id: IMPERIAL_CROSS_BASE_MODEL_ID,
+      label: 'Imperial base metálica',
+      description: 'Fleje cincelado y tapa inferior en cruz, sin redonditos',
       pro: false,
       family: 'mate',
       category: 'mates',
@@ -1451,9 +1466,12 @@ export function isTorpedoCrossBaseProduct(
   return p.family === 'mate' && p.id === TORPEDO_CROSS_BASE_MODEL_ID;
 }
 
-/** Mate que corre el pipeline Imperial (original o variante metálica). */
+/** Mate que corre el pipeline Imperial (original o variantes metálicas). */
 export type ImperialProduct = MateProduct & {
-  id: typeof IMPERIAL_MODEL_ID | typeof IMPERIAL_METAL_BASE_MODEL_ID;
+  id:
+    | typeof IMPERIAL_MODEL_ID
+    | typeof IMPERIAL_METAL_BASE_MODEL_ID
+    | typeof IMPERIAL_CROSS_BASE_MODEL_ID;
 };
 
 /** Variante «base metálica con redonditos». */
@@ -1461,10 +1479,15 @@ export type ImperialMetalBaseProduct = MateProduct & {
   id: typeof IMPERIAL_METAL_BASE_MODEL_ID;
 };
 
+/** Variante «base metálica en cruz, SIN redonditos». */
+export type ImperialCrossBaseProduct = MateProduct & {
+  id: typeof IMPERIAL_CROSS_BASE_MODEL_ID;
+};
+
 /**
  * Mate Imperial: cuero + banda metálica, misma malla y cuero que el Torpedo.
- * Incluye la variante de base metálica con bolitas: comparten cuerpo, virola,
- * banda, grabado y todos los contratos del pipeline Imperial.
+ * Incluye las variantes de base metálica: comparten cuerpo, virola, banda,
+ * grabado y todos los contratos del pipeline Imperial.
  *
  * El predicado acota el ID (no sólo `MateProduct`) para que la rama negativa
  * siga siendo útil cuando el producto ya es un mate.
@@ -1474,7 +1497,9 @@ export function isImperialProduct(
 ): p is ImperialProduct {
   return (
     p.family === 'mate' &&
-    (p.id === IMPERIAL_MODEL_ID || p.id === IMPERIAL_METAL_BASE_MODEL_ID)
+    (p.id === IMPERIAL_MODEL_ID ||
+      p.id === IMPERIAL_METAL_BASE_MODEL_ID ||
+      p.id === IMPERIAL_CROSS_BASE_MODEL_ID)
   );
 }
 
@@ -1483,6 +1508,13 @@ export function isImperialMetalBaseProduct(
   p: CatalogProduct | MateProduct,
 ): p is ImperialMetalBaseProduct {
   return p.family === 'mate' && p.id === IMPERIAL_METAL_BASE_MODEL_ID;
+}
+
+/** Variante «base metálica en cruz, sin redonditos» del Imperial. */
+export function isImperialCrossBaseProduct(
+  p: CatalogProduct | MateProduct,
+): p is ImperialCrossBaseProduct {
+  return p.family === 'mate' && p.id === IMPERIAL_CROSS_BASE_MODEL_ID;
 }
 
 /** Modelos con cuerpo de cuero grabado (pipeline compartido Imperial/Torpedo). */
@@ -1547,6 +1579,7 @@ const PRODUCTS_WITHOUT_QUICK_COLORS = new Set<string>([
   'camionero',
   IMPERIAL_MODEL_ID,
   IMPERIAL_METAL_BASE_MODEL_ID,
+  IMPERIAL_CROSS_BASE_MODEL_ID,
   TORPEDO_MODEL_ID,
   TORPEDO_METAL_BASE_MODEL_ID,
   TORPEDO_CROSS_BASE_MODEL_ID,
@@ -1560,6 +1593,7 @@ const PRODUCTS_WITHOUT_RECENT_COLORS = new Set<string>([
   'camionero',
   IMPERIAL_MODEL_ID,
   IMPERIAL_METAL_BASE_MODEL_ID,
+  IMPERIAL_CROSS_BASE_MODEL_ID,
   TORPEDO_MODEL_ID,
   TORPEDO_METAL_BASE_MODEL_ID,
   TORPEDO_CROSS_BASE_MODEL_ID,

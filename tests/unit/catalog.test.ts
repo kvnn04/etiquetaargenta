@@ -4,6 +4,7 @@ import {
   DEFAULT_MATE_MODEL,
   bodyTopRadiusMm,
   getProduct,
+  isImperialCrossBaseProduct,
   isImperialMetalBaseProduct,
   isImperialProduct,
   isTorpedoCrossBaseProduct,
@@ -34,6 +35,7 @@ describe('catálogo R1 (registro central)', () => {
       'camionero',
       'imperial',
       'imperial-base-metalica',
+      'imperial-base-metalica-sin-redonditos',
       'torpedo',
       'torpedo-base-metalica',
       'torpedo-base-metalica-sin-redonditos',
@@ -69,6 +71,21 @@ describe('catálogo R1 (registro central)', () => {
     expect(isImperialMetalBaseProduct(original)).toBe(false);
     expect(isImperialMetalBaseProduct(variant)).toBe(true);
     expect(usesLeatherBody(variant)).toBe(true);
+  });
+
+  it('el Imperial sin redonditos es una variante independiente con la misma silueta', () => {
+    const original = getProduct('imperial')!;
+    const withBalls = getProduct('imperial-base-metalica')!;
+    const crossBase = getProduct('imperial-base-metalica-sin-redonditos')!;
+    expect(crossBase.label).toBe('Imperial base metálica');
+    expect(crossBase.description).toContain('sin redonditos');
+    expect(crossBase.pro).toBe(false);
+    expect(crossBase.shape).toEqual(original.shape);
+    expect(isImperialProduct(crossBase)).toBe(true);
+    expect(isImperialMetalBaseProduct(crossBase)).toBe(false);
+    expect(isImperialCrossBaseProduct(crossBase)).toBe(true);
+    expect(isImperialCrossBaseProduct(withBalls)).toBe(false);
+    expect(usesLeatherBody(crossBase)).toBe(true);
   });
 
   it('el Torpedo con base metálica conserva las medidas fijas del original', () => {
@@ -109,6 +126,7 @@ describe('visibilidad de colores por producto', () => {
       'camionero',
       'imperial',
       'imperial-base-metalica',
+      'imperial-base-metalica-sin-redonditos',
       'torpedo',
       'torpedo-base-metalica',
       'torpedo-base-metalica-sin-redonditos',
@@ -192,6 +210,9 @@ describe('R8 — fallback a camionero', () => {
     // estado válido se conserva; sin preset, Imperial/Torpedo usan cuero negro
     expect(normalizeState({ mateModel: 'imperial' }).mateModel).toBe('imperial');
     expect(normalizeState({ mateModel: 'imperial' }).bodyPreset).toBe('cuero_negro');
+    expect(
+      normalizeState({ mateModel: 'imperial-base-metalica-sin-redonditos' }).bodyPreset,
+    ).toBe('cuero_negro');
     expect(normalizeState({ mateModel: 'torpedo' }).bodyPreset).toBe('cuero_negro');
     expect(normalizeState({ mateModel: 'torpedo-base-metalica' }).bodyPreset).toBe(
       'cuero_negro',

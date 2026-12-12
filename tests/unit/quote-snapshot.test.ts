@@ -148,6 +148,13 @@ describe('R2/R8 — tarjeta Modelo', () => {
     });
   });
 
+  it('variante sin redonditos del Imperial ⇒ nombre propio en la ficha', () => {
+    expect(formatModeloCard('imperial-base-metalica-sin-redonditos')).toEqual({
+      etiqueta: 'Mate Imperial base metálica',
+      modelId: 'imperial-base-metalica-sin-redonditos',
+    });
+  });
+
   it('variante de base metálica del Torpedo ⇒ nombre propio en la ficha', () => {
     expect(formatModeloCard('torpedo-base-metalica')).toEqual({
       etiqueta: 'Mate Torpedo con base metálica con redonditos',
