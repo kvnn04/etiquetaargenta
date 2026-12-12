@@ -4,6 +4,7 @@ import {
   TORPEDO_FIXED,
   TORPEDO_MM_PER_UNIT,
   getProduct,
+  isTorpedoCrossBaseProduct,
   isTorpedoMetalBaseProduct,
   isTorpedoProduct,
 } from '@/lib/catalog';
@@ -44,6 +45,7 @@ import {
   buildTorpedoBaseTrimGeometry,
   buildTorpedoGeometries,
   torpedoBaseMetalMetrics,
+  torpedoCrossBaseMetrics,
   torpedoDimensions as torpedoBuilderDimensions,
 } from '@/three/torpedo-builder';
 import { productFramingMm } from '@/three/framing';
@@ -58,6 +60,7 @@ import { productFramingMm } from '@/three/framing';
 
 const torpedo = getProduct('torpedo')!;
 const torpedoBase = getProduct('torpedo-base-metalica')!;
+const torpedoCrossBase = getProduct('torpedo-base-metalica-sin-redonditos')!;
 
 function expectFiniteGeometry(geometry: {
   getAttribute(name: string): { count: number } | undefined;
@@ -326,6 +329,49 @@ describe('Torpedo base metálica — cotas del prototipo', () => {
     /* El original no lleva base metálica; el predicado no lo confunde. */
     expect(isTorpedoMetalBaseProduct(torpedo)).toBe(false);
     expect(isTorpedoMetalBaseProduct(torpedoBase)).toBe(true);
+  });
+});
+
+describe('Torpedo base metálica en cruz — sin redonditos', () => {
+  const dims = torpedoDimensions(torpedoCrossBase);
+  const metrics = torpedoCrossBaseMetrics(dims);
+
+  it('es independiente y conserva las medidas fijas del Torpedo', () => {
+    expect(isTorpedoProduct(torpedoCrossBase)).toBe(true);
+    expect(isTorpedoMetalBaseProduct(torpedoCrossBase)).toBe(false);
+    expect(isTorpedoCrossBaseProduct(torpedoCrossBase)).toBe(true);
+    expect(isTorpedoCrossBaseProduct(torpedoBase)).toBe(false);
+    expect(torpedoCrossBase.fixed).toEqual(torpedo.fixed);
+    expect(dims).toEqual(torpedoDimensions(torpedo));
+  });
+
+  it('apoya la cara inferior de la tapa metálica en Y=0, no la bolita', () => {
+    const withFeet = torpedoBaseMetalMetrics(dims);
+    expect(metrics.productLiftMm).toBeCloseTo(-metrics.plateBottomY, 6);
+    expect(metrics.productLiftMm).toBeGreaterThan(0);
+    /* Sin regatones la elevación es menor que la de la variante con bolitas. */
+    expect(metrics.productLiftMm).toBeLessThan(withFeet.productLiftMm);
+
+    const plate = buildTorpedoBasePlateGeometry(dims);
+    plate.translate(0, metrics.productLiftMm, 0);
+    plate.computeBoundingBox();
+    expect(plate.boundingBox!.min.y).toBeCloseTo(0, 3);
+    plate.dispose();
+  });
+
+  it('mantiene el fleje en U y la tapa en cruz como únicas piezas extra', () => {
+    const trim = buildTorpedoBaseTrimGeometry(dims);
+    const plate = buildTorpedoBasePlateGeometry(dims);
+    expectFiniteGeometry(trim);
+    expectFiniteGeometry(plate);
+    trim.computeBoundingBox();
+    plate.computeBoundingBox();
+    expect(trim.boundingBox!.min.y).toBeCloseTo(metrics.trimBottomY, 2);
+    expect(trim.boundingBox!.max.y).toBeCloseTo(metrics.trimTopY, 2);
+    expect(plate.boundingBox!.min.y).toBeCloseTo(metrics.plateBottomY, 2);
+    expect(plate.boundingBox!.max.y).toBeCloseTo(metrics.plateTopY, 2);
+    trim.dispose();
+    plate.dispose();
   });
 });
 

@@ -19,7 +19,7 @@
 
 import { mateBoxDetailScale, mateBoxLayout, mateBoxVisualTopMm } from '@/lib/matebox';
 
-export const CATALOG_VERSION = 14;
+export const CATALOG_VERSION = 15;
 
 export type ProductFamily = 'mate' | 'thermo' | 'box' | 'board' | 'matebox';
 
@@ -1022,6 +1022,8 @@ export const IMPERIAL_MODEL_ID = 'imperial';
 export const IMPERIAL_METAL_BASE_MODEL_ID = 'imperial-base-metalica';
 /** Id de la variante de base metálica del Torpedo (medidas fijas, Ø90). */
 export const TORPEDO_METAL_BASE_MODEL_ID = 'torpedo-base-metalica';
+/** Id de la variante de base metálica en cruz, SIN redonditos. */
+export const TORPEDO_CROSS_BASE_MODEL_ID = 'torpedo-base-metalica-sin-redonditos';
 
 const RAW_CATALOG: MateCatalog = {
   catalogVersion: CATALOG_VERSION,
@@ -1074,6 +1076,20 @@ const RAW_CATALOG: MateCatalog = {
       id: TORPEDO_METAL_BASE_MODEL_ID,
       label: 'Torpedo con base metálica con redonditos',
       description: 'Fleje cincelado, tapa inferior y cuatro bolitas de apoyo',
+      pro: false,
+      family: 'mate',
+      category: 'mates',
+      shape: TORPEDO_SHAPE,
+      fixed: TORPEDO_FIXED,
+    },
+    {
+      /* Variante INDEPENDIENTE sin redonditos: conserva el cuerpo, la banda
+       * cónica, el grabado y las medidas fijas Ø90. Mantiene el fleje en U y
+       * la tapa inferior en cruz, pero elimina los cuatro regatones; apoya
+       * sobre la cara inferior de la tapa metálica. */
+      id: TORPEDO_CROSS_BASE_MODEL_ID,
+      label: 'Torpedo base metálica',
+      description: 'Fleje cincelado y tapa inferior en cruz, sin redonditos',
       pro: false,
       family: 'mate',
       category: 'mates',
@@ -1389,7 +1405,10 @@ export function isMateProduct(p: CatalogProduct): p is MateProduct {
 
 /** Mate Torpedo: medidas fijas, independiente de D_ext/D_int. */
 export type TorpedoProduct = MateProduct & {
-  id: typeof TORPEDO_MODEL_ID | typeof TORPEDO_METAL_BASE_MODEL_ID;
+  id:
+    | typeof TORPEDO_MODEL_ID
+    | typeof TORPEDO_METAL_BASE_MODEL_ID
+    | typeof TORPEDO_CROSS_BASE_MODEL_ID;
 };
 
 /** Variante del Torpedo con base metálica y redonditos. */
@@ -1397,16 +1416,23 @@ export type TorpedoMetalBaseProduct = MateProduct & {
   id: typeof TORPEDO_METAL_BASE_MODEL_ID;
 };
 
+/** Variante del Torpedo con base metálica en cruz, SIN redonditos. */
+export type TorpedoCrossBaseProduct = MateProduct & {
+  id: typeof TORPEDO_CROSS_BASE_MODEL_ID;
+};
+
 /**
- * Mate Torpedo: original o variante de base metálica. Ambos comparten cuerpo,
- * banda cónica, grabado y medidas fijas; la variante sólo suma la base.
+ * Mate Torpedo: original o cualquier variante de base metálica. Todos comparten
+ * cuerpo, banda cónica, grabado y medidas fijas; la variante sólo suma la base.
  */
 export function isTorpedoProduct(
   p: CatalogProduct | MateProduct,
 ): p is TorpedoProduct {
   return (
     p.family === 'mate' &&
-    (p.id === TORPEDO_MODEL_ID || p.id === TORPEDO_METAL_BASE_MODEL_ID) &&
+    (p.id === TORPEDO_MODEL_ID ||
+      p.id === TORPEDO_METAL_BASE_MODEL_ID ||
+      p.id === TORPEDO_CROSS_BASE_MODEL_ID) &&
     Boolean(p.fixed)
   );
 }
@@ -1416,6 +1442,13 @@ export function isTorpedoMetalBaseProduct(
   p: CatalogProduct | MateProduct,
 ): p is TorpedoMetalBaseProduct {
   return p.family === 'mate' && p.id === TORPEDO_METAL_BASE_MODEL_ID;
+}
+
+/** Variante «base metálica en cruz, sin redonditos» del Torpedo. */
+export function isTorpedoCrossBaseProduct(
+  p: CatalogProduct | MateProduct,
+): p is TorpedoCrossBaseProduct {
+  return p.family === 'mate' && p.id === TORPEDO_CROSS_BASE_MODEL_ID;
 }
 
 /** Mate que corre el pipeline Imperial (original o variante metálica). */
@@ -1516,6 +1549,7 @@ const PRODUCTS_WITHOUT_QUICK_COLORS = new Set<string>([
   IMPERIAL_METAL_BASE_MODEL_ID,
   TORPEDO_MODEL_ID,
   TORPEDO_METAL_BASE_MODEL_ID,
+  TORPEDO_CROSS_BASE_MODEL_ID,
 ]);
 
 /**
@@ -1528,6 +1562,7 @@ const PRODUCTS_WITHOUT_RECENT_COLORS = new Set<string>([
   IMPERIAL_METAL_BASE_MODEL_ID,
   TORPEDO_MODEL_ID,
   TORPEDO_METAL_BASE_MODEL_ID,
+  TORPEDO_CROSS_BASE_MODEL_ID,
   RECTO_MATE_MODEL_ID,
   ACERO_MATE_MODEL_ID,
   THERMO_MODEL_ID,

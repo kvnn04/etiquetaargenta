@@ -10,7 +10,12 @@ import {
   productFramingMm,
 } from '@/three/framing';
 import { imperialBaseMetalMetrics, imperialDimensions } from '@/three/imperial-builder';
-import { torpedoBaseMetalMetrics, torpedoDimensions, torpedoMaxRadiusMm } from '@/three/torpedo-builder';
+import {
+  torpedoBaseMetalMetrics,
+  torpedoCrossBaseMetrics,
+  torpedoDimensions,
+  torpedoMaxRadiusMm,
+} from '@/three/torpedo-builder';
 
 describe('engravingViewPoseMm — vista de grabado del editor', () => {
   const product = resolveMateModel('camionero');
@@ -43,7 +48,7 @@ describe('engravingViewPoseMm — vista de grabado del editor', () => {
   });
 });
 
-describe('productBaseLiftMm — variante «base metálica con redonditos»', () => {
+describe('productBaseLiftMm — variantes de base metálica', () => {
   it('el Imperial original no se eleva ni cambia su encuadre', () => {
     const original = resolveMateModel('imperial');
     expect(productBaseLiftMm(original, 95, 123)).toBe(0);
@@ -108,6 +113,36 @@ describe('productBaseLiftMm — variante «base metálica con redonditos»', () 
 
   it('la vista de grabado del Torpedo metálico apunta al cono elevado', () => {
     const variant = resolveMateModel('torpedo-base-metalica');
+    const dims = torpedoDimensions(variant);
+    const lift = productBaseLiftMm(variant, 95, 123);
+    const pose = engravingViewPoseMm(variant, 90, 0.84);
+    expect(pose.target[1]).toBeCloseTo(
+      (dims.bandEngravingBaseY + dims.bandEngravingTopY) / 2 + lift,
+      6,
+    );
+  });
+
+  it('el Torpedo sin redonditos apoya la tapa metálica y conserva las cotas fijas', () => {
+    const variant = resolveMateModel('torpedo-base-metalica-sin-redonditos');
+    const dims = torpedoDimensions(variant);
+    const expected = torpedoCrossBaseMetrics(dims).productLiftMm;
+    expect(expected).toBeGreaterThan(0);
+    expect(productBaseLiftMm(variant, 95, 123)).toBeCloseTo(expected, 6);
+    /* Los sliders no participan: el lift no cambia con D_ext/D_int. */
+    expect(productBaseLiftMm(variant, 50, 70)).toBeCloseTo(expected, 6);
+    expect(productFramingMm(variant, 95, 123).heightTopMm).toBeCloseTo(
+      variant.fixed!.totalHeightMm + expected,
+      6,
+    );
+    /* Sin regatones el encuadre usa el cuerpo/banda, no el radio de las bolitas. */
+    expect(productFramingMm(variant, 95, 123).maxRadiusMm).toBeCloseTo(
+      torpedoMaxRadiusMm(dims),
+      6,
+    );
+  });
+
+  it('la vista de grabado del Torpedo sin redonditos sube con la tapa', () => {
+    const variant = resolveMateModel('torpedo-base-metalica-sin-redonditos');
     const dims = torpedoDimensions(variant);
     const lift = productBaseLiftMm(variant, 95, 123);
     const pose = engravingViewPoseMm(variant, 90, 0.84);

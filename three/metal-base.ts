@@ -1,14 +1,19 @@
 /* ============================================================================
- * BASE METÁLICA CON REDONDITOS — geometría compartida
+ * BASE METÁLICA — geometría compartida (con o sin redonditos)
  * ----------------------------------------------------------------------------
  * Piezas del prototipo común al Imperial y al Torpedo:
  *   · fleje cincelado en U, una banda por pata de la cruz;
  *   · tapa inferior en cruz, abierta entre patas;
- *   · cuatro regatones (collarín, dos aros y bolita de apoyo).
+ *   · opcional: cuatro regatones (collarín, dos aros y bolita de apoyo).
+ *
+ * La variante «sin redonditos» conserva el fleje y la tapa, y apoya sobre la
+ * cara inferior de la tapa metálica. La variante con redonditos suma los
+ * regatones y apoya sobre las bolitas.
  *
  * Coordenadas del prototipo, relativas a yBottom (borde inferior de la base
  * en cruz, Y=0 en el mundo):
  *   · fleje: alto 0.105, centrado en yBottom + 0.105/2 − 0.004;
+ *   · tapa: cara superior en yBottom − 0.004, espesor 0.012;
  *   · regatón: grupo en yBottom − 0.004; collarín de alto 0.068 / radio 0.072
  *     desde el grupo hacia abajo; aros en −0.016 y −0.048; bolita de radio
  *     0.092 centrada en −0.068 − 0.092·0.62.
@@ -83,9 +88,12 @@ export interface MetalBaseMetrics {
   ballBottomY: number;
   footRadialMm: number;
   footOuterRadiusMm: number;
-  /** Elevación del producto para que la bolita más baja apoye en Y=0. */
+  /** Elevación para que el apoyo elegido (bolitas o tapa) quede en Y=0. */
   productLiftMm: number;
 }
+
+/** Apoyo de la base metálica: regatones con bolitas o la tapa en cruz. */
+export type MetalBaseSupport = 'feet' | 'plate';
 
 export interface MetalBaseMetricInput {
   /** Factor radial unidades → mm del producto. */
@@ -96,6 +104,11 @@ export interface MetalBaseMetricInput {
   legHalfThicknessMm: number;
   /** Borde inferior de la base de cuero (por defecto Y=0). */
   yBottomMm?: number;
+  /**
+   * Apoyo del producto. `feet` (default) eleva hasta la bolita más baja;
+   * `plate` eleva hasta la cara inferior de la tapa metálica.
+   */
+  support?: MetalBaseSupport;
 }
 
 /**
@@ -106,6 +119,7 @@ export interface MetalBaseMetricInput {
 export function metalBaseMetrics(input: MetalBaseMetricInput): MetalBaseMetrics {
   const scale = input.scaleR;
   const yBottomMm = input.yBottomMm ?? 0;
+  const support = input.support ?? 'feet';
   const legRadiusMm = Math.max(0.1, input.legRadiusMm);
 
   const trimHeightMm = BASE_METAL_U.trimHeight * scale;
@@ -162,7 +176,7 @@ export function metalBaseMetrics(input: MetalBaseMetricInput): MetalBaseMetrics 
     ballBottomY,
     footRadialMm,
     footOuterRadiusMm: footRadialMm + ballRadiusMm,
-    productLiftMm: Math.max(0, -ballBottomY),
+    productLiftMm: Math.max(0, support === 'feet' ? -ballBottomY : -plateBottomY),
   };
 }
 

@@ -371,6 +371,16 @@ describe('Torpedo en el link — cuerpo congelado (retrocompatible)', () => {
     });
   });
 
+  it('acepta la variante sin redonditos y conserva las cotas fijas', () => {
+    const view = buildPublicView(
+      torpedoPayload({ model: 'torpedo-base-metalica-sin-redonditos' }),
+    );
+    expect(view.mate.modelId).toBe('torpedo-base-metalica-sin-redonditos');
+    expect(view.mate.extDiameter).toBe(90);
+    expect(view.mate.intDiameter).toBe(64);
+    expect(view.mate.torpedoBody).not.toBeNull();
+  });
+
   it('sin URL válida o con config basura ⇒ null / defaults (nunca lanza)', () => {
     const sinUrl = buildPublicView(
       torpedoPayload({ body: { assetUrl: 'data:image/png;base64,AAAA' } }),

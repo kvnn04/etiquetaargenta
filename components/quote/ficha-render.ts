@@ -41,6 +41,7 @@ import {
   isMateThermoGeometry,
   isQuencherGeometry,
   isThermoProduct,
+  isTorpedoCrossBaseProduct,
   isTorpedoMetalBaseProduct,
   isTorpedoProduct,
   resolveMateModel,
@@ -316,8 +317,8 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   const totalHeightMm = product.shape.totalHeightMm;
   const sealOverlapMm = product.shape.sealOverlapMm;
   const topY = fixed ? fixed.totalHeightMm : totalHeightMm + sealOverlapMm;
-  /* Variante de base metálica: el grupo entero sube para que las bolitas
-   * apoyen en Y=0, igual que en el editor y el visor. */
+  /* Variante de base metálica: el grupo entero sube para que el apoyo (bolitas
+   * o tapa en cruz) quede en Y=0, igual que en el editor y el visor. */
   const baseLiftMm = productBaseLiftMm(product, intDiameter, extDiameter);
   const skirtBottomY = totalHeightMm - VIROLA_SKIRT_HEIGHT_MM + VIROLA_COVER_BELOW_SEAM_MM;
   const innerBottomY = topY - VIROLA_INNER_DROP_MM;
@@ -403,8 +404,9 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   pmrem.dispose();
 
   const group = new THREE.Group();
-  /* La variante de base metálica sube con su grupo: las bolitas apoyan en el
-   * piso y el encuadre/target ya se calculan con la misma elevación. */
+  /* La variante de base metálica sube con su grupo: las bolitas (o la tapa en
+   * cruz) apoyan en el piso y el encuadre/target ya se calculan con la misma
+   * elevación. */
   group.position.y = baseLiftMm;
   scene.add(group);
 
@@ -425,16 +427,20 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     /* Torpedo: cuerpo de cuero hasta el hombro, calabaza, banda metálica
      * cónica (perfil + cono exterior de grabado), base en cruz y costuras. El
      * diseño del cuerpo usa un material DEDICADO; no tiñe la banda, la base ni
-     * las costuras. La variante suma fleje, tapa y regatones con la MISMA
-     * instancia `bandMat` de la banda. */
+     * las costuras. Las variantes suman fleje y tapa; la variante con
+     * redonditos suma además los regatones, todo con la MISMA instancia
+     * `bandMat` de la banda. */
     const torpedo = buildTorpedoGeometries(product);
-    const metalBase = isTorpedoMetalBaseProduct(product)
-      ? {
-          trim: buildTorpedoBaseTrimGeometry(torpedo.dims),
-          plate: buildTorpedoBasePlateGeometry(torpedo.dims),
-          regatons: buildTorpedoBaseRegatonsGeometry(torpedo.dims),
-        }
-      : null;
+    const withFeet = isTorpedoMetalBaseProduct(product);
+    const crossBase = isTorpedoCrossBaseProduct(product);
+    const metalBase =
+      withFeet || crossBase
+        ? {
+            trim: buildTorpedoBaseTrimGeometry(torpedo.dims),
+            plate: buildTorpedoBasePlateGeometry(torpedo.dims),
+            regatons: withFeet ? buildTorpedoBaseRegatonsGeometry(torpedo.dims) : null,
+          }
+        : null;
     const leatherMat = createTorpedoLeatherMaterial(bodyPbr);
     const bandMat = createTorpedoBandMaterial(virolaPbr);
     const bandOuterMat = createTorpedoBandOuterMaterial(virolaPbr);
@@ -461,7 +467,9 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     if (metalBase) {
       group.add(new THREE.Mesh(metalBase.trim, bandMat));
       group.add(new THREE.Mesh(metalBase.plate, bandMat));
-      group.add(new THREE.Mesh(metalBase.regatons, bandMat));
+      if (metalBase.regatons) {
+        group.add(new THREE.Mesh(metalBase.regatons, bandMat));
+      }
     }
 
     torpedoEngraveGeo = buildTorpedoBandEngravingGeometry(
@@ -477,7 +485,8 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
       torpedo.base,
       torpedo.hub,
       torpedo.stitches,
-      ...(metalBase ? [metalBase.trim, metalBase.plate, metalBase.regatons] : []),
+      ...(metalBase ? [metalBase.trim, metalBase.plate] : []),
+      ...(metalBase?.regatons ? [metalBase.regatons] : []),
       torpedoEngraveGeo,
       leatherMat,
       bandMat,

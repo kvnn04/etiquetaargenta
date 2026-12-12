@@ -17,6 +17,7 @@ import {
   hasFixedFrontGeometry,
   isImperialMetalBaseProduct,
   isImperialProduct,
+  isTorpedoCrossBaseProduct,
   isTorpedoMetalBaseProduct,
 } from '@/lib/catalog';
 import {
@@ -27,6 +28,7 @@ import {
 import { camioneroDimensions, camioneroMaxRadiusMm } from './camionero-builder';
 import {
   torpedoBaseMetalMetrics,
+  torpedoCrossBaseMetrics,
   torpedoDimensions,
   torpedoMaxRadiusMm,
 } from './torpedo-builder';
@@ -76,9 +78,10 @@ export interface ProductFramingMm {
 }
 
 /**
- * Altura de elevación de las variantes «base metálica con redonditos»: las
- * bolitas cuelgan por debajo de la base de cuero y son el único apoyo. El
- * grupo completo se sube lo justo para que la esfera más baja toque Y=0.
+ * Altura de elevación de las variantes de base metálica: las bolitas cuelgan
+ * por debajo de la base de cuero y son el apoyo de la variante con redonditos;
+ * la variante en cruz apoya sobre la cara inferior de la tapa metálica. El
+ * grupo completo se sube lo justo para que el apoyo quede en Y=0.
  * El Imperial y el Torpedo originales devuelven 0 (no cambian ni un milímetro).
  */
 export function productBaseLiftMm(
@@ -93,6 +96,10 @@ export function productBaseLiftMm(
   if (isTorpedoMetalBaseProduct(product)) {
     /* Medidas fijas: D_ext/D_int no participan en la elevación. */
     return torpedoBaseMetalMetrics(torpedoDimensions(product)).productLiftMm;
+  }
+  if (isTorpedoCrossBaseProduct(product)) {
+    /* Sin redonditos: apoya la tapa metálica, no las bolitas. */
+    return torpedoCrossBaseMetrics(torpedoDimensions(product)).productLiftMm;
   }
   return 0;
 }
@@ -115,11 +122,18 @@ export function productFramingMm(
   const torpedoMetalBase = torpedoDims && isTorpedoMetalBaseProduct(product)
     ? torpedoBaseMetalMetrics(torpedoDims)
     : null;
+  const torpedoCrossBase = torpedoDims && isTorpedoCrossBaseProduct(product)
+    ? torpedoCrossBaseMetrics(torpedoDims)
+    : null;
   const baseLiftMm =
-    metalBase?.productLiftMm ?? torpedoMetalBase?.productLiftMm ?? 0;
+    metalBase?.productLiftMm ??
+    torpedoMetalBase?.productLiftMm ??
+    torpedoCrossBase?.productLiftMm ??
+    0;
   const maxRadiusMm = torpedoDims
     ? Math.max(
         torpedoMaxRadiusMm(torpedoDims),
+        /* Sólo la variante con redonditos suma el radio de las bolitas. */
         torpedoMetalBase?.footOuterRadiusMm ?? 0,
       )
     : imperialDims
@@ -217,8 +231,8 @@ export function engravingViewPoseMm(
    * punto de mira en el centro del cono. */
   if (product.fixed) {
     const dims = torpedoDimensions(product);
-    /* La variante del Torpedo eleva el grupo para apoyar las bolitas: el punto
-     * de mira del cono sube con la misma elevación. */
+    /* Las variantes del Torpedo elevan el grupo para apoyar las bolitas o la
+     * tapa en cruz: el punto de mira del cono sube con la misma elevación. */
     const targetY =
       (dims.bandEngravingBaseY + dims.bandEngravingTopY) / 2 +
       productBaseLiftMm(product, extDiameterMm, extDiameterMm);
@@ -244,7 +258,7 @@ export function engravingViewPoseMm(
   const targetY =
     product.shape.totalHeightMm +
     product.shape.sealOverlapMm +
-    /* La variante sube el grupo completo para apoyar las bolitas en Y=0.
+    /* La variante sube el grupo completo para apoyar su base metálica en Y=0.
      * La elevación sólo depende de D_ext: D_int no participa. */
     productBaseLiftMm(product, extDiameterMm, extDiameterMm);
   const ringExtMm = extDiameterMm;

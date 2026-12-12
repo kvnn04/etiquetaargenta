@@ -6,6 +6,7 @@ import {
   getProduct,
   isImperialMetalBaseProduct,
   isImperialProduct,
+  isTorpedoCrossBaseProduct,
   isTorpedoMetalBaseProduct,
   isTorpedoProduct,
   maxRadiusMm,
@@ -35,6 +36,7 @@ describe('catálogo R1 (registro central)', () => {
       'imperial-base-metalica',
       'torpedo',
       'torpedo-base-metalica',
+      'torpedo-base-metalica-sin-redonditos',
       'mate-recto-termico',
       'mate-acero-inoxidable',
       'termo-media-manija-1l',
@@ -83,6 +85,22 @@ describe('catálogo R1 (registro central)', () => {
     expect(isTorpedoMetalBaseProduct(variant)).toBe(true);
     expect(usesLeatherBody(variant)).toBe(true);
   });
+
+  it('el Torpedo sin redonditos es una variante independiente con las mismas cotas', () => {
+    const original = getProduct('torpedo')!;
+    const withBalls = getProduct('torpedo-base-metalica')!;
+    const crossBase = getProduct('torpedo-base-metalica-sin-redonditos')!;
+    expect(crossBase.label).toBe('Torpedo base metálica');
+    expect(crossBase.description).toContain('sin redonditos');
+    expect(crossBase.pro).toBe(false);
+    expect(crossBase.fixed).toEqual(original.fixed);
+    expect(crossBase.shape).toEqual(original.shape);
+    expect(isTorpedoProduct(crossBase)).toBe(true);
+    expect(isTorpedoMetalBaseProduct(crossBase)).toBe(false);
+    expect(isTorpedoCrossBaseProduct(crossBase)).toBe(true);
+    expect(isTorpedoCrossBaseProduct(withBalls)).toBe(false);
+    expect(usesLeatherBody(crossBase)).toBe(true);
+  });
 });
 
 describe('visibilidad de colores por producto', () => {
@@ -93,6 +111,7 @@ describe('visibilidad de colores por producto', () => {
       'imperial-base-metalica',
       'torpedo',
       'torpedo-base-metalica',
+      'torpedo-base-metalica-sin-redonditos',
     ]) {
       const product = resolveProduct(id);
       expect(showsQuickColorPalette(product), id).toBe(false);
@@ -177,6 +196,9 @@ describe('R8 — fallback a camionero', () => {
     expect(normalizeState({ mateModel: 'torpedo-base-metalica' }).bodyPreset).toBe(
       'cuero_negro',
     );
+    expect(
+      normalizeState({ mateModel: 'torpedo-base-metalica-sin-redonditos' }).bodyPreset,
+    ).toBe('cuero_negro');
     expect(normalizeState({ mateModel: 'camionero' }).bodyPreset).toBe('algarrobo');
     expect(
       normalizeState({ mateModel: 'imperial', bodyPreset: 'calabaza' }).bodyPreset,

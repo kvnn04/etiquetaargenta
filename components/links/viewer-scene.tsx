@@ -706,7 +706,8 @@ export default function ViewerScene({
    * mismo mínimo de zoom que el editor. */
   const leatherMate =
     !!torpedo || (mateProduct ? isImperialProduct(mateProduct) : false);
-  /* La variante con redonditos eleva el grupo para apoyar las bolitas en Y=0. */
+  /* La base metálica eleva el grupo para que su apoyo (bolitas o tapa en
+   * cruz) quede en Y=0. */
   const productLift = mateProduct
     ? productBaseLiftMm(mateProduct, view.mate.intDiameter, view.mate.extDiameter)
     : 0;

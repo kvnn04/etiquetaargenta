@@ -973,8 +973,9 @@ function CameraDirector({
   const matebox = isMateBoxProduct(catalogProduct) ? catalogProduct : null;
   const product = useMemo(() => resolveMateModel(mateModel), [mateModel]);
   const aspect = size.height > 0 ? size.width / size.height : 1;
-  /* La variante de base metálica sube el grupo entero para que las bolitas
-   * apoyen en Y=0: el punto de mira la acompaña para conservar el encuadre. */
+  /* Las variantes de base metálica suben el grupo entero para que su apoyo
+   * (bolitas o tapa en cruz) quede en Y=0: el punto de mira las acompaña para
+   * conservar el encuadre. */
   const productLift = productBaseLiftMm(product, intDiameter, extDiameter);
   const productTargetY = box
     ? boxFramingMm(box.box).centerYMm
@@ -1286,8 +1287,9 @@ export default function StudioScene({
   const leatherMate =
     (mateProduct ? isImperialProduct(mateProduct) : false) ||
     (mateProduct ? isTorpedoProduct(mateProduct) : false);
-  /* Las bolitas de la variante son el apoyo: se eleva TODO el grupo (producto,
-   * grabado y guías) lo mismo que el punto de mira y el encuadre. */
+  /* El apoyo de la variante (bolitas o tapa metálica) manda: se eleva TODO el
+   * grupo (producto, grabado y guías) lo mismo que el punto de mira y el
+   * encuadre. */
   const productLift = mateProduct
     ? productBaseLiftMm(mateProduct, intDiameter, extDiameter)
     : 0;

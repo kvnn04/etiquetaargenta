@@ -237,7 +237,7 @@ export function buildTorpedoBaseGeometry(dims: TorpedoDimensions): BufferGeometr
 }
 
 /* -------------------------------------------------------------------------- */
-/* 4b. Variante «base metálica con redonditos»                                */
+/* 4b. Variantes de base metálica (con redonditos y en cruz sin ellos)        */
 /* -------------------------------------------------------------------------- */
 
 /**
@@ -250,12 +250,24 @@ export type TorpedoBaseMetalMetrics = MetalBaseMetrics;
 
 export function torpedoBaseMetalMetrics(
   dims: TorpedoDimensions,
+  support: 'feet' | 'plate' = 'feet',
 ): TorpedoBaseMetalMetrics {
   return metalBaseMetrics({
     scaleR: dims.scale,
     legRadiusMm: torpedoBodyRadiusAtY(dims, dims.baseTopContactY),
     legHalfThicknessMm: dims.baseThickness / 2,
+    support,
   });
+}
+
+/**
+ * Variante sin redonditos: mismas piezas (fleje + tapa) pero apoya sobre la
+ * cara inferior de la tapa metálica en lugar de las bolitas.
+ */
+export function torpedoCrossBaseMetrics(
+  dims: TorpedoDimensions,
+): TorpedoBaseMetalMetrics {
+  return torpedoBaseMetalMetrics(dims, 'plate');
 }
 
 export function buildTorpedoBaseTrimGeometry(
