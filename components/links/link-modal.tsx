@@ -40,6 +40,7 @@ import {
   LINK_TEXTURE_MAX_BYTES,
 } from '@/lib/links/asset-encode';
 import { buildPublishVariant } from '@/lib/links/payload';
+import { normalizeBandReliefCanvas } from '@/lib/band-relief';
 import {
   LINK_TITLE_MAX,
   defaultLinkTitle,
@@ -390,9 +391,11 @@ export default function LinkModal({
             };
           }
           if (bandCanvas) {
-            /* Banda: fondo negro opaco. El trazo claro se hunde; el negro y la
-             * transparencia quedan como metal liso en el compositor. */
-            const encoded = await encodeLinkDesignTexture(bandCanvas, undefined, 'black');
+            /* Banda: se publica ya normalizada (trazo claro sobre negro
+             * opaco). Así el visor reproduce el relieve aunque el PNG original
+             * tuviera alfa con trazo oscuro o un fondo claro. */
+            const normalizedBand = normalizeBandReliefCanvas(bandCanvas)?.canvas ?? bandCanvas;
+            const encoded = await encodeLinkDesignTexture(normalizedBand, undefined, 'black');
             if (!encoded) {
               setError(
                 `El diseño de la banda es demasiado denso (${LINK_DESIGN_TEXTURE_MAX_BYTES / 1024} KB max): simplificá la imagen.`,
@@ -411,9 +414,13 @@ export default function LinkModal({
       let torpedoDesigns:
         | {
             body?: { base64: string; mime: string; config: typeof s.torpedoBody };
+            band?: { config: typeof s.torpedoBand };
           }
         | undefined;
       if (isTorpedoProduct(activeProduct)) {
+        /* La polaridad de la banda viaja SIEMPRE (aunque el cuerpo no tenga
+         * imagen): el visor recompone la textura de la variante con ella. */
+        torpedoDesigns = { band: { config: s.torpedoBand } };
         const bodyCanvas = s.torpedoBodyAsset?.canvas ?? null;
         if (bodyCanvas) {
           const encoded = await encodeLinkDesignTexture(bodyCanvas);
@@ -423,12 +430,10 @@ export default function LinkModal({
             );
             return;
           }
-          torpedoDesigns = {
-            body: {
-              base64: encoded.base64,
-              mime: encoded.mime,
-              config: s.torpedoBody,
-            },
+          torpedoDesigns.body = {
+            base64: encoded.base64,
+            mime: encoded.mime,
+            config: s.torpedoBody,
           };
         }
       }

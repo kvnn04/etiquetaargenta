@@ -60,7 +60,9 @@ import {
   normalizeImperialBodyDesign,
 } from '@/lib/imperial-design';
 import {
+  DEFAULT_TORPEDO_BAND_DESIGN,
   DEFAULT_TORPEDO_BODY_DESIGN,
+  normalizeTorpedoBandDesign,
   normalizeTorpedoBodyDesign,
 } from '@/lib/torpedo-design';
 import { normalizeVariantRows } from '@/lib/links/payload';
@@ -139,6 +141,7 @@ export function defaultSnapshot(): EditorStateSnapshot {
     imperialBody: { ...DEFAULT_IMPERIAL_BODY_DESIGN },
     imperialBand: { ...DEFAULT_IMPERIAL_BAND_DESIGN },
     torpedoBody: { ...DEFAULT_TORPEDO_BODY_DESIGN },
+    torpedoBand: { ...DEFAULT_TORPEDO_BAND_DESIGN },
     // pos 10A: sin linkDraft en el jsonb ⇒ sin filas de variantes (borrador vacío)
     linkDraft: [],
   };
@@ -246,6 +249,7 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
   const imperialBody = normalizeImperialBodyDesign((raw as Record<string, unknown>).imperialBody);
   const imperialBand = normalizeImperialBandDesign((raw as Record<string, unknown>).imperialBand);
   const torpedoBody = normalizeTorpedoBodyDesign((raw as Record<string, unknown>).torpedoBody);
+  const torpedoBand = normalizeTorpedoBandDesign((raw as Record<string, unknown>).torpedoBand);
 
   // Pos 10A: linkDraft (variantes del Enlace) — tolerante: ≤3 filas A–C,
   // ids únicos, labels ≤40 con truncado, escala/rotación canónicas.
@@ -284,6 +288,7 @@ export function normalizeState(raw: unknown): EditorStateSnapshot {
     imperialBody,
     imperialBand,
     torpedoBody,
+    torpedoBand,
     linkDraft, // pos 10A
   };
 }

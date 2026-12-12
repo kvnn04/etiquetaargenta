@@ -53,7 +53,7 @@ import {
   type MateBoxMode,
 } from '@/lib/matebox';
 import type { ImperialBandDesignConfig, ImperialBodyDesignConfig } from '@/lib/imperial-design';
-import type { TorpedoBodyDesignConfig } from '@/lib/torpedo-design';
+import type { TorpedoBandDesignConfig, TorpedoBodyDesignConfig } from '@/lib/torpedo-design';
 
 export type LinkProductFamily = 'mate' | 'thermo' | 'box' | 'board' | 'matebox';
 
@@ -109,6 +109,14 @@ export interface LinkImperialBandDesignBlock {
 export interface LinkTorpedoBodyDesignBlock {
   assetUrl: string;
   config: TorpedoBodyDesignConfig;
+}
+
+/**
+ * Torpedo: ajustes congelados de la BANDA metálica. La textura viaja como
+ * asset de la variante (`design.textureBase64`); acá solo va la polaridad.
+ */
+export interface LinkTorpedoBandDesignBlock {
+  config: TorpedoBandDesignConfig;
 }
 
 /** Id canónico de variante (R4: 'A' | 'B' | 'C'). */
@@ -182,6 +190,8 @@ export interface LinkMateConfigBlock {
   imperialBand?: LinkImperialBandDesignBlock | null;
   /** Torpedo: diseño del cuerpo de cuero (null/ausente en otras familias). */
   torpedoBody?: LinkTorpedoBodyDesignBlock | null;
+  /** Torpedo: polaridad del relieve de la banda (null/ausente si no aplica). */
+  torpedoBand?: LinkTorpedoBandDesignBlock | null;
 }
 
 /** Variante SERIALIZADA (R4): fracción y módulo 360. */

@@ -387,6 +387,7 @@ function ViewerEngraving({ view, layers }: { view: PublicLinkView; layers: Viewe
   /* Torpedo: banda metálica cónica FIJA (cono Ø≈71.8 → brida Ø≈89.9),
    * independiente de los sliders congelados en el payload. */
   const fixed = product.fixed;
+  const torpedoBandInvert = view.mate.torpedoBand?.invert ?? false;
   const torpedoDims = useMemo(
     () => (fixed ? torpedoDimensions(product) : null),
     [fixed, product],
@@ -500,6 +501,7 @@ function ViewerEngraving({ view, layers }: { view: PublicLinkView; layers: Viewe
           layer.variant?.scalePct ?? 100,
           torpedoDims.bandEngravingCircumferenceMm,
           torpedoDims.bandEngravingSlantMm,
+          torpedoBandInvert,
         );
       } else {
         composeEngravingCanvas(
@@ -581,6 +583,7 @@ function ViewerEngraving({ view, layers }: { view: PublicLinkView; layers: Viewe
     burn,
     fixed,
     torpedoDims,
+    torpedoBandInvert,
     ringIntDiameter,
     ringExtDiameter,
   ]);

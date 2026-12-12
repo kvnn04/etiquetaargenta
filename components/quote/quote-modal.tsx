@@ -301,6 +301,7 @@ export default function QuoteModal({
         mirror: s.design.mirror,
         scalePct: s.design.scale,
         designAsset: s.designAsset?.canvas ?? null,
+        torpedoBandInvert: s.torpedoBand.invert,
         thermo: s.thermo,
         box: s.box,
         board: s.board,

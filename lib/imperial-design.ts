@@ -66,6 +66,11 @@ export interface ImperialBandDesignConfig {
   depth: number;
   /** Acabado del relieve: contraste de AO y rugosidad del fondo. */
   finish: ImperialBandFinish;
+  /**
+   * Polaridad del relieve: `false` = bajo relieve (el trazo claro del archivo
+   * se hunde); `true` = alto relieve (el trazo sube sobre el metal).
+   */
+  invert: boolean;
 }
 
 /** Imagen de sesión con aspecto propio (cuerpo: fondo blanco; banda: alfa). */
@@ -103,6 +108,7 @@ export const DEFAULT_IMPERIAL_BAND_DESIGN: ImperialBandDesignConfig = {
   repeat: 1,
   depth: 0.02,
   finish: 'cincelado',
+  invert: false,
 };
 
 /* -------------------------------------------------------------------------- */
@@ -162,6 +168,7 @@ export function normalizeImperialBandDesign(raw: unknown): ImperialBandDesignCon
     repeat: clampStep(o.repeat, 1, 8, DEFAULT_IMPERIAL_BAND_DESIGN.repeat),
     depth: clampStep(o.depth, 0.005, 0.045, DEFAULT_IMPERIAL_BAND_DESIGN.depth, 0.005),
     finish: oneOf(o.finish, BAND_FINISHES, DEFAULT_IMPERIAL_BAND_DESIGN.finish),
+    invert: o.invert === true,
   };
 }
 

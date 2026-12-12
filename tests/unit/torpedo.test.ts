@@ -9,7 +9,9 @@ import {
   isTorpedoProduct,
 } from '@/lib/catalog';
 import {
+  DEFAULT_TORPEDO_BAND_DESIGN,
   DEFAULT_TORPEDO_BODY_DESIGN,
+  normalizeTorpedoBandDesign,
   normalizeTorpedoBodyDesign,
   TORPEDO_BODY_TEXTURE_H,
   TORPEDO_BODY_TEXTURE_W,
@@ -452,6 +454,14 @@ describe('Torpedo — diseño del cuerpo de cuero', () => {
       finish: 'claro',
     });
     expect(normalizeTorpedoBodyDesign('roto')).toEqual(DEFAULT_TORPEDO_BODY_DESIGN);
+  });
+
+  it('banda: la polaridad por defecto es bajo relieve y solo acepta booleanos', () => {
+    expect(DEFAULT_TORPEDO_BAND_DESIGN).toEqual({ invert: false });
+    expect(normalizeTorpedoBandDesign(undefined)).toEqual({ invert: false });
+    expect(normalizeTorpedoBandDesign('roto')).toEqual({ invert: false });
+    expect(normalizeTorpedoBandDesign({ invert: 'sí' })).toEqual({ invert: false });
+    expect(normalizeTorpedoBandDesign({ invert: true })).toEqual({ invert: true });
   });
 
   it('el mapa del cuerpo tiene el tamaño propio del prototipo', () => {

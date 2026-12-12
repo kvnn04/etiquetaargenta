@@ -258,7 +258,7 @@ describe('R8 — fallback a camionero', () => {
         depth: 0.026,
         finish: 'bajorrelieve',
       },
-      imperialBand: { mirror: false, repeat: 1, depth: 0.02, finish: 'cincelado' },
+      imperialBand: { mirror: false, repeat: 1, depth: 0.02, finish: 'cincelado', invert: false },
       torpedoBody: {
         mode: 'wrap360',
         blendPct: 0,
@@ -270,6 +270,7 @@ describe('R8 — fallback a camionero', () => {
         depth: 0.026,
         finish: 'bajorrelieve',
       },
+      torpedoBand: { invert: false },
       linkDraft: [], // pos 10A (R8: sin borrador ⇒ sin variantes)
       thermo: { offsetYPct: 0, invert: false, finish: 'matte' },
     });

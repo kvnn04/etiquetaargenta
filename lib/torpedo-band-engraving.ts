@@ -6,11 +6,12 @@
  * cono exterior. Las UV del cono son las de un cilindro (u da la vuelta, v
  * recorre el alto), así que el archivo se lee como una tira continua.
  *
- * El acabado NO pinta el diseño: la luminancia INVERTIDA es SOLO altura. Los
- * archivos de grabado suelen venir con fondo negro y trazo blanco; por eso el
- * trazo claro se hunde y el fondo oscuro queda como superficie del metal:
- *   · BLANCO del archivo = zona hundida/cincelada (altura 0);
- *   · NEGRO del archivo = superficie del metal (altura 1).
+ * El acabado NO pinta el diseño: la luminancia INVERTIDA es SOLO altura. El
+ * compositor normaliza la imagen (alfa o fondo claro ⇒ trazo claro sobre negro
+ * opaco) y después aplica la polaridad elegida en el panel:
+ *   · BLANCO del archivo = zona hundida/cincelada (altura 0) en bajo relieve;
+ *   · NEGRO del archivo = superficie del metal (altura 1);
+ *   · con `invert` activo el trazo sube (alto relieve).
  * El color, el brillo y el metalness del metal quedan intactos (salen del PBR
  * de Materiales). El mapa de altura se compone en alta resolución
  * (2048×512), se suaviza con blur y alimenta:
@@ -38,6 +39,7 @@ import {
   bandNormalFromHeight,
   bandReliefFromHeight,
   blurHeightPixels,
+  normalizeBandReliefCanvas,
   rgbaCanvas,
   writeScaledCanvas,
 } from '@/lib/band-relief';
@@ -145,8 +147,9 @@ export function torpedoBandSourceRect(
 /**
  * Tira continua de la banda: fondo NEGRO (tras invertir la luminancia, el
  * negro es la superficie del metal) y la imagen repetida a izquierda/derecha
- * para que la costura trasera nunca muestre un hueco. Negro también por
- * dentro del recorte: los PNG con transparencia dejan ver el metal liso.
+ * para que la costura trasera nunca muestre un hueco. El archivo se normaliza
+ * ANTES de dibujar (trazo claro sobre negro opaco): los PNG con alfa o fondo
+ * claro no quedan planos ni con la polaridad cambiada.
  */
 function renderBandStrip(
   width: number,
@@ -168,6 +171,11 @@ function renderBandStrip(
 
   const rect = torpedoBandSourceRect(asset);
   if (!rect) return strip;
+  /* Normalizar DESPUÉS de recortar el rectángulo real: el alfa del contain-fit
+   * cuadrado no debe mezclarse con el de la imagen. */
+  const normalized = normalizeBandReliefCanvas(asset, rect);
+  if (!normalized) return strip;
+  const band = normalized.canvas;
 
   const scale = normalizeScale(scalePct) / 100;
   /* 0° = tira centrada al frente. La rotación del panel mueve la tira
@@ -187,17 +195,7 @@ function renderBandStrip(
    * separación y cubren todo el ancho visible. */
   const copies = Math.max(1, Math.ceil(1 / scale));
   for (let copy = -copies; copy <= copies; copy++) {
-    ctx.drawImage(
-      asset,
-      rect.x,
-      rect.y,
-      rect.w,
-      rect.h,
-      copy * width - width / 2,
-      -height / 2,
-      width,
-      height,
-    );
+    ctx.drawImage(band, copy * width - width / 2, -height / 2, width, height);
   }
   ctx.restore();
   return strip;
@@ -218,8 +216,9 @@ export interface TorpedoBandReliefTargets {
  */
 export function torpedoBandHeightFromStrip(
   src: Uint8ClampedArray | Uint8Array,
+  invert = false,
 ): Uint8ClampedArray {
-  return bandHeightFromLuminance(src);
+  return bandHeightFromLuminance(src, invert);
 }
 
 /**
@@ -278,6 +277,7 @@ export function composeTorpedoBandReliefMaps(
   scalePct: number,
   bandCircumferenceMm: number,
   bandSlantMm: number,
+  invert = false,
 ): void {
   const outW = Math.max(1, Math.round(targets.height.width));
   const outH = Math.max(1, Math.round(targets.height.height));
@@ -293,7 +293,7 @@ export function composeTorpedoBandReliefMaps(
   if (!stripCtx) return;
 
   const src = stripCtx.getImageData(0, 0, width, height).data;
-  const rawHeight = bandHeightFromLuminance(src);
+  const rawHeight = bandHeightFromLuminance(src, invert);
 
   /* El mapa de altura se suaviza: el bisel no es un borde duro de 1 píxel,
    * tiene una transición que la luz puede leer como pendiente continua. */

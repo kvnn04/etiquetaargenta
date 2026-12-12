@@ -705,6 +705,7 @@ function DesignEngravingLayer() {
   const mirror = useEditorStore((s) => s.design.mirror);
   const scale = useEditorStore((s) => s.design.scale);
   const asset = useEditorStore((s) => s.designAsset);
+  const torpedoBandInvert = useEditorStore((s) => s.torpedoBand.invert);
 
   const product = useMemo(() => resolveMateModel(mateModel), [mateModel]);
   /* Torpedo: banda metálica cónica fija (cono Ø≈71.8 → brida Ø≈89.9). */
@@ -816,6 +817,7 @@ function DesignEngravingLayer() {
         scale,
         torpedoDims.bandEngravingCircumferenceMm,
         torpedoDims.bandEngravingSlantMm,
+        torpedoBandInvert,
       );
     } else {
       composeEngravingCanvas(
@@ -846,6 +848,7 @@ function DesignEngravingLayer() {
     rotation,
     mirror,
     scale,
+    torpedoBandInvert,
     burn,
     engravingInt,
     engravingExt,

@@ -137,8 +137,9 @@ import {
   rasterizeDesignFile,
 } from '@/lib/design-raster';
 import { torpedoOverflowBannerText } from '@/lib/torpedo-design';
-import { evaluateTorpedoBandOverflow } from '@/lib/torpedo-band-engraving';
+import { evaluateTorpedoBandOverflow, torpedoBandSourceRect } from '@/lib/torpedo-band-engraving';
 import { torpedoDimensions } from '@/lib/torpedo-geometry';
+import { bandReliefStats } from '@/lib/band-relief';
 
 const FILE_ACCEPT = 'image/svg+xml,image/png,image/webp,.svg,.png,.webp'; // R8 + WebP de la caja bolsa
 
@@ -174,6 +175,8 @@ export default function DesignCard() {
   const setMateBoxMode = useEditorStore((s) => s.setMateBoxMode);
   const designAsset = useEditorStore((s) => s.designAsset);
   const loadDesignAsset = useEditorStore((s) => s.loadDesignAsset);
+  const torpedoBandInvert = useEditorStore((s) => s.torpedoBand.invert);
+  const setTorpedoBandDesign = useEditorStore((s) => s.setTorpedoBandDesign);
   const inkEnvelope = useEditorStore((s) => s.inkEnvelope);
   const inkScanDegraded = useEditorStore((s) => s.inkScanDegraded);
   const setInkEnvelope = useEditorStore((s) => s.setInkEnvelope);
@@ -190,6 +193,15 @@ export default function DesignCard() {
   const mateboxSpec = mateboxProduct?.matebox ?? null;
   /* Torpedo: banda de grabado FIJA (ignora los sliders globales). */
   const fixedSpec = isMateProduct(product) ? (product.fixed ?? null) : null;
+  /* Diagnóstico de la banda: mismo análisis normalizado que usa el compositor.
+   * Si queda casi plana, la UI avisa que el relieve no se va a notar. */
+  const torpedoBandStats = useMemo(
+    () =>
+      fixedSpec && designAsset
+        ? bandReliefStats(designAsset.canvas, torpedoBandSourceRect(designAsset.canvas))
+        : null,
+    [fixedSpec, designAsset],
+  );
   /* Alto real del cono grabable: 100 % = la tira cubre toda la banda. */
   const torpedoBandHeightMm = useMemo(() => {
     if (!isMateProduct(product) || !product.fixed) return 0;
@@ -646,6 +658,13 @@ export default function DesignCard() {
           </p>
         )}
 
+        {fixedSpec && designAsset && torpedoBandStats?.lowContrast && (
+          <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[11px] leading-relaxed text-warning">
+            La imagen quedó casi plana al normalizarla: el relieve no se va a notar. Probá con un
+            trazo más definido (claro sobre fondo oscuro, o al revés).
+          </p>
+        )}
+
         {/* Vista cenital del anillo (solo mates): en el termo el grabado es
             lateral y se lee en la escena 3D. */}
         {!thermoSpec && !boxSpec && !boardSpec && !mateboxSpec && <EngravingPreview />}
@@ -844,6 +863,23 @@ export default function DesignCard() {
             Espejo del grabado
             <span className="ml-auto text-[11px] text-muted-soft">
               {mirror ? 'invertido sobre eje vertical' : 'normal'}
+            </span>
+          </label>
+        )}
+
+        {/* Torpedo: polaridad del relieve de la banda. El archivo se normaliza
+            solo; el switch cambia bajo relieve (hundido) por alto relieve. */}
+        {fixedSpec && designAsset && (
+          <label className="flex cursor-pointer select-none items-center gap-2 text-[11px] text-muted-strong">
+            <input
+              type="checkbox"
+              checked={torpedoBandInvert}
+              onChange={() => setTorpedoBandDesign({ invert: !torpedoBandInvert })}
+              className="accent-accent"
+            />
+            Invertir relieve (bajo ↔ alto)
+            <span className="ml-auto text-[11px] text-muted-soft">
+              {torpedoBandInvert ? 'alto relieve' : 'bajo relieve'}
             </span>
           </label>
         )}

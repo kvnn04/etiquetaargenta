@@ -30,12 +30,13 @@ import {
   type LinkImperialBandDesignBlock,
   type LinkImperialBodyDesignBlock,
   type LinkMateConfigBlock,
+  type LinkTorpedoBandDesignBlock,
   type LinkTorpedoBodyDesignBlock,
   type LinkVariantDraft,
   type LinkVariantId,
 } from '@/lib/links/payload';
 import { normalizeImperialBandDesign, normalizeImperialBodyDesign } from '@/lib/imperial-design';
-import { normalizeTorpedoBodyDesign } from '@/lib/torpedo-design';
+import { normalizeTorpedoBandDesign, normalizeTorpedoBodyDesign } from '@/lib/torpedo-design';
 import { generateUniqueLinkId } from '@/lib/links/identity';
 import { workshopSlugOrFallback } from '@/lib/links/path';
 import { defaultLinkTitle, normalizeLinkTitle } from '@/lib/links/title';
@@ -150,6 +151,7 @@ interface ProjectStateRow {
   imperialBody?: unknown;
   imperialBand?: unknown;
   torpedoBody?: unknown;
+  torpedoBand?: unknown;
 }
 
 function buildMateConfigFromState(
@@ -160,6 +162,7 @@ function buildMateConfigFromState(
   },
   torpedoDesigns?: {
     body: LinkTorpedoBodyDesignBlock | null;
+    band: LinkTorpedoBandDesignBlock | null;
   },
 ): LinkMateConfigBlock {
   const s = (state ?? {}) as ProjectStateRow;
@@ -216,6 +219,7 @@ function buildMateConfigFromState(
     imperialBody: isImperialProduct(product) ? (imperialDesigns?.body ?? null) : null,
     imperialBand: isImperialProduct(product) ? (imperialDesigns?.band ?? null) : null,
     torpedoBody: isTorpedoProduct(product) ? (torpedoDesigns?.body ?? null) : null,
+    torpedoBand: isTorpedoProduct(product) ? (torpedoDesigns?.band ?? null) : null,
   };
 }
 
@@ -530,6 +534,16 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  /* La banda Torpedo no sube otra imagen: la textura viaja como asset de la
+   * variante y acá solo se congela la polaridad del relieve. El config del
+   * cliente (estado vivo) manda sobre la DB para no depender del autosave. */
+  let torpedoBandBlock: LinkTorpedoBandDesignBlock | null = null;
+  if (isTorpedoProduct(resolveProduct(stateModel))) {
+    torpedoBandBlock = {
+      config: normalizeTorpedoBandDesign(body.torpedoDesigns?.band?.config ?? stateRow.torpedoBand),
+    };
+  }
+
   /* Logo congelado por versión: copia PÚBLICA del thumb privado (R1) — un
    * fallo acá DEGRADA a iniciales (fallback de la spec usuario), no bloquea. */
   let logoUrl: string | null = null;
@@ -561,6 +575,7 @@ export async function POST(request: NextRequest) {
     },
     {
       body: torpedoBodyBlock,
+      band: torpedoBandBlock,
     },
   ); // desde la DB, jamás del cliente
   const product = resolveProduct(mateConfig.model);
@@ -833,8 +848,9 @@ interface PublishBody {
     body?: PublishImperialDesignBody;
     band?: PublishImperialDesignBody;
   };
-  /** Torpedo: imagen de sesión del cuerpo de cuero. */
+  /** Torpedo: imagen de sesión del cuerpo de cuero + polaridad de la banda. */
   torpedoDesigns?: {
     body?: PublishImperialDesignBody;
+    band?: { config?: unknown };
   };
 }

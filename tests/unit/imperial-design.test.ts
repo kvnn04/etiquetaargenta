@@ -74,13 +74,14 @@ describe('defaults y normalización', () => {
         depth: 0.049,
         finish: 'relieve',
       }),
-    ).toEqual({ mirror: true, repeat: 8, depth: 0.045, finish: 'relieve' });
+    ).toEqual({ mirror: true, repeat: 8, depth: 0.045, finish: 'relieve', invert: false });
 
     expect(normalizeImperialBandDesign({ repeat: 0, depth: 0.012, finish: 'x' })).toEqual({
       mirror: false,
       repeat: 1,
       depth: 0.01,
       finish: 'cincelado',
+      invert: false,
     });
   });
 

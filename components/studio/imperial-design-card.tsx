@@ -18,7 +18,7 @@
  * ajustes persisten.
  * ============================================================================ */
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FileImage, FlipHorizontal2, ImagePlus, RotateCcw, X } from 'lucide-react';
 import { useEditorStore } from '@/lib/store/editor';
 import {
@@ -31,6 +31,7 @@ import {
   type ImperialBodyMode,
 } from '@/lib/imperial-design';
 import { bodyEngravingDepthLabel } from '@/lib/leather-engraving';
+import { bandReliefStats } from '@/lib/band-relief';
 
 const FILE_ACCEPT = 'image/svg+xml,image/png,.svg,.png';
 
@@ -169,6 +170,12 @@ export default function ImperialDesignCard() {
   const setBand = useEditorStore((s) => s.setImperialBandDesign);
   const loadBodyAsset = useEditorStore((s) => s.loadImperialBodyAsset);
   const loadBandAsset = useEditorStore((s) => s.loadImperialBandAsset);
+
+  /* Diagnóstico de la banda: mismo análisis normalizado del compositor. */
+  const bandStats = useMemo(
+    () => (bandAsset ? bandReliefStats(bandAsset.canvas) : null),
+    [bandAsset],
+  );
 
   const [bodyBusy, setBodyBusy] = useState(false);
   const [bandBusy, setBandBusy] = useState(false);
@@ -443,6 +450,13 @@ export default function ImperialDesignCard() {
           </p>
         )}
 
+        {bandAsset && bandStats?.lowContrast && (
+          <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[11px] leading-relaxed text-warning">
+            La imagen quedó casi plana al normalizarla: el relieve no se va a notar. Probá con un
+            trazo más definido (claro sobre fondo oscuro, o al revés).
+          </p>
+        )}
+
         {!bandAsset && !bandError && (
           <p className="text-[11px] leading-relaxed text-muted-soft">
             Sin diseño: la banda sale lisa con el metal de Materiales. SVG o PNG con trazado; el
@@ -469,6 +483,20 @@ export default function ImperialDesignCard() {
                 {band.mirror ? 'Espejo: Activado' : 'Espejo: Desactivado'}
               </button>
             </div>
+
+            {/* Polaridad del relieve: bajo (hundido) ↔ alto (saliente). */}
+            <label className="flex cursor-pointer select-none items-center gap-2 text-[11px] text-muted-strong">
+              <input
+                type="checkbox"
+                checked={band.invert}
+                onChange={() => setBand({ invert: !band.invert })}
+                className="accent-accent"
+              />
+              Invertir relieve (bajo ↔ alto)
+              <span className="ml-auto text-[11px] text-muted-soft">
+                {band.invert ? 'alto relieve' : 'bajo relieve'}
+              </span>
+            </label>
 
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="imperial-band-finish" className="text-[11px] text-muted-strong">

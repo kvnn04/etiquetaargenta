@@ -70,7 +70,9 @@ import {
   type ImperialBodyDesignConfig,
 } from '@/lib/imperial-design';
 import {
+  normalizeTorpedoBandDesign,
   normalizeTorpedoBodyDesign,
+  type TorpedoBandDesignConfig,
   type TorpedoBodyDesignConfig,
 } from '@/lib/torpedo-design';
 import type { BodyPresetId, MetalPresetId } from '@/lib/color';
@@ -131,6 +133,8 @@ export interface PublicLinkView {
     imperialBand: { assetUrl: string; config: ImperialBandDesignConfig } | null;
     /** Torpedo: imagen + ajustes del cuerpo (null en el resto o sin diseño). */
     torpedoBody: { assetUrl: string; config: TorpedoBodyDesignConfig } | null;
+    /** Torpedo: polaridad del relieve de la banda (null en el resto). */
+    torpedoBand: TorpedoBandDesignConfig | null;
   };
   variants: PublicVariantView[];
 }
@@ -237,6 +241,12 @@ function normalizeTorpedoBodyBlock(raw: unknown): PublicLinkView['mate']['torped
   const assetUrl = httpAssetUrl(block.assetUrl);
   if (!assetUrl) return null;
   return { assetUrl, config: normalizeTorpedoBodyDesign(block.config) };
+}
+
+function normalizeTorpedoBandBlock(raw: unknown): PublicLinkView['mate']['torpedoBand'] {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const block = raw as { config?: unknown };
+  return normalizeTorpedoBandDesign(block.config);
 }
 
 function buildVariant(
@@ -358,6 +368,7 @@ function fromModernPayload(payload: LinkPayload): PublicLinkView {
       imperialBody: isImperial ? normalizeImperialBodyBlock(mc.imperialBody) : null,
       imperialBand: isImperial ? normalizeImperialBandBlock(mc.imperialBand) : null,
       torpedoBody: isTorpedo ? normalizeTorpedoBodyBlock(mc.torpedoBody) : null,
+      torpedoBand: isTorpedo ? normalizeTorpedoBandBlock(mc.torpedoBand) : null,
     },
     variants,
   };
@@ -413,6 +424,7 @@ function fromLegacyPayload(raw: unknown): PublicLinkView {
       imperialBody: null,
       imperialBand: null,
       torpedoBody: null,
+      torpedoBand: null,
     },
     variants: [
       {

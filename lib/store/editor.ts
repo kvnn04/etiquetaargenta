@@ -109,8 +109,11 @@ import {
   type ImperialDesignAsset,
 } from '@/lib/imperial-design';
 import {
+  DEFAULT_TORPEDO_BAND_DESIGN,
   DEFAULT_TORPEDO_BODY_DESIGN,
+  normalizeTorpedoBandDesign,
   normalizeTorpedoBodyDesign,
+  type TorpedoBandDesignConfig,
   type TorpedoBodyDesignConfig,
 } from '@/lib/torpedo-design';
 import { normalizeScale } from '@/lib/overflow';
@@ -174,6 +177,11 @@ export interface EditorStateSnapshot {
    * lleva virola: todo el cuero usa este diseño.
    */
   torpedoBody: TorpedoBodyDesignConfig;
+  /**
+   * Torpedo: ajustes persistibles de la banda metálica. La tira usa la
+   * rotación/escala/espejo de `design`; acá solo vive la polaridad del relieve.
+   */
+  torpedoBand: TorpedoBandDesignConfig;
   /**
    * pos 10A: borrador de Variantes del Enlace (A–C con included) — persiste
    * en projects.state (spec shareable-link §5: la configuración del link es
@@ -282,6 +290,8 @@ export interface EditorStore extends EditorStateSnapshot {
   loadImperialBandAsset: (asset: ImperialDesignAsset | null) => void;
   /** Torpedo: ajustes del diseño del cuerpo (persisten; imagen de sesión). */
   setTorpedoBodyDesign: (patch: Partial<TorpedoBodyDesignConfig>) => void;
+  /** Torpedo: ajustes de la banda metálica (polaridad del relieve; persisten). */
+  setTorpedoBandDesign: (patch: Partial<TorpedoBandDesignConfig>) => void;
   /** Torpedo: carga/limpia la imagen de sesión del cuerpo (sin dirty). */
   loadTorpedoBodyAsset: (asset: ImperialDesignAsset | null) => void;
   /** pos 7: publica la envolvente de tinta medida (derivado de sesión; sin dirty). */
@@ -319,6 +329,7 @@ export const useEditorStore = create<EditorStore>((set) => ({
   imperialBody: { ...DEFAULT_IMPERIAL_BODY_DESIGN },
   imperialBand: { ...DEFAULT_IMPERIAL_BAND_DESIGN },
   torpedoBody: { ...DEFAULT_TORPEDO_BODY_DESIGN },
+  torpedoBand: { ...DEFAULT_TORPEDO_BAND_DESIGN },
   linkDraft: [],
   projectId: null,
   dirty: false,
@@ -349,6 +360,7 @@ export const useEditorStore = create<EditorStore>((set) => ({
       imperialBody: normalizeImperialBodyDesign((s as { imperialBody?: unknown }).imperialBody),
       imperialBand: normalizeImperialBandDesign((s as { imperialBand?: unknown }).imperialBand),
       torpedoBody: normalizeTorpedoBodyDesign((s as { torpedoBody?: unknown }).torpedoBody),
+      torpedoBand: normalizeTorpedoBandDesign((s as { torpedoBand?: unknown }).torpedoBand),
       // pos 10A: el draft de variantes llegó normalizado desde el jsonb.
       linkDraft: s.linkDraft ?? [],
       projectId,
@@ -639,6 +651,12 @@ export const useEditorStore = create<EditorStore>((set) => ({
       torpedoBody: normalizeTorpedoBodyDesign({ ...prev.torpedoBody, ...patch }),
       dirty: true,
     })),
+  setTorpedoBandDesign: (patch) =>
+    set((prev) => ({
+      ...prev,
+      torpedoBand: normalizeTorpedoBandDesign({ ...prev.torpedoBand, ...patch }),
+      dirty: true,
+    })),
   loadTorpedoBodyAsset: (asset) => set((prev) => ({ ...prev, torpedoBodyAsset: asset })),
 
   // pos 7: la envolvente es derivada de sesión — jamás persistida (R8 §5),
@@ -677,6 +695,7 @@ export function snapshotOf(store: EditorStore): EditorStateSnapshot {
     imperialBody: { ...store.imperialBody },
     imperialBand: { ...store.imperialBand },
     torpedoBody: { ...store.torpedoBody },
+    torpedoBand: { ...store.torpedoBand },
     linkDraft: store.linkDraft.map((r) => ({ ...r })),
   };
 }

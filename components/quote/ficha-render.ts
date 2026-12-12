@@ -251,6 +251,8 @@ export interface MateViewInput {
   scalePct: number;
   /** ráster de trabajo del diseño (asset de sesión 1024²) o null ⇒ corona lisa */
   designAsset: HTMLCanvasElement | null;
+  /** Torpedo: polaridad del relieve de la banda (alto/bajo relieve). */
+  torpedoBandInvert?: boolean;
   /** Termo: estado propio del producto (los mates lo ignoran). */
   thermo?: { offsetYPct: number; invert: boolean; finish: string } | null;
   /** Caja: color de cartón y tinte del estampado (las otras familias lo ignoran). */
@@ -686,6 +688,7 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
         input.scalePct,
         torpedoDims.bandEngravingCircumferenceMm,
         torpedoDims.bandEngravingSlantMm,
+        input.torpedoBandInvert ?? false,
       );
 
       const normalTex = new THREE.CanvasTexture(normalCanvas);

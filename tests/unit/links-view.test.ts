@@ -269,7 +269,7 @@ describe('Imperial en el link — cuerpo y banda congelados (retrocompatible)', 
     });
     expect(view.mate.imperialBand).toEqual({
       assetUrl: 'https://cdn.example.com/band.png',
-      config: { mirror: true, repeat: 8, depth: 0.045, finish: 'relieve' },
+      config: { mirror: true, repeat: 8, depth: 0.045, finish: 'relieve', invert: false },
     });
   });
 
@@ -324,6 +324,7 @@ describe('Torpedo en el link — cuerpo congelado (retrocompatible)', () => {
   function torpedoPayload(overrides?: {
     body?: unknown;
     model?: string;
+    band?: unknown;
   }): LinkPayload {
     const base = payloadFixture();
     return {
@@ -340,6 +341,10 @@ describe('Torpedo en el link — cuerpo congelado (retrocompatible)', () => {
                 config: { ...DEFAULT_TORPEDO_BODY_DESIGN },
               }
             : (overrides.body as LinkPayload['mateConfig']['torpedoBody']),
+        torpedoBand:
+          overrides?.band === undefined
+            ? { config: { invert: false } }
+            : (overrides.band as LinkPayload['mateConfig']['torpedoBand']),
       },
     };
   }
@@ -409,9 +414,11 @@ describe('Torpedo en el link — cuerpo congelado (retrocompatible)', () => {
   it('payload previo o modelo ajeno ⇒ null (compat 1:1)', () => {
     const anterior = buildPublicView(payloadFixture());
     expect(anterior.mate.torpedoBody).toBeNull();
+    expect(anterior.mate.torpedoBand).toBeNull();
 
     const imperial = buildPublicView(torpedoPayload({ model: 'imperial' }));
     expect(imperial.mate.torpedoBody).toBeNull();
+    expect(imperial.mate.torpedoBand).toBeNull();
 
     const legacy = buildPublicView({
       schemaVersion: 1,
@@ -419,24 +426,25 @@ describe('Torpedo en el link — cuerpo congelado (retrocompatible)', () => {
       textureDataUrl: 'data:image/png;base64,QUJD',
     });
     expect(legacy.mate.torpedoBody).toBeNull();
+    expect(legacy.mate.torpedoBand).toBeNull();
   });
 
-  it('un bloque viejo de banda en el payload se ignora sin romper la vista', () => {
-    const base = torpedoPayload();
-    const withBand = {
-      ...base,
-      mateConfig: {
-        ...base.mateConfig,
-        torpedoBand: {
+  it('la polaridad de la banda viaja; el assetUrl viejo se ignora', () => {
+    const view = buildPublicView(
+      torpedoPayload({
+        band: {
           assetUrl: 'https://cdn.example.com/torpedo-band.png',
-          config: { mirror: true, repeat: 4, depth: 0.03, finish: 'relieve' },
+          config: { invert: true },
         },
-      },
-    } as unknown as LinkPayload;
-    const view = buildPublicView(withBand);
-    expect(view.mate.torpedoBody).not.toBeNull();
-    const raw = view.mate as unknown as Record<string, unknown>;
-    expect(raw.torpedoBand).toBeUndefined();
+      }),
+    );
+    expect(view.mate.torpedoBand).toEqual({ invert: true });
+
+    const sinBand = buildPublicView(torpedoPayload({ band: null }));
+    expect(sinBand.mate.torpedoBand).toBeNull();
+
+    const basura = buildPublicView(torpedoPayload({ band: { config: 'roto' } }));
+    expect(basura.mate.torpedoBand).toEqual({ invert: false });
   });
 });
 

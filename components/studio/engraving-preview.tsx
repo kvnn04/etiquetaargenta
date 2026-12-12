@@ -151,6 +151,7 @@ export default function EngravingPreview() {
   const mirror = useEditorStore((s) => s.design.mirror);
   const scale = useEditorStore((s) => s.design.scale);
   const asset = useEditorStore((s) => s.designAsset);
+  const torpedoBandInvert = useEditorStore((s) => s.torpedoBand.invert);
 
   /* Torpedo: banda cónica FIJA (cono Ø≈71.8 → brida Ø≈89.9); su tira se
    * muestra desarrollada, no como un anillo de virola. */
@@ -232,6 +233,7 @@ export default function EngravingPreview() {
           scale,
           dims.bandEngravingCircumferenceMm,
           dims.bandEngravingSlantMm,
+          torpedoBandInvert,
         );
 
         const offscreen = offscreenRef.current ?? document.createElement('canvas');
@@ -368,7 +370,7 @@ export default function EngravingPreview() {
     ctx.beginPath();
     ctx.arc(C, C, rIn + 0.65, 0, Math.PI * 2);
     ctx.stroke();
-  }, [asset, burn, fixed, product, ringExt, ringInt, ringColor, mirror, rotation, scale]);
+  }, [asset, burn, fixed, product, ringExt, ringInt, ringColor, mirror, rotation, scale, torpedoBandInvert]);
 
   return (
     <div className="flex items-center gap-3 rounded-lg border border-line bg-surface-soft p-2.5">

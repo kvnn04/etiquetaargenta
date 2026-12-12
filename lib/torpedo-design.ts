@@ -34,6 +34,31 @@ export type TorpedoBodyFinish = 'bajorrelieve' | 'claro';
 export type TorpedoBodyDesignConfig = ImperialBodyDesignConfig;
 export type TorpedoDesignAsset = ImperialDesignAsset;
 
+/**
+ * Banda metálica del Torpedo: la tira usa la rotación/escala/espejo del
+ * diseño principal (pos 6–7). Acá solo vive lo propio del relieve.
+ */
+export interface TorpedoBandDesignConfig {
+  /**
+   * Polaridad del relieve: `false` = bajo relieve (el trazo claro del archivo
+   * se hunde); `true` = alto relieve (el trazo sube sobre el metal).
+   */
+  invert: boolean;
+}
+
+export const DEFAULT_TORPEDO_BAND_DESIGN: TorpedoBandDesignConfig = {
+  invert: false,
+};
+
+/** Normalización tolerante del jsonb/UI de la banda Torpedo. */
+export function normalizeTorpedoBandDesign(raw: unknown): TorpedoBandDesignConfig {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...DEFAULT_TORPEDO_BAND_DESIGN };
+  }
+  const o = raw as { invert?: unknown };
+  return { invert: o.invert === true };
+}
+
 export interface TorpedoBodyDesignRenderInput {
   canvas: HTMLCanvasElement;
   config: TorpedoBodyDesignConfig;

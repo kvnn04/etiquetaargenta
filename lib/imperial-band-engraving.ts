@@ -6,10 +6,12 @@
  * franja el mapa queda NEUTRO para que las caras internas y los cantos no
  * reciban relieve.
  *
- * El acabado NO pinta el diseño: la luminancia INVERTIDA es SOLO altura. Los
- * archivos de grabado vienen con fondo negro y trazo blanco, así que:
- *   · BLANCO del archivo = zona hundida/cincelada (altura 0);
- *   · NEGRO del archivo = superficie del metal (altura 1).
+ * El acabado NO pinta el diseño: la luminancia INVERTIDA es SOLO altura. El
+ * compositor normaliza la imagen (alfa o fondo claro ⇒ trazo claro sobre negro
+ * opaco) y después aplica la polaridad elegida en el panel:
+ *   · BLANCO del archivo = zona hundida/cincelada (altura 0) en bajo relieve;
+ *   · NEGRO del archivo = superficie del metal (altura 1);
+ *   · con `invert` activo el trazo sube (alto relieve).
  * El color, el brillo y el metalness quedan intactos (salen del PBR de
  * Materiales). El mapa de altura se compone en alta resolución (2048×512),
  * se suaviza y alimenta:
@@ -29,6 +31,7 @@ import {
   bandNormalFromHeight,
   bandReliefFromHeight,
   blurHeightPixels,
+  normalizeBandReliefCanvas,
   rgbaCanvas,
   writeScaledCanvas,
 } from '@/lib/band-relief';
@@ -180,17 +183,21 @@ export function composeImperialBandReliefMaps(
   const workW = Math.max(mapW, IMPERIAL_BAND_RELIEF_W);
   const workH = Math.max(stripH, IMPERIAL_BAND_RELIEF_H);
 
+  /* Normalización automática: el archivo puede venir con alfa (PNG escaneado)
+   * o con fondo claro. El contrato del compositor es SIEMPRE trazo claro sobre
+   * negro opaco; si no, el relieve queda plano o con la polaridad cambiada. */
+  const normalized = asset ? normalizeBandReliefCanvas(asset) : null;
   const strip = renderImperialBandStrip(
     workW,
     workH,
-    asset,
+    normalized?.canvas ?? null,
     config.repeat,
     config.mirror,
   );
   const stripCtx = strip.getContext('2d', { willReadFrequently: true });
   if (!stripCtx) return;
   const src = stripCtx.getImageData(0, 0, workW, workH).data;
-  const rawHeight = bandHeightFromLuminance(src);
+  const rawHeight = bandHeightFromLuminance(src, config.invert);
 
   const blurPx = Math.max(
     0.5,
