@@ -465,6 +465,21 @@ export function buildImperialBaseTrimGeometry(
   return buildMetalBaseTrimGeometry(imperialBaseMetalMetrics(dims), dims.scaleR);
 }
 
+/**
+ * Fleje de la variante sin redonditos: a las cuatro U se suma un aro central
+ * que envuelve el nudo de cuero y empalma las patas en una sola pieza
+ * continua, sin dejar cuero a la vista en la intersección de la cruz.
+ */
+export function buildImperialCrossBaseTrimGeometry(
+  dims: ImperialDimensions,
+): BufferGeometry {
+  return buildMetalBaseTrimGeometry(
+    imperialCrossBaseMetrics(dims),
+    dims.scaleR,
+    dims.hubRadius,
+  );
+}
+
 export function buildImperialBasePlateGeometry(
   dims: ImperialDimensions,
 ): BufferGeometry {

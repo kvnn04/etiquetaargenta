@@ -3,6 +3,7 @@
  * ----------------------------------------------------------------------------
  * Piezas del prototipo común al Imperial y al Torpedo:
  *   · fleje cincelado en U, una banda por pata de la cruz;
+ *   · opcional: aro central que envuelve el nudo y une las cuatro U;
  *   · tapa inferior en cruz, abierta entre patas;
  *   · opcional: cuatro regatones (collarín, dos aros y bolita de apoyo).
  *
@@ -28,6 +29,7 @@ import {
   BufferGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
+  Path,
   Shape,
   SphereGeometry,
   TorusGeometry,
@@ -264,6 +266,44 @@ function metalURibbonShape(
   return new Shape(points);
 }
 
+/** Luz mínima entre el metal y el cuero, en mm de mundo. */
+function metalTrimClearance(scaleR: number): number {
+  return Math.max(0.18, BASE_METAL_U.trimClearance * scaleR);
+}
+
+/**
+ * Perfil anular cerrado para el nudo central. Se construye con segmentos
+ * explícitos (no con `absarc`) porque la extrusión usa `curveSegments: 1`.
+ */
+function metalAnnulusShape(
+  innerRadius: number,
+  outerRadius: number,
+  segments = 72,
+): Shape {
+  const shape = new Shape();
+  for (let i = 0; i < segments; i++) {
+    const angle = (i / segments) * Math.PI * 2;
+    const x = Math.cos(angle) * outerRadius;
+    const y = Math.sin(angle) * outerRadius;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+
+  /* Hueco en sentido horario, opuesto al contorno exterior. */
+  const hole = new Path();
+  for (let i = 0; i < segments; i++) {
+    const angle = -(i / segments) * Math.PI * 2;
+    const x = Math.cos(angle) * innerRadius;
+    const y = Math.sin(angle) * innerRadius;
+    if (i === 0) hole.moveTo(x, y);
+    else hole.lineTo(x, y);
+  }
+  hole.closePath();
+  shape.holes.push(hole);
+  return shape;
+}
+
 function extrudeMetalRibbon(
   shape: Shape,
   height: number,
@@ -299,19 +339,62 @@ function rotateMetalArm(
 }
 
 /**
+ * Aro central que envuelve el nudo de cuero donde se unen las cuatro patas.
+ * Repite el fleje de las patas (misma altura, espesor radial y cordón
+ * cincelado) y se fusiona con las cuatro U para que la base se lea como una
+ * sola pieza continua, sin cuero visible en la intersección.
+ */
+export function buildMetalBaseHubBandGeometry(
+  metrics: MetalBaseMetrics,
+  scaleR: number,
+  hubRadiusMm: number,
+): BufferGeometry {
+  const innerRadius =
+    Math.max(0.1, hubRadiusMm) + metalTrimClearance(scaleR);
+  const outerRadius = innerRadius + metrics.trimThicknessMm;
+
+  const main = extrudeMetalRibbon(
+    metalAnnulusShape(innerRadius, outerRadius),
+    metrics.trimHeightMm,
+    metrics.trimCenterY,
+  );
+
+  /* Mismo cordón que el fleje: sobresale apenas del canto exterior. */
+  const beadInset = metrics.trimThicknessMm * BASE_METAL_U.trimBeadInset;
+  const beadInner = innerRadius + beadInset;
+  const bead = extrudeMetalRibbon(
+    metalAnnulusShape(beadInner, beadInner + metrics.trimBeadThicknessMm),
+    metrics.trimBeadHeightMm,
+    metrics.trimCenterY,
+  );
+
+  const merged = mergeGeometries([main, bead], false);
+  main.dispose();
+  bead.dispose();
+  if (!merged) {
+    throw new Error('No se pudo fusionar el aro central de la base metálica');
+  }
+  return merged;
+}
+
+/**
  * Fleje cincelado: cuatro bandas en U de 0.105 u de alto, una por pata, con un
  * cordón central en relieve. Cada U abraza los laterales y la punta de su pata
  * y queda abierta hacia el centro: los huecos entre los brazos de la cruz se
  * mantienen libres, sin ninguna tapa triangular entre patas. El facetado del
  * bevel (normales planas) da el aspecto de metal trabajado sin otro material.
+ *
+ * Si se pasa `hubRadiusMm`, se suma un aro cerrado alrededor del nudo central
+ * y se fusiona con las cuatro U; es el modo que usa la variante sin redonditos.
  */
 export function buildMetalBaseTrimGeometry(
   metrics: MetalBaseMetrics,
   scaleR: number,
+  hubRadiusMm?: number,
 ): BufferGeometry {
   /* Luz mínima para que el metal no comparta plano con el cuero; el bisel de
    * la extrusión termina de cerrar cualquier ranura. */
-  const clearance = Math.max(0.18, BASE_METAL_U.trimClearance * scaleR);
+  const clearance = metalTrimClearance(scaleR);
 
   const mainShape = metalURibbonShape(
     metrics.legRadiusMm + clearance,
@@ -349,6 +432,10 @@ export function buildMetalBaseTrimGeometry(
     parts.push(rotateMetalArm(arm, Math.PI / 4 + i * (Math.PI / 2)));
   }
   arm.dispose();
+
+  if (hubRadiusMm !== undefined && hubRadiusMm > 0) {
+    parts.push(buildMetalBaseHubBandGeometry(metrics, scaleR, hubRadiusMm));
+  }
 
   const merged = mergeGeometries(parts, false);
   for (const part of parts) part.dispose();
