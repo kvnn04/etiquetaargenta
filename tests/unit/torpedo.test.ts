@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import {
   TORPEDO_FIXED,
   TORPEDO_MM_PER_UNIT,
   getProduct,
+  isTorpedoMetalBaseProduct,
   isTorpedoProduct,
 } from '@/lib/catalog';
 import {
@@ -37,7 +39,11 @@ import {
 } from '@/lib/torpedo-geometry';
 import {
   buildTorpedoBandEngravingGeometry,
+  buildTorpedoBasePlateGeometry,
+  buildTorpedoBaseRegatonsGeometry,
+  buildTorpedoBaseTrimGeometry,
   buildTorpedoGeometries,
+  torpedoBaseMetalMetrics,
   torpedoDimensions as torpedoBuilderDimensions,
 } from '@/three/torpedo-builder';
 import { productFramingMm } from '@/three/framing';
@@ -51,6 +57,7 @@ import { productFramingMm } from '@/three/framing';
  * ===================================================================== */
 
 const torpedo = getProduct('torpedo')!;
+const torpedoBase = getProduct('torpedo-base-metalica')!;
 
 function expectFiniteGeometry(geometry: {
   getAttribute(name: string): { count: number } | undefined;
@@ -182,6 +189,143 @@ describe('Torpedo — mallas del prototipo', () => {
     /* El bisel de la extrusión sobresale <1 mm sobre el contacto teórico. */
     expect(set.base.boundingBox!.max.y).toBeGreaterThanOrEqual(dims.baseTopContactY);
     expect(set.base.boundingBox!.max.y).toBeLessThan(dims.baseTopContactY + 1);
+  });
+});
+
+describe('Torpedo base metálica — cotas del prototipo', () => {
+  const dims = torpedoDimensions(torpedoBase);
+  const metrics = torpedoBaseMetalMetrics(dims);
+  const s = dims.scale;
+
+  it('respeta las alturas relativas a yBottom pedidas', () => {
+    expect(metrics.yBottomMm).toBe(0);
+    expect(metrics.footGroupY).toBeCloseTo(-0.004 * s, 6);
+    expect(metrics.trimHeightMm).toBeCloseTo(0.105 * s, 6);
+    expect(metrics.trimBottomY).toBeCloseTo(-0.004 * s, 6);
+    expect(metrics.trimCenterY).toBeCloseTo((0.105 / 2 - 0.004) * s, 6);
+    expect(metrics.trimTopY).toBeCloseTo((0.105 - 0.004) * s, 6);
+    expect(metrics.collarHeightMm).toBeCloseTo(0.068 * s, 6);
+    expect(metrics.collarRadiusMm).toBeCloseTo(0.072 * s, 6);
+    expect(metrics.collarBottomY).toBeCloseTo((-0.004 - 0.068) * s, 6);
+    expect(metrics.ringYs[0]).toBeCloseTo((-0.004 - 0.016) * s, 6);
+    expect(metrics.ringYs[1]).toBeCloseTo((-0.004 - 0.048) * s, 6);
+    expect(metrics.ballRadiusMm).toBeCloseTo(0.092 * s, 6);
+    expect(metrics.ballBottomY).toBeCloseTo(
+      (-0.004 - 0.068 - 0.092 * 1.62) * s,
+      6,
+    );
+    expect(metrics.productLiftMm).toBeCloseTo(-metrics.ballBottomY, 6);
+  });
+
+  it('el fleje mide 0.105 u de alto y deja abiertos los huecos entre patas', () => {
+    const geometry = buildTorpedoBaseTrimGeometry(dims);
+    expectFiniteGeometry(geometry);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.y).toBeCloseTo(metrics.trimBottomY, 2);
+    expect(box.max.y).toBeCloseTo(metrics.trimTopY, 2);
+
+    const position = geometry.getAttribute('position') as unknown as {
+      count: number;
+      getX(index: number): number;
+      getZ(index: number): number;
+    };
+    let minRadial = Infinity;
+    let maxRadial = 0;
+    for (let i = 0; i < position.count; i++) {
+      const r = Math.hypot(position.getX(i), position.getZ(i));
+      if (r < minRadial) minRadial = r;
+      if (r > maxRadial) maxRadial = r;
+    }
+    /* La U abraza cada pata y deja libre el hueco central; el canto exterior
+     * sobresale apenas por fuera de la pata de cuero. */
+    expect(minRadial).toBeGreaterThan(metrics.legHalfThicknessMm);
+    expect(maxRadial).toBeGreaterThan(metrics.legRadiusMm + metrics.trimThicknessMm);
+    expect(maxRadial).toBeLessThan(
+      metrics.legRadiusMm + metrics.trimThicknessMm + 1,
+    );
+
+    const material = new MeshBasicMaterial({ side: 2 });
+    const mesh = new Mesh(geometry, material);
+    const covered = (x: number, z: number): boolean => {
+      const ray = new Raycaster(
+        new Vector3(x, metrics.trimTopY + 1, z),
+        new Vector3(0, -1, 0),
+      );
+      return ray.intersectObject(mesh).length > 0;
+    };
+
+    for (let i = 0; i < 4; i++) {
+      const angle = Math.PI / 4 + i * (Math.PI / 2);
+      const r = metrics.legRadiusMm + metrics.trimThicknessMm * 0.5;
+      expect(covered(Math.cos(angle) * r, Math.sin(angle) * r)).toBe(true);
+    }
+
+    /* Los huecos entre los cuatro brazos quedan completamente abiertos. */
+    for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      for (const factor of [0.35, 0.6, 0.85]) {
+        const r = factor * metrics.legRadiusMm;
+        expect(covered(Math.cos(angle) * r, Math.sin(angle) * r)).toBe(false);
+      }
+    }
+
+    geometry.dispose();
+    material.dispose();
+  });
+
+  it('la tapa inferior cierra la cruz por debajo del cuero', () => {
+    const geometry = buildTorpedoBasePlateGeometry(dims);
+    expectFiniteGeometry(geometry);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.y).toBeCloseTo(metrics.plateBottomY, 2);
+    expect(box.max.y).toBeCloseTo(metrics.plateTopY, 2);
+
+    const material = new MeshBasicMaterial({ side: 2 });
+    const mesh = new Mesh(geometry, material);
+    const ray = new Raycaster(
+      new Vector3(0, metrics.plateTopY + 1, 0),
+      new Vector3(0, -1, 0),
+    );
+    expect(ray.intersectObject(mesh).length).toBeGreaterThan(0);
+    geometry.dispose();
+    material.dispose();
+  });
+
+  it('los regatones cuelgan de la base y la bolita más baja apoya en Y=0 al elevar', () => {
+    const geometry = buildTorpedoBaseRegatonsGeometry(dims);
+    expectFiniteGeometry(geometry);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    expect(box.min.y).toBeCloseTo(metrics.ballBottomY, 2);
+    expect(box.max.y).toBeCloseTo(metrics.footGroupY, 2);
+
+    const position = geometry.getAttribute('position') as unknown as {
+      count: number;
+      getX(index: number): number;
+      getZ(index: number): number;
+    };
+    let maxRadial = 0;
+    for (let i = 0; i < position.count; i++) {
+      maxRadial = Math.max(maxRadial, Math.hypot(position.getX(i), position.getZ(i)));
+    }
+    expect(maxRadial).toBeCloseTo(metrics.footOuterRadiusMm, 1);
+
+    geometry.translate(0, metrics.productLiftMm, 0);
+    geometry.computeBoundingBox();
+    expect(geometry.boundingBox!.min.y).toBeCloseTo(0, 3);
+  });
+
+  it('la variante conserva las 7 mallas originales y suma sólo la base metálica', () => {
+    const original = buildTorpedoGeometries(torpedo);
+    const variant = buildTorpedoGeometries(torpedoBase);
+    expect(Object.keys(variant).sort()).toEqual(Object.keys(original).sort());
+    expect(torpedoBaseMetalMetrics(variant.dims).productLiftMm).toBeGreaterThan(0);
+    expect(original.dims.topY).toBe(variant.dims.topY);
+    expect(original.dims.scale).toBe(variant.dims.scale);
+    /* El original no lleva base metálica; el predicado no lo confunde. */
+    expect(isTorpedoMetalBaseProduct(torpedo)).toBe(false);
+    expect(isTorpedoMetalBaseProduct(torpedoBase)).toBe(true);
   });
 });
 

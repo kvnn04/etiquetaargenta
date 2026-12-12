@@ -148,6 +148,13 @@ describe('R2/R8 — tarjeta Modelo', () => {
     });
   });
 
+  it('variante de base metálica del Torpedo ⇒ nombre propio en la ficha', () => {
+    expect(formatModeloCard('torpedo-base-metalica')).toEqual({
+      etiqueta: 'Mate Torpedo con base metálica con redonditos',
+      modelId: 'torpedo-base-metalica',
+    });
+  });
+
   it('modelo desconocido/ausente ⇒ "Mate Camionero" (R8)', () => {
     expect(formatModeloCard(null).etiqueta).toBe('Mate Camionero');
     expect(formatModeloCard('inventado').etiqueta).toBe('Mate Camionero');

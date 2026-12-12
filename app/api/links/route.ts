@@ -215,7 +215,7 @@ function buildMateConfigFromState(
     matebox: matebox ? { ...mateboxConfig } : null,
     imperialBody: isImperialProduct(product) ? (imperialDesigns?.body ?? null) : null,
     imperialBand: isImperialProduct(product) ? (imperialDesigns?.band ?? null) : null,
-    torpedoBody: product.id === 'torpedo' ? (torpedoDesigns?.body ?? null) : null,
+    torpedoBody: isTorpedoProduct(product) ? (torpedoDesigns?.body ?? null) : null,
   };
 }
 
@@ -501,7 +501,7 @@ export async function POST(request: NextRequest) {
 
   /* ── Torpedo: congelar la fuente del CUERPO de cuero ──────────────────── */
   let torpedoBodyBlock: LinkTorpedoBodyDesignBlock | null = null;
-  if (resolveProduct(stateModel).id === 'torpedo') {
+  if (isTorpedoProduct(resolveProduct(stateModel))) {
     const bodyUpload = body.torpedoDesigns?.body;
     if (bodyUpload) {
       const bytes = decodeBase64(bodyUpload.base64);

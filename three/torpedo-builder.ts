@@ -38,6 +38,13 @@ import {
   LEATHER_BODY_LATHE_SEGMENTS,
   LEATHER_BODY_LATHE_STEPS,
 } from '@/lib/leather-engraving';
+import {
+  buildMetalBasePlateGeometry,
+  buildMetalBaseRegatonsGeometry,
+  buildMetalBaseTrimGeometry,
+  metalBaseMetrics,
+  type MetalBaseMetrics,
+} from './metal-base';
 import { createLeatherBodyMaterial } from './leather-body-material';
 import {
   TORPEDO_UNIT,
@@ -227,6 +234,46 @@ export function buildTorpedoBaseGeometry(dims: TorpedoDimensions): BufferGeometr
   for (const part of parts) part.dispose();
   if (!merged) throw new Error('No se pudo fusionar la base Torpedo');
   return merged;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4b. Variante «base metálica con redonditos»                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Mismas piezas y cotas del prototipo que el Imperial, escaladas con el factor
+ * radial fijo del Torpedo. La pata de cuero mide lo mismo en unidades, pero el
+ * Torpedo es más chico (Ø90): fleje, tapa, collarines, aros y bolitas quedan
+ * proporcionalmente a su tamaño.
+ */
+export type TorpedoBaseMetalMetrics = MetalBaseMetrics;
+
+export function torpedoBaseMetalMetrics(
+  dims: TorpedoDimensions,
+): TorpedoBaseMetalMetrics {
+  return metalBaseMetrics({
+    scaleR: dims.scale,
+    legRadiusMm: torpedoBodyRadiusAtY(dims, dims.baseTopContactY),
+    legHalfThicknessMm: dims.baseThickness / 2,
+  });
+}
+
+export function buildTorpedoBaseTrimGeometry(
+  dims: TorpedoDimensions,
+): BufferGeometry {
+  return buildMetalBaseTrimGeometry(torpedoBaseMetalMetrics(dims), dims.scale);
+}
+
+export function buildTorpedoBasePlateGeometry(
+  dims: TorpedoDimensions,
+): BufferGeometry {
+  return buildMetalBasePlateGeometry(torpedoBaseMetalMetrics(dims), dims.scale);
+}
+
+export function buildTorpedoBaseRegatonsGeometry(
+  dims: TorpedoDimensions,
+): BufferGeometry {
+  return buildMetalBaseRegatonsGeometry(torpedoBaseMetalMetrics(dims));
 }
 
 export function buildTorpedoHubGeometry(dims: TorpedoDimensions): CylinderGeometry {

@@ -975,9 +975,7 @@ function CameraDirector({
   const aspect = size.height > 0 ? size.width / size.height : 1;
   /* La variante de base metálica sube el grupo entero para que las bolitas
    * apoyen en Y=0: el punto de mira la acompaña para conservar el encuadre. */
-  const productLift = product.fixed
-    ? 0
-    : productBaseLiftMm(product, intDiameter, extDiameter);
+  const productLift = productBaseLiftMm(product, intDiameter, extDiameter);
   const productTargetY = box
     ? boxFramingMm(box.box).centerYMm
     : board
@@ -988,7 +986,7 @@ function CameraDirector({
           ? thermoFramingMm(thermo.thermo).centerYMm
           : /* Torpedo: alto fijo del prototipo (los sliders no participan). */
             product.fixed
-            ? product.fixed.totalHeightMm / 2
+            ? product.fixed.totalHeightMm / 2 + productLift
             : CAMERA_TARGET_Y_MM + productLift;
 
   /* Distancia de producto: centro visual de la FAMILIA (mate, termo, caja, tabla o caja bolsa). */
@@ -1334,7 +1332,7 @@ export default function StudioScene({
           : thermo
             ? thermoFramingMm(thermo.thermo).centerYMm
             : mateProduct?.fixed
-              ? mateProduct.fixed.totalHeightMm / 2
+              ? mateProduct.fixed.totalHeightMm / 2 + productLift
               : CAMERA_TARGET_Y_MM + productLift;
   }
   const initialTargetY = initialTargetYRef.current;

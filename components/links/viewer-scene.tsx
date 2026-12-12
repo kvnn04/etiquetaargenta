@@ -787,7 +787,7 @@ export default function ViewerScene({
     /* Torpedo: centro visual = mitad de su alto fijo (no el centro genérico).
      * Variante metálica: el grupo sube y el punto de mira lo acompaña. */
     const targetY = mateProduct?.fixed
-      ? mateProduct.fixed.totalHeightMm / 2
+      ? mateProduct.fixed.totalHeightMm / 2 + productLift
       : CAMERA_TARGET_Y_MM + productLift;
     return {
       sphereRadiusMm: f.sphereRadiusMm,

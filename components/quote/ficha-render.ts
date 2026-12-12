@@ -41,6 +41,8 @@ import {
   isMateThermoGeometry,
   isQuencherGeometry,
   isThermoProduct,
+  isTorpedoMetalBaseProduct,
+  isTorpedoProduct,
   resolveMateModel,
   resolveProduct,
   type BoardProduct,
@@ -133,6 +135,9 @@ import {
 } from '@/three/imperial-design-material';
 import {
   buildTorpedoBandEngravingGeometry,
+  buildTorpedoBasePlateGeometry,
+  buildTorpedoBaseRegatonsGeometry,
+  buildTorpedoBaseTrimGeometry,
   buildTorpedoGeometries,
   createTorpedoBandMaterial,
   createTorpedoBandOuterMaterial,
@@ -346,7 +351,8 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
   const target = new THREE.Vector3(
     0,
     torpedoDims
-      ? (torpedoDims.bandEngravingBaseY + torpedoDims.bandEngravingTopY) / 2
+      ? (torpedoDims.bandEngravingBaseY + torpedoDims.bandEngravingTopY) / 2 +
+        baseLiftMm
       : topY + baseLiftMm,
     0,
   );
@@ -419,8 +425,16 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     /* Torpedo: cuerpo de cuero hasta el hombro, calabaza, banda metálica
      * cónica (perfil + cono exterior de grabado), base en cruz y costuras. El
      * diseño del cuerpo usa un material DEDICADO; no tiñe la banda, la base ni
-     * las costuras. */
+     * las costuras. La variante suma fleje, tapa y regatones con la MISMA
+     * instancia `bandMat` de la banda. */
     const torpedo = buildTorpedoGeometries(product);
+    const metalBase = isTorpedoMetalBaseProduct(product)
+      ? {
+          trim: buildTorpedoBaseTrimGeometry(torpedo.dims),
+          plate: buildTorpedoBasePlateGeometry(torpedo.dims),
+          regatons: buildTorpedoBaseRegatonsGeometry(torpedo.dims),
+        }
+      : null;
     const leatherMat = createTorpedoLeatherMaterial(bodyPbr);
     const bandMat = createTorpedoBandMaterial(virolaPbr);
     const bandOuterMat = createTorpedoBandOuterMaterial(virolaPbr);
@@ -444,6 +458,11 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
     group.add(new THREE.Mesh(torpedo.base, leatherMat));
     group.add(new THREE.Mesh(torpedo.hub, leatherMat));
     group.add(new THREE.Mesh(torpedo.stitches, stitchMat));
+    if (metalBase) {
+      group.add(new THREE.Mesh(metalBase.trim, bandMat));
+      group.add(new THREE.Mesh(metalBase.plate, bandMat));
+      group.add(new THREE.Mesh(metalBase.regatons, bandMat));
+    }
 
     torpedoEngraveGeo = buildTorpedoBandEngravingGeometry(
       torpedo.dims,
@@ -458,6 +477,7 @@ export function renderMateView(input: MateViewInput): HTMLCanvasElement | null {
       torpedo.base,
       torpedo.hub,
       torpedo.stitches,
+      ...(metalBase ? [metalBase.trim, metalBase.plate, metalBase.regatons] : []),
       torpedoEngraveGeo,
       leatherMat,
       bandMat,
@@ -1805,7 +1825,7 @@ export async function makeQuoteCanvas(input: QuoteCanvasInput): Promise<HTMLCanv
   const isBoard = s.family === 'board' && s.board !== null;
   const isMateBox = s.family === 'matebox' && s.matebox !== null;
   /* Torpedo: la pieza metálica se rotula "Banda" (cono sobre el hombro). */
-  const isTorpedo = s.productId === 'torpedo';
+  const isTorpedo = isTorpedoProduct(resolveProduct(s.productId));
   /* Imperial (y su variante metálica) y Camionero: sin tarjeta Margen. */
   const hideMargen =
     s.productId === 'camionero' || isImperialProduct(resolveProduct(s.productId));

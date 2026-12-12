@@ -10,6 +10,7 @@ import {
   productFramingMm,
 } from '@/three/framing';
 import { imperialBaseMetalMetrics, imperialDimensions } from '@/three/imperial-builder';
+import { torpedoBaseMetalMetrics, torpedoDimensions, torpedoMaxRadiusMm } from '@/three/torpedo-builder';
 
 describe('engravingViewPoseMm — vista de grabado del editor', () => {
   const product = resolveMateModel('camionero');
@@ -71,6 +72,47 @@ describe('productBaseLiftMm — variante «base metálica con redonditos»', () 
     const pose = engravingViewPoseMm(variant, 123, 0.84);
     expect(pose.target[1]).toBeCloseTo(
       variant.shape.totalHeightMm + variant.shape.sealOverlapMm + lift,
+      6,
+    );
+  });
+
+  it('el Torpedo original conserva su altura fija y no se eleva', () => {
+    const original = resolveMateModel('torpedo');
+    expect(productBaseLiftMm(original, 95, 123)).toBe(0);
+    expect(productFramingMm(original, 95, 123).heightTopMm).toBeCloseTo(
+      original.fixed!.totalHeightMm,
+      6,
+    );
+  });
+
+  it('el Torpedo metálico se eleva con sus cotas fijas y conserva el encuadre', () => {
+    const variant = resolveMateModel('torpedo-base-metalica');
+    const dims = torpedoDimensions(variant);
+    const expected = torpedoBaseMetalMetrics(dims).productLiftMm;
+    expect(expected).toBeGreaterThan(0);
+    expect(productBaseLiftMm(variant, 95, 123)).toBeCloseTo(expected, 6);
+    /* Los sliders no participan: el lift no cambia con D_ext/D_int. */
+    expect(productBaseLiftMm(variant, 50, 70)).toBeCloseTo(expected, 6);
+    expect(productFramingMm(variant, 95, 123).heightTopMm).toBeCloseTo(
+      variant.fixed!.totalHeightMm + expected,
+      6,
+    );
+    expect(productFramingMm(variant, 95, 123).maxRadiusMm).toBeCloseTo(
+      Math.max(
+        torpedoMaxRadiusMm(dims),
+        torpedoBaseMetalMetrics(dims).footOuterRadiusMm,
+      ),
+      6,
+    );
+  });
+
+  it('la vista de grabado del Torpedo metálico apunta al cono elevado', () => {
+    const variant = resolveMateModel('torpedo-base-metalica');
+    const dims = torpedoDimensions(variant);
+    const lift = productBaseLiftMm(variant, 95, 123);
+    const pose = engravingViewPoseMm(variant, 90, 0.84);
+    expect(pose.target[1]).toBeCloseTo(
+      (dims.bandEngravingBaseY + dims.bandEngravingTopY) / 2 + lift,
       6,
     );
   });

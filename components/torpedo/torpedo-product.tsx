@@ -12,9 +12,12 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
-import type { MateProduct } from '@/lib/catalog';
+import { isTorpedoMetalBaseProduct, type MateProduct } from '@/lib/catalog';
 import type { TorpedoBodyDesignRenderInput } from '@/lib/torpedo-design';
 import {
+  buildTorpedoBasePlateGeometry,
+  buildTorpedoBaseRegatonsGeometry,
+  buildTorpedoBaseTrimGeometry,
   buildTorpedoGeometries,
   createTorpedoBandMaterial,
   createTorpedoBandOuterMaterial,
@@ -51,6 +54,20 @@ export default function TorpedoProductView({
 }: TorpedoProductViewProps) {
   /* Medidas fijas: no depende de D_ext/D_int. */
   const geometry = useMemo(() => buildTorpedoGeometries(product), [product]);
+
+  /* Variante «base metálica con redonditos»: fleje, tapa y regatones extra.
+   * El Torpedo original conserva exactamente sus 7 mallas. */
+  const metalBase = useMemo(
+    () =>
+      isTorpedoMetalBaseProduct(product)
+        ? {
+            trim: buildTorpedoBaseTrimGeometry(geometry.dims),
+            plate: buildTorpedoBasePlateGeometry(geometry.dims),
+            regatons: buildTorpedoBaseRegatonsGeometry(geometry.dims),
+          }
+        : null,
+    [product, geometry],
+  );
 
   const leather = useMemo(
     () =>
@@ -134,6 +151,17 @@ export default function TorpedoProductView({
       <mesh geometry={geometry.base} material={leather} castShadow receiveShadow />
       <mesh geometry={geometry.hub} material={leather} castShadow receiveShadow />
       <mesh geometry={geometry.stitches} material={stitches} castShadow />
+
+      {/* 4. Variante «base metálica con redonditos»: fleje en U, tapa y
+          regatones. Las TRES mallas usan la MISMA instancia `bandMetal` de la
+          banda cónica: al cambiar el metal de la banda, toda la base cambia. */}
+      {metalBase && (
+        <>
+          <mesh geometry={metalBase.trim} material={bandMetal} castShadow receiveShadow />
+          <mesh geometry={metalBase.plate} material={bandMetal} castShadow receiveShadow />
+          <mesh geometry={metalBase.regatons} material={bandMetal} castShadow receiveShadow />
+        </>
+      )}
     </group>
   );
 }

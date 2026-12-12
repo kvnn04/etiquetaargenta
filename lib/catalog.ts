@@ -19,7 +19,7 @@
 
 import { mateBoxDetailScale, mateBoxLayout, mateBoxVisualTopMm } from '@/lib/matebox';
 
-export const CATALOG_VERSION = 13;
+export const CATALOG_VERSION = 14;
 
 export type ProductFamily = 'mate' | 'thermo' | 'box' | 'board' | 'matebox';
 
@@ -1020,6 +1020,8 @@ const TORPEDO_SHAPE: MateShape = {
 /** Ids del Imperial original y de la variante de base metálica con bolitas. */
 export const IMPERIAL_MODEL_ID = 'imperial';
 export const IMPERIAL_METAL_BASE_MODEL_ID = 'imperial-base-metalica';
+/** Id de la variante de base metálica del Torpedo (medidas fijas, Ø90). */
+export const TORPEDO_METAL_BASE_MODEL_ID = 'torpedo-base-metalica';
 
 const RAW_CATALOG: MateCatalog = {
   catalogVersion: CATALOG_VERSION,
@@ -1058,6 +1060,20 @@ const RAW_CATALOG: MateCatalog = {
       id: 'torpedo',
       label: 'Torpedo',
       description: 'Cuerpo de cuero, banda metálica cónica y base en cruz',
+      pro: false,
+      family: 'mate',
+      category: 'mates',
+      shape: TORPEDO_SHAPE,
+      fixed: TORPEDO_FIXED,
+    },
+    {
+      /* Variante INDEPENDIENTE del Torpedo: conserva cuerpo, banda cónica,
+       * grabado y medidas fijas Ø90, y suma la misma base metálica del
+       * Imperial (fleje en U, tapa en cruz y cuatro regatones con bolitas).
+       * El Torpedo original mantiene sus 7 mallas intactas. */
+      id: TORPEDO_METAL_BASE_MODEL_ID,
+      label: 'Torpedo con base metálica con redonditos',
+      description: 'Fleje cincelado, tapa inferior y cuatro bolitas de apoyo',
       pro: false,
       family: 'mate',
       category: 'mates',
@@ -1372,8 +1388,34 @@ export function isMateProduct(p: CatalogProduct): p is MateProduct {
 }
 
 /** Mate Torpedo: medidas fijas, independiente de D_ext/D_int. */
-export function isTorpedoProduct(p: CatalogProduct | MateProduct): p is MateProduct {
-  return p.family === 'mate' && p.id === TORPEDO_MODEL_ID && Boolean(p.fixed);
+export type TorpedoProduct = MateProduct & {
+  id: typeof TORPEDO_MODEL_ID | typeof TORPEDO_METAL_BASE_MODEL_ID;
+};
+
+/** Variante del Torpedo con base metálica y redonditos. */
+export type TorpedoMetalBaseProduct = MateProduct & {
+  id: typeof TORPEDO_METAL_BASE_MODEL_ID;
+};
+
+/**
+ * Mate Torpedo: original o variante de base metálica. Ambos comparten cuerpo,
+ * banda cónica, grabado y medidas fijas; la variante sólo suma la base.
+ */
+export function isTorpedoProduct(
+  p: CatalogProduct | MateProduct,
+): p is TorpedoProduct {
+  return (
+    p.family === 'mate' &&
+    (p.id === TORPEDO_MODEL_ID || p.id === TORPEDO_METAL_BASE_MODEL_ID) &&
+    Boolean(p.fixed)
+  );
+}
+
+/** Variante «base metálica con redonditos» del Torpedo. */
+export function isTorpedoMetalBaseProduct(
+  p: CatalogProduct | MateProduct,
+): p is TorpedoMetalBaseProduct {
+  return p.family === 'mate' && p.id === TORPEDO_METAL_BASE_MODEL_ID;
 }
 
 /** Mate que corre el pipeline Imperial (original o variante metálica). */
@@ -1473,6 +1515,7 @@ const PRODUCTS_WITHOUT_QUICK_COLORS = new Set<string>([
   IMPERIAL_MODEL_ID,
   IMPERIAL_METAL_BASE_MODEL_ID,
   TORPEDO_MODEL_ID,
+  TORPEDO_METAL_BASE_MODEL_ID,
 ]);
 
 /**
@@ -1484,6 +1527,7 @@ const PRODUCTS_WITHOUT_RECENT_COLORS = new Set<string>([
   IMPERIAL_MODEL_ID,
   IMPERIAL_METAL_BASE_MODEL_ID,
   TORPEDO_MODEL_ID,
+  TORPEDO_METAL_BASE_MODEL_ID,
   RECTO_MATE_MODEL_ID,
   ACERO_MATE_MODEL_ID,
   THERMO_MODEL_ID,

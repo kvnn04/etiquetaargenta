@@ -642,7 +642,8 @@ export default function QuoteModal({
                       value={`${snapshot.matebox.modoEtiqueta} · ${snapshot.matebox.intensidadEtiqueta}`}
                     />
                   </>
-                ) : snapshot.family === 'mate' && snapshot.productId !== 'torpedo' ? (
+                ) : snapshot.family === 'mate' &&
+                  !isTorpedoProduct(resolveProduct(snapshot.productId)) ? (
                   <>
                     <FichaCard
                       title="Diámetro Exterior"
@@ -729,7 +730,7 @@ export default function QuoteModal({
                   <>
                     <FichaCard
                       title={
-                        snapshot.productId === 'torpedo'
+                        isTorpedoProduct(resolveProduct(snapshot.productId))
                           ? 'Banda'
                           : snapshot.family === 'thermo'
                             ? 'Acabado'
@@ -754,7 +755,7 @@ export default function QuoteModal({
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
                 <p className="text-xs leading-relaxed text-warning">
-                  {snapshot.productId === 'torpedo'
+                  {isTorpedoProduct(resolveProduct(snapshot.productId))
                     ? torpedoOverflowBannerText(snapshot.overflow)
                     : overflowBannerText(snapshot.overflow)}
                 </p>

@@ -17,6 +17,7 @@ import {
   hasFixedFrontGeometry,
   isImperialMetalBaseProduct,
   isImperialProduct,
+  isTorpedoMetalBaseProduct,
 } from '@/lib/catalog';
 import {
   imperialBaseMetalMetrics,
@@ -24,7 +25,11 @@ import {
   imperialMaxRadiusMm,
 } from './imperial-builder';
 import { camioneroDimensions, camioneroMaxRadiusMm } from './camionero-builder';
-import { torpedoDimensions, torpedoMaxRadiusMm } from './torpedo-builder';
+import {
+  torpedoBaseMetalMetrics,
+  torpedoDimensions,
+  torpedoMaxRadiusMm,
+} from './torpedo-builder';
 
 export const CAMERA_FOV_DEG = 34;
 
@@ -71,19 +76,25 @@ export interface ProductFramingMm {
 }
 
 /**
- * Altura de elevación de la variante «base metálica con redonditos»: las
+ * Altura de elevación de las variantes «base metálica con redonditos»: las
  * bolitas cuelgan por debajo de la base de cuero y son el único apoyo. El
  * grupo completo se sube lo justo para que la esfera más baja toque Y=0.
- * El Imperial original devuelve 0 (no cambia ni un milímetro).
+ * El Imperial y el Torpedo originales devuelven 0 (no cambian ni un milímetro).
  */
 export function productBaseLiftMm(
   product: MateProduct,
   intDiameterMm: number,
   extDiameterMm: number,
 ): number {
-  if (!isImperialMetalBaseProduct(product)) return 0;
-  const dims = imperialDimensions(product, intDiameterMm, extDiameterMm);
-  return imperialBaseMetalMetrics(dims).productLiftMm;
+  if (isImperialMetalBaseProduct(product)) {
+    const dims = imperialDimensions(product, intDiameterMm, extDiameterMm);
+    return imperialBaseMetalMetrics(dims).productLiftMm;
+  }
+  if (isTorpedoMetalBaseProduct(product)) {
+    /* Medidas fijas: D_ext/D_int no participan en la elevación. */
+    return torpedoBaseMetalMetrics(torpedoDimensions(product)).productLiftMm;
+  }
+  return 0;
 }
 
 export function productFramingMm(
@@ -100,9 +111,17 @@ export function productFramingMm(
   const metalBase = imperialDims && isImperialMetalBaseProduct(product)
     ? imperialBaseMetalMetrics(imperialDims)
     : null;
-  const baseLiftMm = metalBase?.productLiftMm ?? 0;
-  const maxRadiusMm = product.fixed
-    ? torpedoMaxRadiusMm(torpedoDimensions(product))
+  const torpedoDims = product.fixed ? torpedoDimensions(product) : null;
+  const torpedoMetalBase = torpedoDims && isTorpedoMetalBaseProduct(product)
+    ? torpedoBaseMetalMetrics(torpedoDims)
+    : null;
+  const baseLiftMm =
+    metalBase?.productLiftMm ?? torpedoMetalBase?.productLiftMm ?? 0;
+  const maxRadiusMm = torpedoDims
+    ? Math.max(
+        torpedoMaxRadiusMm(torpedoDims),
+        torpedoMetalBase?.footOuterRadiusMm ?? 0,
+      )
     : imperialDims
       ? Math.max(
           imperialMaxRadiusMm(imperialDims),
@@ -198,7 +217,11 @@ export function engravingViewPoseMm(
    * punto de mira en el centro del cono. */
   if (product.fixed) {
     const dims = torpedoDimensions(product);
-    const targetY = (dims.bandEngravingBaseY + dims.bandEngravingTopY) / 2;
+    /* La variante del Torpedo eleva el grupo para apoyar las bolitas: el punto
+     * de mira del cono sube con la misma elevación. */
+    const targetY =
+      (dims.bandEngravingBaseY + dims.bandEngravingTopY) / 2 +
+      productBaseLiftMm(product, extDiameterMm, extDiameterMm);
     const distance = fitCameraDistanceMm(
       Math.max(
         dims.bandEngravingBaseR,
