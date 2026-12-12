@@ -738,7 +738,7 @@ export default function ClientViewer({
               <Button
                 variant="primary"
                 size="md"
-                className="min-h-11 w-full justify-center"
+                className="min-h-11 w-full justify-center bg-success text-[#07231A] shadow-sm shadow-success/25 hover:bg-success/90 hover:shadow-md focus-visible:ring-success/60"
                 disabled={
                   sendingDecision ||
                   sendingComment ||
